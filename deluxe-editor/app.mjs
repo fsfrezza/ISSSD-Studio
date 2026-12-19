@@ -1,4 +1,6 @@
+import {deluxeTeamAbbreviation,ensureDeluxeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
 import {appendTeamPixelEditors,appendTeamPhotoEditor} from './team-pixels.mjs';
+import {renderSelectionLayoutEditor} from './selection-layout.mjs';
 import {renderOverview,adjacentTeam} from './overview.mjs';
 import {installRosterTools} from './roster-tools.mjs';
 import {renderPlayerAppearancePanel} from './player-appearance.mjs';
@@ -52,7 +54,7 @@ function showProjectRomRequest(value,name='Projeto Deluxe'){$('projectRomRequest
 function download(data,name,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function render(){
   document.dispatchEvent?.(new CustomEvent('deluxe:editor-ready',{detail:!!(file&&project)}));
-  if(project)ensureDeluxeTeamPhotos(project);
+  if(project){ensureDeluxeTeamPhotos(project);ensureDeluxeTeamAbbreviations(project);}
   renderOverview(document,project);
   renderImprovements();
   screenEditors.render();
@@ -109,7 +111,7 @@ $('rom').onchange=async()=>{
  try{const bytes=new Uint8Array(await selected.arrayBuffer()),p=await createDeluxeProject(bytes);if(pending&&(pending.base?.sha256!==p.base.sha256||pending.base?.id!==p.base.id))throw Error('A ROM selecionada não corresponde à ROM-base registrada no projeto.');if(token!==opening)return;file=bytes;project=pending??p;pendingProject=null;showProjectRomRequest(false);const warning=render();for(const id of ['save','export'])$(id).disabled=false;$('load').disabled=false;$('openProjectButton').disabled=false;status((pending?'Projeto Deluxe reaberto com a ROM selecionada.':'ROM Deluxe original reconhecida. Agora você pode abrir um projeto ou editar a ROM.')+(warning?' '+warning:''));}catch(error){if(token===opening)status(error.message+(pending?' O projeto continua aguardando a ROM correta. Clique em Abrir ROM para tentar novamente.':''));}finally{$('rom').value='';}
 };
 $('rom').addEventListener('cancel',()=>{if(pendingProject)status('Seleção de ROM cancelada. O projeto continua aguardando; clique em Abrir ROM para continuar.');});
-$('save').onclick=async()=>{try{await buildDeluxeProject(file,project);download(JSON.stringify(project,null,2),'Deluxe.issdproj','application/json');}catch(error){status(error.message);}};
+$('save').onclick=async()=>{try{ensureDeluxeTeamAbbreviations(project);await buildDeluxeProject(file,project);download(JSON.stringify(project,null,2),'Deluxe.issdproj','application/json');}catch(error){status(error.message);}};
 $('load').onchange=async()=>{
  const selected=$('load').files[0];if(!selected)return;if(!file){status('Abra primeiro a ROM Deluxe original (USA).');$('load').value='';return;}const token=++opening;pendingProject=null;showProjectRomRequest(false);
  try{const p=JSON.parse(await selected.text());if(token!==opening)return;if(p?.schema!==DELUXE_SCHEMA||p.version!==1||!p.base||!p.changes)throw Error('Selecione um projeto do Editor Deluxe válido.');
@@ -395,17 +397,24 @@ function renderTeams(){
  for(const [step,label,symbol] of [[-1,'Equipe anterior','←'],[1,'Próxima equipe','→']]){const button=document.createElement('button');button.type='button';button.textContent=symbol;button.title=label;button.setAttribute('aria-label',label);button.disabled=names.length<2;button.onclick=()=>{$('teamSelection').value=String(adjacentTeam(i,names.length,step));renderTeams();};if(step===-1)header.append(button,heading);else header.append(button);}
  const t=project.changes.structure?.teams[i],body=document.createElement('div');body.className='card-body compact-grid';body.append(header);
  const label=document.createElement('label'),input=document.createElement('input');label.textContent='Nome no projeto e no Editor';input.value=t?.name??names[i];input.maxLength=32;input.disabled=!t;input.onchange=()=>{if(!input.value.trim()){input.value=t.name;return;}t.name=input.value.trim();renderTeams();renderGroups();renderPlayers();};label.append(input);body.append(label);
+ if(t){
+  const tagLabel=document.createElement('label'),tag=document.createElement('input');
+  tagLabel.textContent='Sigla da equipe';tag.value=deluxeTeamAbbreviation(t);tag.maxLength=3;tag.pattern='[A-Z]{3}';
+  tag.oninput=()=>{tag.value=tag.value.toUpperCase().replace(/[^A-Z]/g,'');};
+  tag.onchange=()=>{if(/^[A-Z]{3}$/.test(tag.value))t.abbreviation=tag.value;else tag.value=deluxeTeamAbbreviation(t);};
+  tagLabel.append(tag);body.append(tagLabel);
+ }
  const l=document.createElement('label'),sel=document.createElement('select');l.textContent='Equipe-base dos recursos visuais';DELUXE_TEAMS.forEach((name,id)=>option(sel,id,name));sel.value=t?.sourceTeam??i;sel.disabled=i<36||!t;if((project.changes.teamVisuals||project.changes.teamPhotos)&&t){l.textContent='Recursos visuais da equipe';sel.textContent='';option(sel,'own','Próprios · '+t.name);sel.value='own';sel.disabled=true;sel.title=project.changes.teamPhotos?'Foto de seleção e recursos visuais próprios da referência.':'Bandeiras e uniformes próprios da referência.';}sel.onchange=()=>{t.sourceTeam=Number(sel.value);renderPlayers();};l.append(sel);body.append(l);$('teamCards').append(body);renderTeamVisualEditors(i);
 }
 function renderTeamVisualEditors(team){
  const base=splitRom(file).rom,previews=document.createElement('div');previews.className='team-image-previews';
- const panels=[],canvases=[];
+ const panels=[],canvases=[],previewHost=document.createElement('div');
  for(const [label,kind] of [['Bandeira / símbolo','flag'],['Equipe em formação','photo'],['Jogador com uniforme','uniform']]){
   const panel=document.createElement('div'),figure=document.createElement('figure'),caption=document.createElement('figcaption'),canvas=document.createElement('canvas');panel.className='team-visual-column '+kind;caption.textContent=label;canvas.setAttribute('aria-label',label+' · '+teamNames()[team]);figure.append(caption,canvas);panel.append(figure);previews.append(panel);panels.push(panel);canvases.push(canvas);
  }
  let uniformSelection={kit:0,frame:0};
  function redraw(onlyUniform=false){for(let j=onlyUniform?2:0;j<3;j++){const canvas=canvases[j];try{let view;if(j===0)view=deluxeTeamFlag(base,project,team);else if(j===1){const draft=project.changes.teamPhotoDrafts?.[visualTeamId(project,team)];panels[j].children[0].children[0].textContent=draft?'Equipe em formação · personalizada':'Equipe em formação';view=draft??deluxeTeamPicture(base,project,team);}else{const row=deluxeVisualRow(base,project,team),a=deluxeAppearance(base,project,team,1),{kit,frame,pattern}=uniformSelection;view={...deluxeUniformFramePicture(base,{frame,hair:a.hair,pattern:pattern??row.pattern}),colors:deluxePlayerPalette(row,a.palette,false,kit)};panels[j].children[0].children[0].textContent='Jogador com uniforme · '+(kit?'Reserva':'Titular')+' · Quadro '+(frame+1);}if(!view)throw Error('Prévia indisponível para esta composição.');drawIndexedPreview(canvas,view,view.colors);canvas.title='';}catch(e){canvas.title=e.message;canvas.width=1;canvas.height=1;}}}
- function update(next){if(next.changes.teamVisuals)project.changes.teamVisuals=next.changes.teamVisuals;if(next.changes.teamPhotos)project.changes.teamPhotos=next.changes.teamPhotos;if(next.changes.teamPhotoDrafts)project.changes.teamPhotoDrafts=next.changes.teamPhotoDrafts;else delete project.changes.teamPhotoDrafts;redraw();renderPlayers();status(project.changes.teamPhotoDrafts?'Foto personalizada salva no projeto e pronta para gerar a ROM.':'Pixels e cores atualizados no projeto. Salve o projeto ou gere a ROM.');}
+ function update(next){if(next.changes.identityAssets)project.changes.identityAssets=next.changes.identityAssets;if(next.changes.teamVisuals)project.changes.teamVisuals=next.changes.teamVisuals;if(next.changes.teamPhotos)project.changes.teamPhotos=next.changes.teamPhotos;if(next.changes.teamPhotoDrafts)project.changes.teamPhotoDrafts=next.changes.teamPhotoDrafts;else delete project.changes.teamPhotoDrafts;redraw();renderSelectionPreview();renderPlayers();status(project.changes.teamPhotoDrafts?'Foto personalizada salva no projeto e pronta para gerar a ROM.':'Pixels e cores atualizados no projeto. Salve o projeto ou gere a ROM.');}
  const options={base,getProject:()=>project,getSelection:()=>Number($('teamSelection').value),team,onChange:update,onStatus:status};appendTeamPixelEditors(panels[0],{...options,uniformRoot:panels[2],onUniformPreview:selection=>{uniformSelection=selection;redraw(true);}});appendTeamPhotoEditor(panels[1],options);
  const numbers=document.createElement('fieldset'),legend=document.createElement('legend'),hint=document.createElement('small');legend.textContent='Cor do número da camisa (experimental)';numbers.append(legend);
  const active=project.changes.improvements.includes(SHIRT_NUMBER_COLOR_ID);
@@ -420,6 +429,33 @@ function renderTeamVisualEditors(team){
   l.append(input);row.append(l,sample,reset);numbers.append(row);
  }
  panels[2].append(numbers);redraw();$('teamCards').append(previews);
+ $('teamCards').append(previewHost);
+ renderSelectionPreview();
+ function renderSelectionPreview(){
+ previewHost.replaceChildren();
+   const groupTeams=deluxeGroupView(base,project).find(group=>group.teams.some(row=>row.projectSlot===team))?.teams??[];
+   const getFlag=slot=>{
+     try{
+       const view=deluxeTeamFlag(base,project,slot),canvas=document.createElement('canvas');
+       drawIndexedPreview(canvas,view,view.colors);
+       return canvas;
+     }catch{return null;}
+   };
+   renderSelectionLayoutEditor(previewHost,{
+     project,teamName:teamNames()[team],teamId:visualTeamId(project,team),teamSlot:team,groupTeams,getFlag,
+     flagCanvas:canvases[0],flagArtwork:canvases[0].width>1?deluxeTeamFlag(base,project,team):null,photoCanvas:canvases[1],
+     onSelectTeam:slot=>{$('teamSelection').value=String(slot);renderTeams();},
+     onChange:next=>{project.changes.selectionLayout=next.changes.selectionLayout;},
+     onApply:async layout=>{
+       const original=project,rom=file,signature=JSON.stringify(project.changes);
+       const next=structuredClone(project);
+       next.changes.selectionLayoutApplied=layout;
+       await buildDeluxeProject(rom,next);
+       if(project!==original||file!==rom||JSON.stringify(project.changes)!==signature)throw Error('O projeto mudou durante a verificação. Aplique novamente.');
+       project.changes.selectionLayoutApplied=layout;
+     }
+   });
+ }
 }
 $('teamSelection').onchange=renderTeams;
 

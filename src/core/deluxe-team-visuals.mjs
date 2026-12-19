@@ -1,3 +1,5 @@
+import {PLUS_MAIN_MENU_GLYPHS} from './plus-main-menu-renderer.mjs';
+import {deluxeTeamAbbreviation} from './deluxe-team-abbreviation.mjs';
 import {konamiLzCompress,konamiLzDecompress} from './konami-lz.mjs';
 import {DELUXE_COMPACT_FONT as FONT} from './deluxe-compact-font.mjs';
 import {DELUXE_PROJECT_TO_PLUS,normalizeDeluxeFlag} from './deluxe-team-identity.mjs';
@@ -43,7 +45,29 @@ export function renderDeluxeTeamLabel(name){
  for(let y=0;y<8;y++)for(let col=0;col<32;col++){const v=shaded[y*32+col],at=Math.floor(col/8)*16+y*2,bit=1<<(7-col%8);if(v&1)raw[at]|=bit;if(v&2)raw[at+1]|=bit;}
  return raw;
 }
-export function applyDeluxeTeamVisuals(input,base,structure,value){
+// The HUD's existing four 8x8 tiles fit three full-width pixel glyphs
+// with a one-pixel outline. Keep the center aligned with the native flags.
+export function renderDeluxeTeamAbbreviation(text){
+ const pixels=new Uint8Array(32*8),raw=new Uint8Array(64);
+ for(const [i,letter] of [...text].entries()){
+  const glyph=PLUS_MAIN_MENU_GLYPHS[letter];
+  for(let y=0;y<7;y++)for(let x=0;x<5;x++){
+   if(glyph[y]&(0x40>>x)){
+    const at=y*32+6+i*7+x;
+    pixels[at]=1;
+    if(!pixels[at+1])pixels[at+1]=3;
+    pixels[at+32]=3;
+   }
+  }
+ }
+ for(let y=0;y<8;y++)for(let x=0;x<32;x++){
+  const v=pixels[y*32+x],at=(x>>3)*16+y*2,bit=128>>(x&7);
+  raw[at]|=(v&1)?bit:0;
+  raw[at+1]|=(v&2)?bit:0;
+ }
+ return raw;
+}
+export function applyDeluxeTeamVisuals(input,base,structure,value,useAbbreviations=false){
  const model=validateTeamVisuals(value);if(!model)return input;if(!structure)throw Error('Identidade visual exige a estrutura de equipes do projeto.');
  const out=input.length===0x400000?input.slice():new Uint8Array(0x400000).fill(255);if(input.length!==out.length)out.set(input);out[0x7fd7]=12;
  const n=structure.teams.length,total=n+7,sources=[...structure.teams.map(t=>t.sourceTeam),36,37,38,39,40,41,42],entries=structure.teams.map((t,i)=>{const id=t.plusId??DELUXE_PROJECT_TO_PLUS[i];return normalizeDeluxeFlag(id,model.teams[id]);});
@@ -57,7 +81,7 @@ export function applyDeluxeTeamVisuals(input,base,structure,value){
  // One immutable 32x8 label per team; no WRAM preload can overwrite flags or stadium tiles.
  const rawNames=new Uint8Array(total*64),namePointers=table(0x81e6c1),nameBanks=out.slice(0x37770,0x37770+total);
  for(let id=0;id<total;id++){
-  const raw=id<n?renderDeluxeTeamLabel(structure.teams[id].name):konamiLzDecompress(base,0xd0000+(word(base,0xe6c1+Math.min(41,sources[id])*2)&32767)).data;
+  const raw=id<n?useAbbreviations?renderDeluxeTeamAbbreviation(deluxeTeamAbbreviation(structure.teams[id])):renderDeluxeTeamLabel(structure.teams[id].name):konamiLzDecompress(base,0xd0000+(word(base,0xe6c1+Math.min(41,sources[id])*2)&32767)).data;
   rawNames.set(raw,id*64);const packed=konamiLzCompress(raw),dest=0x210000+id*80;if(packed.length>80)throw Error('Nome gráfico excede reserva');reserve(dest,packed);out.set(w(cpu(dest)),namePointers+id*2);nameBanks[id]=0x42;
  }
  reserve(0x214000,rawNames);out.set(nameBanks,0x37770);out[0xe6ba]=0x42;out[0xe6bf]=0x42;

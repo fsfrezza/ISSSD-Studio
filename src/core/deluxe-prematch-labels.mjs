@@ -76,3 +76,32 @@ export function applyDeluxePrematchLabels(out,base,values){
  const main=Object.fromEntries(Object.entries(values).filter(([id])=>!['trainingStart','challengeStart'].includes(id)));
  return plusPrematchGraphicsWriter(out,{additionalScreenTextsV1:{values:{'pre-match-labels':main,'training-graphics':{trainingStart:values.trainingStart},'challenge-graphics':{challengeStart:values.challengeStart}}}},base);
 }
+
+// The pre-match confirmation freezes the arrow at the first frame, which
+// uses OBJ tiles $4B and $4C. Use one complete triangle for that frame.
+export function applyDeluxePrematchCursors(out,base){
+ const reserve=(at,data)=>{
+  if(out.subarray(at,at+data.length).some(value=>value!==255))
+   throw Error('Pré-partida: reserva do cursor ocupada.');
+  out.set(data,at);
+ };
+ const expect=(at,bytes)=>{
+  if(bytes.some((value,i)=>out[at+i]!==value||base[at+i]!==value))
+   throw Error('Pré-partida: dados nativos do cursor incompatíveis.');
+ };
+ const atlas=new Uint8Array(160);
+ // The native sequence uses two two-tile poses and a one-tile edge-on
+ // pose. Preserve each pose's native timing, anchor and flip flags.
+ const poses=[[2,4,6,8,8,6,4,2],[1,2,3,5,5,3,2,1],[0,0,1,2,2,1,0,0]];
+ for(const [pose,widths] of poses.entries())for(const [y,width] of widths.entries()){
+  const row=pose===2?128+y*2:pose*64+((y+4)>>3)*32+((y+4)&7)*2;
+  atlas[row]=atlas[row+1]=(1<<width)-1;
+ }
+ reserve(0x57b00,konamiLzCompress(atlas));
+ const table=[...out.subarray(0x1122e,0x11249),0xb0,0x64,0,0xfb,0x8a,0xff];
+ reserve(0x17fb0,table);
+ for(const at of [0x3b0a6,0x3b0cb,0x3b0e8,0x3b105]){
+  expect(at,[0x2e,0x92]);
+  out.set([0xb0,0xff],at);
+ }
+}

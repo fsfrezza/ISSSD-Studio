@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {MIXED_SCREEN_OPTIONS} from '../src/core/deluxe-selection-runtime.mjs';
+import {renderSelectionLayoutEditor} from '../deluxe-editor/selection-layout.mjs';
+
+class Element {
+  constructor(tag) {
+    this.tag = tag;
+    this.children = [];
+    this.dataset = {};
+    this.style = {};
+    this.handlers = {};
+  }
+  append(...children) { this.children.push(...children); }
+  replaceChildren(...children) { this.children = children; }
+  setAttribute(key, value) { this[key] = value; }
+  addEventListener(key, value) { this.handlers[key] = value; }
+  getContext() {
+    return {
+      drawImage: source => { this.source = source; },
+      createImageData: (width, height) => ({data: new Uint8ClampedArray(width * height * 4)}),
+      putImageData: data => { this.image = data; },
+    };
+  }
+}
+
+test('selection preview renders the real group and switches the displayed artwork', async () => {
+  const root = new Element('div');
+  root.ownerDocument = {
+    createElement: tag => new Element(tag),
+    createTextNode: text => text,
+  };
+  const team = {projectSlot: 0, plusId: 14, name: 'Brasil'};
+  const rival = {projectSlot: 1, plusId: 12, name: 'Argentina'};
+  const crest = {width: 32, height: 32, colors: [0, 31], pixels: Array(1024).fill(1)};
+  const project = {changes: {identityAssets: {teams: {14: {crest}}}}};
+  const photoCanvas = {width: 96, height: 64};
+  const flagCanvas = {width: 24, height: 16};
+  let nextLayout;
+  let activeSlot;
+  let applied;
+  const editor = renderSelectionLayoutEditor(root, {
+    project, teamId: team.plusId, teamSlot: team.projectSlot, teamName: team.name,
+    groupTeams: [team, rival], photoCanvas, flagCanvas, getFlag: () => flagCanvas,
+    onSelectTeam: slot => { activeSlot = slot; },
+    onChange: next => { nextLayout = next.changes.selectionLayout; },
+    onApply: async layout => { applied = layout; },
+  });
+  const [, , label, secondary, arrangement, native, optional, preview, apply, status] = editor.children;
+  const picker = label.children[0];
+  const primary = () => preview.children[0].children[0].children[0];
+  const title = () => preview.children[0].children[1].children[0];
+  const cells = () => preview.children[1].children;
+  assert.equal(primary().source, photoCanvas);
+  assert.equal(cells().length, 2);
+  assert.equal(cells()[0].children[1].textContent, 'Brasil');
+  assert.equal(cells()[0]['aria-pressed'], 'true');
+  cells()[1].onclick();
+  assert.equal(activeSlot, 1);
+
+  picker.value = 'optimized';
+  picker.handlers.change();
+  assert.equal(nextLayout.mode, 'optimized');
+  assert.equal(primary().width, 32);
+  assert.equal(primary().image.data[0], 255);
+  assert.equal(cells()[0].children.length, 1);
+  assert.equal(cells()[1].children[0].source, flagCanvas);
+  assert.equal(secondary.hidden, true);
+
+  picker.value = 'mixed';
+  picker.handlers.change();
+  assert.equal(title().children[0].source, flagCanvas);
+  assert.equal(secondary.hidden, false);
+  const checkbox = secondary.children[0];
+  checkbox.checked = false;
+  checkbox.handlers.change();
+  const screenDefaults = Object.fromEntries(Object.keys(MIXED_SCREEN_OPTIONS).map(key => [key, false]));
+  assert.deepEqual(nextLayout, {...screenDefaults, mode: 'mixed', secondaryFlag: false, flagAboveCrest: false, nativeArtwork: false});
+  assert.equal(title().children.length, 0);
+  assert.equal(applied, undefined);
+  await apply.onclick();
+  assert.deepEqual(applied, nextLayout);
+  assert.match(status.textContent, /Misto aplicado/);
+  const placement = arrangement.children[0];
+  placement.checked = true;
+  placement.handlers.change();
+  assert.equal(primary().source, flagCanvas);
+  assert.equal(cells()[0].children[0].image.data[(16*32+16)*4], 255);
+  assert.equal(cells()[1].children[0].source, flagCanvas);
+  assert.equal(native.hidden, false);
+
+  const useNative = native.children[0];
+  useNative.checked = true;
+  useNative.handlers.change();
+  assert.equal(primary().width, 96);
+  assert.equal(primary().height, 72);
+  assert.equal(cells()[1].children[0].width, 32);
+  const prematch = optional.children[1].children[0];
+  prematch.checked = true;
+  prematch.handlers.change();
+  await apply.onclick();
+  assert.deepEqual(applied, {...screenDefaults, prematchCursors: true, mode: 'mixed', secondaryFlag: false, flagAboveCrest: true, nativeArtwork: true});
+
+  placement.checked = false;
+  placement.handlers.change();
+  assert.equal(nextLayout.flagAboveCrest, false);
+  assert.equal(native.hidden, true);
+  assert.equal(primary().width, 32);
+  picker.value = 'classic';
+  picker.handlers.change();
+  assert.equal(applied.mode, 'mixed');
+});

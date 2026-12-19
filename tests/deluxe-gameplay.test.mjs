@@ -1,3 +1,4 @@
+import {konamiLzDecompress} from '../src/core/konami-lz.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {executeHook} from './65816-hook-harness.mjs';
 import {LOW_GOAL_KICK_HELPER,PENALTY_INPUT_HELPER,SECRET_CONTROLLERS_HELPER,DELUXE_GAMEPLAY_IDS,applyDeluxeGameplay} from '../src/core/deluxe-gameplay.mjs';
@@ -66,6 +67,17 @@ test('new options match native signatures, combine with earlier gameplay and res
 
 test('one-minute menu and both native timer branches preserve the three existing durations',{skip:!fixture},()=>{
  const base=splitRom(new Uint8Array(fs.readFileSync(fixture))).rom,out=applyDeluxeGameplay(base,base,['one-minute']);assert.equal(out.length,base.length);assert.equal(out[0x51c8b],3);assert.equal(out[0x51c96],4);assert.deepEqual(Array.from(out.slice(0x3de2f,0x3de3c)),[0x5f,0,0,0x61,0,0,0x63,0,0,0x65,0,0,0]);
+ const font=konamiLzDecompress(base,0xd8780).data;
+ assert.deepEqual(out.slice(0x57700,0x57700+font.length),font);
+ assert.deepEqual([...out.slice(0x5a365,0x5a369)],[0x22,0x20,0xf6,0x8a]);
+ const statsMemory=new Uint8Array(0x1000000);
+ statsMemory.set(out.slice(0x57620,0x57640),0x8af620);
+ statsMemory[0]=0x43;
+ const stats=executeHook(statsMemory,0x8af620,{x:0x8b04},new Set([0x80b527,0x808e37]));
+ assert.deepEqual(stats.calls.map(({target,a,x,y})=>[target,a,x,y]),[
+  [0x80b527,0,0x8b04,0],[0x808e37,0xf700,font.length,0x55a0],
+ ]);
+ assert.equal(statsMemory[0],0x43);
  for(let index=0;index<4;index++){const m=new Uint8Array(0x1000000);m.set(out.slice(0x57600,0x5760e),0x8af600);m.set(out.slice(0x127f80,0x127fa0),0xa4ff80);m.set(base.slice(0xe893,0xe8a3),0xe893);m[0x1f88]=index;const menu=executeHook(m,0x8af600,{});assert.equal(menu.r.a,index===3?0:index+1);const normal=executeHook(m,0xa4ff80,{y:index*2});assert.equal(normal.r.a,index===3?0x100:(base[0xe893+index*2]|base[0xe894+index*2]<<8));const extra=executeHook(m,0xa4ff90,{y:index*2});assert.equal(extra.r.a,index===3?0x30:(base[0xe89b+index*2]|base[0xe89c+index*2]<<8));}
 });
 test('Plus final-attack hook postpones the whistle during protected ball states and then ends normally',{skip:!fixture},()=>{

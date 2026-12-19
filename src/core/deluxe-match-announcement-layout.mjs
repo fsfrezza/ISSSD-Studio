@@ -84,8 +84,20 @@ export function applyDeluxeAnnouncementLayout(out,base,changes){
  reserve(codePC,code);reserve(stadiumPC,stadium);reserve(weatherPC,weather);reserve(refPC,ref);reserve(timePC,time);reserve(titlePC,title);
  // Remove the three original tall labels, but preserve the remaining menu script and title variants.
  out.set(base.slice(0x3b1c7,0x3b1ee),0x3b1b5);out.fill(0xff,0x3b1dc,0x3b1ee);
+ // The two flags and controller labels share the top row, while the
+ // native tall team names stay on the row below with VS between them.
+ const header=0x3b1c2;
+ out.set([0x32,0x18,0x28,0x50,0xd0,0x28,0x34,0x2c,0x38,0x54,0xa4,0x38,
+  0x56,0x78,0x38,0x58,0x60,0x28,0x5a,0x90,0x28],header);
  // Pitch and its native dimension text move together by two tile rows.
  const map=konamiLzDecompress(base,0x1133a0),m=new Uint16Array(map.data.buffer),n=m.slice();
+ for(let y=7;y<=8;y++){
+  const [left,fill,right]=[m[y*32+2],m[y*32+3],m[y*32+10]];
+  for(const x of [2,17]){
+   n.fill(fill,y*32+x,y*32+x+13);
+   n[y*32+x]=left;n[y*32+x+12]=right;
+  }
+ }
  for(let y=10;y<16;y++)n.set(m.slice((y+2)*32+12,(y+2)*32+20),y*32+12);
  for(let y=16;y<18;y++)n.fill(0,y*32+12,y*32+20);
  // Extend the blue panel down two tile rows to contain the fourth detail line.

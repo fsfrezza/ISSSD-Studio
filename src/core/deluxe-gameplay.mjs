@@ -1,3 +1,4 @@
+import {konamiLzDecompress} from './konami-lz.mjs';
 import {applyDeluxePasswordSave} from './deluxe-password-save.mjs';
 import {applyDeluxeGoalkeeperCorner} from './deluxe-goalkeeper-corner.mjs';
 import {buildExperimentalBackpassPenalty,experimentalBackpassHooks} from './experimental-backpass-penalty.mjs';
@@ -69,6 +70,19 @@ export function applyDeluxeGameplay(input,base,ids){
   helper(0x127f00,Uint8Array.from([34, 129, 146, 164, 165, 108, 208, 3, 100, 106, 107, 248, 165, 106, 170, 24, 105, 1, 0, 41, 255, 0, 201, 96, 0, 176, 8, 138, 105, 1, 0, 133, 106, 216, 107, 138, 24, 105, 65, 0, 128, 245]));
  }
  if(ids.includes('one-minute')){
+  // The goal log formats BCD time through BG3 tiles $B5-$BE. The statistics
+  // screen only reloads its tall score digits, so the small clock can inherit
+  // letter tiles left in VRAM by the preceding scene. Reload the native font.
+  const clockFont=konamiLzDecompress(base,0xd8780).data;
+  if(clockFont.length!==432)throw Error('Histórico de gols: fonte de tempo incompatível.');
+  helper(0x57700,clockFont);
+  helper(0x57620,Uint8Array.of(
+   0x22,0x27,0xb5,0x80, // Native statistics resource loader.
+   0xa5,0,0x48,0xa9,0x8a,0,0x85,0,
+   0xa9,0,0xf7,0xa2,0xb0,1,0xa0,0xa0,0x55,0x22,0x37,0x8e,0x80,
+   0x68,0x85,0,0x6b,
+  ));
+  hook(0x5a365,[0x22,0x27,0xb5,0x80],[0x22,0x20,0xf6,0x8a]);
   hook(0x51c8b,[2],[3]);hook(0x51c96,[3],[4]);
   hook(0x51d74,[0xad,0x88,0x1f,0x0a],[0x20,0,0xf6,0xea]);
   helper(0x57600,Uint8Array.from([0xad,0x88,0x1f,0xc9,3,0,0xd0,4,0xa9,0,0,0x60,0x1a,0x60]));

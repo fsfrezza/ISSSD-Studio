@@ -1,3 +1,8 @@
+import {applyDeluxeIntroFlags} from './deluxe-intro-flags.mjs';
+import {applyDeluxeStatisticsSides} from './deluxe-statistics-sides.mjs';
+import {applyDeluxeMatchHeaders} from './deluxe-match-headers.mjs';
+import {mixedScreenEnabled,selectionFormationDrafts,usesFlagAboveCrest,validateAppliedSelection} from './deluxe-selection-runtime.mjs';
+import {validateIdentityAssets} from './deluxe-identity-assets.mjs';
 import {applyDeluxeHandicapLabels} from './deluxe-handicap-labels.mjs';
 import {applyDeluxeButtonLabels} from './deluxe-button-labels.mjs';
 import {applyDeluxeStadiumUnits} from './deluxe-stadium-data.mjs';
@@ -8,9 +13,10 @@ import {applyDeluxeGameplay,validateDeluxeGameplay} from './deluxe-gameplay.mjs'
 import {applyDeluxeTactics} from './deluxe-tactics.mjs';
 import {applyDeluxeTeamPhotos,ensureDeluxeTeamPhotos} from './deluxe-team-photos.mjs';
 import {validateTeamPhotoDrafts} from './deluxe-team-photo-drafts.mjs';
+import {stageDeluxeCrestDirectory} from './deluxe-crest-directory.mjs';
 import {applyDeluxeFormationPhotos} from './deluxe-team-photo-runtime.mjs';
 import {applyDeluxeOpeningMedia} from './deluxe-opening-media.mjs';
-import {applyDeluxePrematchLabels} from './deluxe-prematch-labels.mjs';
+import {applyDeluxePrematchLabels,applyDeluxePrematchCursors} from './deluxe-prematch-labels.mjs';
 import {applyDeluxeTeamVisuals} from './deluxe-team-visuals.mjs';
 import {validateTitleComposer} from './deluxe-title-composer.mjs';
 import {prepareDeluxeStructure} from './deluxe-structure.mjs';
@@ -64,16 +70,18 @@ export async function buildDeluxeProject(file,project){
   const base=await identifyDeluxe(file);
   keys(project,['schema','version','base','changes'],'projeto');
   if(project.schema!==DELUXE_SCHEMA||project.version!==1||project.base?.sha256!==base.sha256||project.base?.id!==base.id)throw new Error('Projeto não pertence à base Deluxe original');
-  keys(project.changes,['strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','groups','structure','titleComposer','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors'],'alterações');
+  keys(project.changes,['strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','groups','structure','titleComposer','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied'],'alterações');
   project=ensureDeluxeTeamPhotos(structuredClone(project));
   const changes=project.changes;
+  validateIdentityAssets(changes.identityAssets);
+  validateAppliedSelection(changes.selectionLayoutApplied);
   const appliedTeamPhotos=validateTeamPhotoDrafts(changes.teamPhotoDrafts);
   if(changes.titleComposer!==undefined)validateTitleComposer(changes.titleComposer);
   if(!Array.isArray(changes.improvements))throw new Error('Lista de melhorias inválida');
   validateDeluxeGameplay(changes.improvements);
   const numberTeamCount=changes.structure?.teams.length??36;
   validateShirtNumberColors(changes.shirtNumberColors,numberTeamCount);
-  const {rom,header}=splitRom(file),playerBase=prepareDeluxeStructure(rom,changes.structure);
+  const {rom,header}=splitRom(file),playerBase=prepareDeluxeStructure(rom,changes.structure,usesFlagAboveCrest(changes.selectionLayoutApplied)?28:undefined,mixedScreenEnabled(changes.selectionLayoutApplied,'teamAbbreviations'));
   let out=playerBase.slice();
   if(changes.structure&&changes.groups!==undefined)throw Error('Use os grupos da estrutura ampliada');
   if(changes.structure&&changes.groupLabels!==undefined)throw Error('Use os nomes dos grupos da estrutura ampliada');
@@ -93,6 +101,7 @@ export async function buildDeluxeProject(file,project){
   applyDeluxeMenuTexts(out,rom,applyDeluxeScenarios(out,rom,changes));
   applyDeluxeMainMenu(out,rom,changes.mainMenu);
   applyDeluxePrematchLabels(out,rom,changes.preMatchLabels);
+  if(mixedScreenEnabled(changes.selectionLayoutApplied,'prematchCursors'))applyDeluxePrematchCursors(out,rom);
   applyDeluxeSounds(out,rom,changes.sounds);
   applyDeluxeMatchTexts(out,rom,changes);
   applyDeluxeTitleScreen(out,rom,changes.titleScreen);
@@ -100,7 +109,7 @@ export async function buildDeluxeProject(file,project){
     if(typeof changes.internalTitle!=='string')throw new TypeError('Título deve ser string');
     out.set(encodeInternalRomTitle(changes.internalTitle),0x7fc0);
   }
-  out=applyDeluxeTeamVisuals(out,rom,changes.structure,changes.teamVisuals);
+  out=applyDeluxeTeamVisuals(out,rom,changes.structure,changes.teamVisuals,mixedScreenEnabled(changes.selectionLayoutApplied,'teamAbbreviations'));
   out=applyDeluxeTeamPhotos(out,rom,changes.structure,changes.teamPhotos);
   applyDeluxePlayerAppearance(out,playerBase,changes.players);
   out=applyDeluxeTactics(out,rom,project);
@@ -111,13 +120,25 @@ export async function buildDeluxeProject(file,project){
   if(changes.improvements.includes(SHIRT_NUMBER_COLOR_ID))out=applyShirtNumberColors(out,rom,changes.shirtNumberColors,numberTeamCount);
   applyDeluxeAnnouncementLayout(out,rom,changes);
   applyDeluxeHandicapLabels(out,rom,changes.handicapLabels);
+  applyDeluxeMatchHeaders(out,changes);
   applyDeluxeButtonLabels(out,rom,changes.buttonLabels);
   applyDeluxeStadiumUnits(out,rom,changes.stadiumUnits);
-  out=applyDeluxeFormationPhotos(out,rom,project);
+  const formationDrafts=selectionFormationDrafts(rom,project);
   applyDeluxeGroupVisibility(out,rom,project);
   out=applyDeluxeMatchAnnouncements(out,rom,changes.matchAnnouncements);
+  out=applyDeluxeFormationPhotos(out,rom,project,formationDrafts);
+  applyDeluxeStatisticsSides(out,changes);
+  applyDeluxeIntroFlags(out,rom,project);
   // Allocate media after all other expansion assets so their banks remain intact.
   out=applyDeluxeOpeningMedia(out,rom,changes.openingMedia,changes.openingStart);
+  // Arquivo dos escudos fonte com as paletas completas, separado das variantes da grade.
+  const hasCrests=changes.selectionLayoutApplied?.mode!==undefined&&changes.selectionLayoutApplied.mode!=='classic'&&changes.identityAssets?.enabled!==false&&Object.values(changes.identityAssets?.teams??{}).some(entry=>entry?.useCrest!==false&&entry?.crest);
+  let crestDirectory=null;
+  if(hasCrests){
+    if(out.length!==0x400000)throw Error('Escudos 4bpp exigem ROM expandida de 4 MB.');
+    crestDirectory=stageDeluxeCrestDirectory(out,project,{begin:0x2d8000});
+    out=crestDirectory.rom;
+  }
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){
     // For the supported 2 MB power-of-two ROM the checksum quartet contributes
@@ -128,5 +149,5 @@ export async function buildDeluxeProject(file,project){
   }
   const output=new Uint8Array(header.length+out.length);
   output.set(header);output.set(out,header.length);
-  return {rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[]};
+  return {rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
 }

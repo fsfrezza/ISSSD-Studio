@@ -16,7 +16,7 @@ export function expandedPlayerOffsets(base,team,player){
 export function validateDeluxeStructure(s){
  if(!s||s.schema!=='isssd-deluxe-structure-v1'||s.experimental!==true||Object.keys(s).some(k=>!['schema','experimental','teams','groups','labels','secret'].includes(k)))throw Error('Estrutura experimental inválida');
  const n=s.teams?.length;if(![42,48,54,60].includes(n))throw Error('Estrutura: use 42, 48, 54 ou 60 equipes, em grupos completos');
- for(let i=0;i<n;i++){const t=s.teams[i];if(!t||Object.keys(t).some(k=>!['name','sourceTeam','plusId'].includes(k))||typeof t.name!=='string'||!t.name.trim()||t.name.length>32||!Number.isInteger(t.sourceTeam)||t.sourceTeam<0||t.sourceTeam>=36)throw Error('Equipe estrutural inválida');if(i<36&&t.sourceTeam!==i)throw Error('As identidades das 36 equipes nativas devem ser preservadas');}
+ for(let i=0;i<n;i++){const t=s.teams[i];if(!t||Object.keys(t).some(k=>!['name','sourceTeam','plusId','abbreviation'].includes(k))||(t.abbreviation!==undefined&&(typeof t.abbreviation!=='string'||!/^[A-Z]{3}$/.test(t.abbreviation)))||typeof t.name!=='string'||!t.name.trim()||t.name.length>32||!Number.isInteger(t.sourceTeam)||t.sourceTeam<0||t.sourceTeam>=36)throw Error('Equipe estrutural inválida');if(i<36&&t.sourceTeam!==i)throw Error('As identidades das 36 equipes nativas devem ser preservadas');}
  const identities=s.teams.map((t,i)=>t.plusId??DELUXE_PROJECT_TO_PLUS[i]);if(identities.some((id,i)=>!Number.isInteger(id)||id<0||id>=60||i<36&&id!==DELUXE_PROJECT_TO_PLUS[i])||new Set(identities).size!==n)throw Error('Identidades Plus inválidas ou repetidas');
  if(!Array.isArray(s.groups)||s.groups.length!==(s.secret?9:n/6)||s.groups.some(g=>!Array.isArray(g)||g.length!==6)||n===60&&(!Array.isArray(s.secret)||s.secret.length!==6)||s.secret&&n!==60)throw Error('Grupos estruturais inválidos');if(s.labels!==undefined&&(!Array.isArray(s.labels)||s.labels.length!==structureGroupRows(s).length||s.labels.some(v=>typeof v!=='string'||!v.trim()||v.length>32)))throw Error('Rótulos de grupos inválidos');const all=structureGroupRows(s).flat();if(all.some(v=>!Number.isInteger(v)||v<0||v>=n)||new Set(all).size!==n)throw Error('Cada equipe deve aparecer uma vez nos grupos');return s;
 }
@@ -24,7 +24,7 @@ export function addDeluxeStructureGroup(base,current=null,nativeGroups=null,adde
  const s=current?structuredClone(validateDeluxeStructure(current)):{schema:'isssd-deluxe-structure-v1',experimental:true,labels:DELUXE_GROUP_LABELS.slice(),teams:DELUXE_TEAMS.map((name,sourceTeam)=>({name,sourceTeam})),groups:(nativeGroups??readDeluxeGroups(base)).map(g=>g.slice())};
  const first=s.teams.length;if(first>=54)throw Error('Limite atual: 54 equipes');if(addedTeams!==null&&(!Array.isArray(addedTeams)||addedTeams.length!==6))throw Error('Escolha seis equipes');for(let i=0;i<6;i++)s.teams.push(addedTeams?structuredClone(addedTeams[i]):{name:'Equipe '+(first+i+1),sourceTeam:30});s.groups.push(Array.from({length:6},(_,i)=>first+i));if(s.labels)s.labels.push('GRUPO '+s.groups.length);return validateDeluxeStructure(s);
 }
-export function prepareDeluxeStructure(base,value){
+export function prepareDeluxeStructure(base,value,selectionNameCenter,useAbbreviations=false){
  if(value===undefined)return base.slice();const s=validateDeluxeStructure(value),n=s.teams.length,runtime=n+7,bound=n*2,upper=runtime*2,challenge=(n+6)*2,out=n===60?new Uint8Array(0x400000).fill(255):base.slice(),L={...STRUCTURE_LAYOUT,names:n===60?0x200000:STRUCTURE_LAYOUT.names};if(n===60){out.set(base);out[0x7fd7]=12;}
  const patch=(at,old,next)=>{if(old.length!==next.length||old.some((v,i)=>base[at+i]!==v))throw Error('Estrutura: referência divergente em 0x'+at.toString(16));out.set(next,at);};
  const reserve=(at,data)=>{if(at+data.length>out.length||base.slice(at,at+data.length).some(v=>v!==255)||out.slice(at,at+data.length).some(v=>v!==255))throw Error('Estrutura: reserva ocupada em 0x'+at.toString(16));out.set(data,at);};
@@ -54,6 +54,6 @@ export function prepareDeluxeStructure(base,value){
  const pages=s.groups.length;patch(0x2a566,[0xa2,6,0],[0xa2,pages,0]);patch(0x2a572,[0xa2,7,0],[0xa2,pages+1,0]);patch(0x2ac94,[0xa9,6,0],[0xa9,pages,0]);patch(0x2af92,[0xe0,43,0],[0xe0,n+7,0]);
  // Native graphic headings are aliases until their dedicated editor is migrated.
  const titles=new Uint8Array((pages+1)*2);for(let i=0;i<pages;i++)titles.set(base.slice(0x3c54f+Math.min(i,5)*2,0x3c551+Math.min(i,5)*2),i*2);titles.set(base.slice(0x3c55b,0x3c55d),pages*2);const tp=allocate(titles);longRefs(0x87c54f,cpu(tp),1);
- applyDeluxeStructureNames(out,base,s,tp);
+ applyDeluxeStructureNames(out,base,s,tp,selectionNameCenter,useAbbreviations);
  reserve(L.marker,Uint8Array.from([...signature,n]));return out;
 }

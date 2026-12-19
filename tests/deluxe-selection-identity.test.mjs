@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {selectionIdentityPlan,teamKind} from '../src/core/deluxe-selection-identity.mjs';
+test('national teams: flag main and federation crest in grid',()=>{assert.deepEqual({...selectionIdentityPlan({kind:'national',hasCrest:true})}.main,'flag');assert.equal(selectionIdentityPlan({kind:'national',hasCrest:true}).bottom,'crest');});
+test('national team without crest falls back to flag',()=>assert.equal(selectionIdentityPlan({kind:'national'}).bottom,'flag'));
+test('club: crest both locations and no country flag',()=>{for(const mode of ['optimized','mixed']){const p=selectionIdentityPlan({kind:'club',mode,hasCrest:true});assert.equal(p.main,'crest');assert.equal(p.bottom,'crest');assert.equal(p.secondary,null);assert.equal(p.showLowerNames,false);}});
+test('missing club crest does not silently use country flag',()=>assert.equal(selectionIdentityPlan({kind:'club'}).main,'missing-crest'));
+test('classic retains original photo and names',()=>assert.equal(selectionIdentityPlan({kind:'club',mode:'classic'}).main,'original-photo'));
+test('GG always retains original presentation',()=>assert.equal(selectionIdentityPlan({kind:'club',mode:'optimized',groupIsGG:true}).preserveGG,true));
+test('legacy project defaults to national; per-team override',()=>{assert.equal(teamKind({},4),'national');assert.equal(teamKind({identityAssets:{teams:{4:{kind:'club'}}}},4),'club');});
