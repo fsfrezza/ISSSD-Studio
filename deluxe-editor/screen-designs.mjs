@@ -1,3 +1,5 @@
+import {designFontFamily} from '../src/core/deluxe-design-fonts.mjs';
+import {createDesignFontSelect} from './design-font-select.mjs';
 import {DESIGN_SCREENS,DESIGN_PALETTES,COLOR_LABELS,screenDesign,effectiveDesign,writeScreenDesign,resetScreenDesign,playerCountLimit} from '../src/core/deluxe-screen-designs.mjs';
 import {PLUS_MAIN_MENU_IDS,PLUS_MAIN_MENU_ORIGINAL} from '../src/core/deluxe-main-menu.mjs';
 import {deluxeScreenModel,deluxeScreenScene} from '../src/core/deluxe-screen-scenes.mjs';
@@ -48,7 +50,7 @@ export function renderDesign(ctx,id,model,d,image){
   const q=custom?{...layer,...d.positions[layer.id]}:layer;
   let size=Math.round(q.size*d.size/100),lines;
   const color=q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text;
-  do{ctx.font='bold '+size+'px '+d.font;lines=words(ctx,q.text,max);if((lines.length*(size+2)-2<=maxH&&lines.every(l=>ctx.measureText(l).width<=max))||size<=6)break;size--;}while(true);
+  do{ctx.font='bold '+size+'px '+designFontFamily(d.font);lines=words(ctx,q.text,max);if((lines.length*(size+2)-2<=maxH&&lines.every(l=>ctx.measureText(l).width<=max))||size<=6)break;size--;}while(true);
   ctx.textAlign=q.align;ctx.textBaseline='middle';
   const y=Number.isFinite(maxH)?q.y-(lines.length-1)*(size+2)/2:q.y;
   if(d.shadow){ctx.fillStyle=p.shadow;lines.forEach((t,i)=>ctx.fillText(t,q.x+1,y+1+i*(size+2),max));}
@@ -91,7 +93,7 @@ export function installScreenDesigns({getProject,getFile,onStatus}){
   const select=(label,opts,parent)=>{const e=make('select');for(const [v,t]of opts){const o=make('option',t);o.value=v;e.append(o);}return field(label,e,parent);};
   const layout=select('Layout', [['original','Original'],...s.layouts.map(k=>[k,names[k]]),['personalizada','Personalizada']]);
   const theme=select('Tema',Object.entries(themeNames));const inherit=make('input');inherit.type='checkbox';if(id!=='01')field('Herdar cores do menu principal',inherit);
-  const fonts=select('Fonte da prévia',[['sans-serif','Sem serifa'],['monospace','Monoespaçada'],['serif','Serifada']]);
+  const fonts=field('Fonte da prévia',createDesignFontSelect());fonts.parentElement.append(make('small','Usa a fonte instalada no computador ou o padrão do grupo.'));
   const size=make('input');size.type='range';size.min=70;size.max=140;field('Tamanho de fonte (%)',size);const shadow=make('input');shadow.type='checkbox';field('Sombra de texto',shadow);
   const colors=make('div');colors.className='design-colors';controls.append(colors);const colorInputs={};
   for(const [key,name]of Object.entries(COLOR_LABELS)){const e=make('input');e.type='color';colorInputs[key]=field(name,e,colors);}

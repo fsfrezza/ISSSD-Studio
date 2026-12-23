@@ -58,7 +58,7 @@ test('todas as alternativas renderizam quatro setores e navegação real; person
 test('painel de seleção: troca layout, navega e confirma, salva cores e restaura sem alterar opções nativas',async()=>{
  const {installSelectionDesignEditor}=await import('../deluxe-editor/selection-designs.mjs');
  class El{
-  constructor(tag){this.tag=tag;this.children=[];this.checked=false;this.hidden=false;this.value='';this.isConnected=true;}
+  constructor(tag){this.tag=tag;this.children=[];this.checked=false;this.hidden=false;this.value='';this.style={};this.isConnected=true;}
   append(...items){for(const i of items){i.parentElement=this;this.children.push(i);if(this.tag==='select'&&this.children.length===1)this.value=i.value;}}
   setAttribute(k,v){this[k]=v;}
   getContext(){return {fillRect(){},strokeRect(){},beginPath(){},arc(){},stroke(){},drawImage(){},fillText(){},measureText(t){return {width:t.length*6}}};}
@@ -70,6 +70,7 @@ test('painel de seleção: troca layout, navega e confirma, salva cores e restau
   const all=el=>[el,...el.children.flatMap(all)],findButton=t=>all(root).find(e=>e.tag==='button'&&e.textContent===t),findField=t=>all(root).find(e=>e.tag==='label'&&e.textContent===t).children[0];
   const layout=findField('Layout');layout.value='minimal-horizontal';layout.onchange();
   assert.equal(project.changes.screenDesigns['05'].layout,'minimal-horizontal');
+  const font=findField('Fonte');assert.equal(font.children.length,3);font.value='Century Gothic';font.onchange();assert.equal(project.changes.screenDesigns['05'].font,'Century Gothic');
   findButton('→ Próxima equipe').onclick();findButton('A · Confirmar equipe').onclick();assert.equal(selected,1);
   findButton('R · Próximo grupo').onclick();findButton('A · Confirmar equipe').onclick();assert.equal(selected,4);
   findButton('B · Cancelar seleção').onclick();findButton('A · Confirmar equipe').onclick();assert.equal(selected,0);

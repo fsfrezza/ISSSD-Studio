@@ -1,3 +1,5 @@
+import {designFontFamily} from '../src/core/deluxe-design-fonts.mjs';
+import {createDesignFontSelect} from './design-font-select.mjs';
 import {deluxeTeamAbbreviation} from '../src/core/deluxe-team-abbreviation.mjs';
 import {DESIGN_PALETTES,COLOR_LABELS,SELECTION_STAT_COLOR_LABELS,screenDesign,effectiveDesign,writeScreenDesign,resetScreenDesign} from '../src/core/deluxe-screen-designs.mjs';
 import {identityEntry,identityPreviewChoice} from '../src/core/deluxe-identity-assets.mjs';
@@ -56,8 +58,8 @@ export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getAr
  const pos=(key,over={})=>({...SELECTION_LAYERS[key],...over,...(custom?d.positions[key]:{})});
  const register=(key,x,y,w,h,action)=>hits.push({key,x,y,w,h,action});
  function label(key,value,over={},maxW=232,color=p.text){
-  const q=pos(key,over);let size=clamp(Math.round(q.size*d.size/100),6,40);ctx.font='bold '+size+'px '+d.font;
-  while(ctx.measureText(value).width>maxW&&size>6){size--;ctx.font='bold '+size+'px '+d.font;}
+  const q=pos(key,over);let size=clamp(Math.round(q.size*d.size/100),6,40);ctx.font='bold '+size+'px '+designFontFamily(d.font);
+  while(ctx.measureText(value).width>maxW&&size>6){size--;ctx.font='bold '+size+'px '+designFontFamily(d.font);}
   ctx.textAlign=q.align;ctx.textBaseline='middle';if(d.shadow){ctx.fillStyle=p.shadow;ctx.fillText(value,q.x+1,q.y+1,maxW);}ctx.fillStyle=color;ctx.fillText(value,q.x,q.y,maxW);
   const w=Math.min(maxW,Math.max(8,ctx.measureText(value).width));register(key,q.x-(q.align==='center'?w/2:q.align==='right'?w:0),q.y-size/2,w,size+2);
  }
@@ -69,11 +71,11 @@ export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getAr
  }
  function stat(key,name,value,over={}){
   const q=pos(key,over),w=over.width??120,h=clamp(Math.round(q.size*d.size/100),6,14),x=q.x-(q.align==='center'?w/2:q.align==='right'?w:0),y=q.y;
-  ctx.font='bold '+h+'px '+d.font;ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle=p.text;ctx.fillText(name,x,y,25);
+  ctx.font='bold '+h+'px '+designFontFamily(d.font);ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle=p.text;ctx.fillText(name,x,y,25);
   rect(x+25,y-4,w-48,8,p.panel,p.border);if(value!==null&&value!==undefined)rect(x+26,y-3,(w-50)*clamp(value,0,100)/100,6,p[key]);ctx.textAlign='right';ctx.fillStyle=p.text;ctx.fillText(value==null?'—':String(value),x+w,y,23);register(key,x,y-h/2,w,h+2);
  }
  function control(key,txt,x,y,w,h){
-  rect(x,y,w,h,p.header,p.border);ctx.font='bold 11px '+d.font;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=p.icon;ctx.fillText(txt,x+w/2,y+h/2,w-3);register(key,x,y,w,h,key);
+  rect(x,y,w,h,p.header,p.border);ctx.font='bold 11px '+designFontFamily(d.font);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=p.icon;ctx.fillText(txt,x+w/2,y+h/2,w-3);register(key,x,y,w,h,key);
  }
  rect(0,0,256,224,p.background);
  if(custom&&image){const r=d.fit==='cover'?Math.max(256/image.width,224/image.height):Math.min(256/image.width,224/image.height),w=d.fit==='stretch'?256:image.width*r,h=d.fit==='stretch'?224:image.height*r;ctx.drawImage(image,(256-w)/2,(224-h)/2,w,h);}
@@ -86,7 +88,7 @@ export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getAr
   const n=model.group.teams.length,w=Math.min(39,232/n),x0=(256-n*w)/2;
   model.group.teams.forEach((t,i)=>{const x=x0+i*w;rect(x+1,127,w-2,53,t.projectSlot===model.team.projectSlot?p.accent:p.panel,p.border);
    const art=getArtwork(t);if(art&&art.width>0&&art.height>0){const r=Math.min((w-8)/art.width,27/art.height);ctx.drawImage(art,x+(w-art.width*r)/2,131+(27-art.height*r)/2,art.width*r,art.height*r);}
-   ctx.font='bold 10px '+d.font;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=t.projectSlot===model.team.projectSlot?p.selected:p.text;ctx.fillText(deluxeTeamAbbreviation(t),x+w/2,166,w-5);register('team-'+i,x+1,127,w-2,53,t.projectSlot);
+   ctx.font='bold 10px '+designFontFamily(d.font);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=t.projectSlot===model.team.projectSlot?p.selected:p.text;ctx.fillText(deluxeTeamAbbreviation(t),x+w/2,166,w-5);register('team-'+i,x+1,127,w-2,53,t.projectSlot);
   });
  }else if(layout==='minimal-horizontal'){
   picture('identity',artwork,{x:63,y:116,size:82});SECTORS.forEach(([k,t],i)=>stat(k,t,model.ratings[k],{x:177,y:79+i*24,width:118}));
@@ -117,7 +119,7 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
  const controls=make('div'),view=make('div');grid.append(controls,view);
  const theme=select(controls,'Tema',THEMES),inherit=check(controls,'Herdar cores do menu principal');
  const identity=select(controls,'Identidade visual',{auto:'Preferências da equipe',flag:'Bandeira (ou escudo disponível)',crest:'Escudo (ou bandeira disponível)'});
- const font=select(controls,'Fonte',{'sans-serif':'Sem serifa',monospace:'Monoespaçada',serif:'Serifada'});
+ const font=field(controls,'Fonte',createDesignFontSelect());font.parentElement.append(make('small','Usa a fonte instalada no computador ou o padrão do grupo.'));
  const size=make('input');size.type='range';size.min=70;size.max=140;field(controls,'Tamanho da fonte (%)',size);
  const shadow=check(controls,'Sombra do texto');
  const colors=make('div');colors.className='design-colors';controls.append(colors);
