@@ -34,7 +34,7 @@ test('ROM real: os rascunhos de design não modificam a geração nativa',{skip:
  const {screenDesign,writeScreenDesign}=await import('../src/core/deluxe-screen-designs.mjs');
  const file=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM)),project=await createDeluxeProject(file);
  const baseline=await buildDeluxeProject(file,project);
- for(const [id,layout] of [['01','duas-colunas'],['02','lateral'],['04','grade']])writeScreenDesign(project.changes,id,{...screenDesign(project.changes,id),layout,theme:'arcade'});
+ for(const [id,layout] of [['01','duas-colunas'],['02','lateral'],['04','grade'],['05','minimal-horizontal']])writeScreenDesign(project.changes,id,{...screenDesign(project.changes,id),layout,theme:'arcade'});
  const result=await buildDeluxeProject(file,project);
  assert.deepEqual(result.rom,baseline.rom);
 });

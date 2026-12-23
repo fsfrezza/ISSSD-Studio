@@ -3,10 +3,13 @@
 export const DESIGN_SCREENS = {
   '01': {title:'Menu principal', layouts:['duas-colunas','lista']},
   '02': {title:'Jogatina',layouts:['lista','lateral','tres-colunas']},
-  '04': {title:'Número de jogadores',layouts:['grade','lista','faixa']}
+  '04': {title:'Número de jogadores',layouts:['grade','lista','faixa']},
+  '05': {title:'Seleção de equipes',layouts:['minimal-horizontal','minimal-vertical','grade-destaque']}
 };
 // R01 saved drafts are still accepted on load/save, but these non-game screens
 // are no longer exposed or editable. Preserve any existing project data.
+export const SELECTION_STAT_COLORS={gk:'#a552d8',df:'#28b94d',mf:'#f1d342',fw:'#ed4657'};
+export const SELECTION_STAT_COLOR_LABELS={gk:'Goleiro (GK)',df:'Defesa (DF)',mf:'Meio-campo (MF)',fw:'Ataque (FW)'};
 const RETIRED_DESIGNS = {'03':{layouts:['letreiro']},'11':{layouts:['letreiro']}};
 export const DESIGN_PALETTES = {
  estadio:{background:'#092b26',header:'#102e35',panel:'#164840',border:'#5ca797',accent:'#e9cd66',title:'#f2f3dd',text:'#e4f4e9',selected:'#132321',icon:'#8bd6b5',shadow:'#061915'},
@@ -20,11 +23,11 @@ export const DESIGN_DEFAULT = {layout:'original',theme:'estadio',inherit:false,c
 // Retired layouts map to the nearest useful arrangement without discarding colors, fonts or images.
 const LAYOUT_MIGRATION = {'01':{lateral:'lista',cartoes:'duas-colunas',classico:'lista',placar:'duas-colunas'},'02':{grade:'lista',abas:'tres-colunas'},'04':{'duas-colunas':'grade',painel:'grade'}};
 function supportedLayout(id,layout){const m=LAYOUT_MIGRATION[id];return m&&Object.hasOwn(m,layout)?m[layout]:layout;}
-export function screenDesign(changes,id){const d={...DESIGN_DEFAULT,...changes?.screenDesigns?.[id]};return {...d,layout:supportedLayout(id,d.layout)};}
+export function screenDesign(changes,id){const d={...DESIGN_DEFAULT,...changes?.screenDesigns?.[id]};return {...d,...(id==='05'?{identity:'auto',...changes?.screenDesigns?.[id]}:{}),layout:supportedLayout(id,d.layout)};}
 export function effectiveDesign(changes,id){
  const d=screenDesign(changes,id), root=screenDesign(changes,'01'), inherit=id!=='01'&&d.inherit;
  const theme=inherit?root.theme:d.theme;
- return {...d,theme,palette:{...DESIGN_PALETTES[theme],...(inherit?root.colors:{}),...d.colors}};
+ return {...d,theme,palette:{...DESIGN_PALETTES[theme],...(id==='05'?SELECTION_STAT_COLORS:{}),...(inherit?root.colors:{}),...d.colors}};
 }
 export function writeScreenDesign(changes,id,value){
  if(!Object.hasOwn(DESIGN_SCREENS,id))throw Error('Design de tela não disponível: '+id);
@@ -39,12 +42,13 @@ export function validateScreenDesigns(value){
  if(!obj(value))throw Error('Design de telas: objeto inválido.');
  for(const [id,d] of Object.entries(value)){
   const s=Object.hasOwn(DESIGN_SCREENS,id)?DESIGN_SCREENS[id]:Object.hasOwn(RETIRED_DESIGNS,id)?RETIRED_DESIGNS[id]:null;if(!s||!obj(d))throw Error('Design de tela desconhecido: '+id);
-  if(Object.keys(d).some(k=>!Object.hasOwn(DESIGN_DEFAULT,k)))throw Error('Campo de design desconhecido.');
+  if(Object.keys(d).some(k=>!Object.hasOwn(DESIGN_DEFAULT,k)&&!(id==='05'&&k==='identity')))throw Error('Campo de design desconhecido.');
+  if(id==='05'&&d.identity!==undefined&&!['auto','flag','crest'].includes(d.identity))throw Error('Identidade de equipe inválida.');
   if(!['original','personalizada',...s.layouts].includes(supportedLayout(id,d.layout))||!Object.hasOwn(DESIGN_PALETTES,d.theme))throw Error('Layout ou tema inválido.');
   if(typeof d.inherit!=='boolean'||typeof d.shadow!=='boolean'||!['contain','cover','stretch'].includes(d.fit)||!['sans-serif','monospace','serif'].includes(d.font)||!Number.isInteger(d.size)||d.size<70||d.size>140)throw Error('Configuração visual inválida.');
-  if(!obj(d.colors)||Object.entries(d.colors).some(([k,v])=>!Object.hasOwn(COLOR_LABELS,k)||typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v)))throw Error('Cor inválida.');
+  if(!obj(d.colors)||Object.entries(d.colors).some(([k,v])=>(!Object.hasOwn(COLOR_LABELS,k)&&!(id==='05'&&Object.hasOwn(SELECTION_STAT_COLORS,k)))||typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v)))throw Error('Cor inválida.');
   if(!obj(d.positions)||Object.keys(d.positions).length>32)throw Error('Posições inválidas.');
-  for(const [k,p] of Object.entries(d.positions)){if(!/^(title|footer|description|item[0-7])$/.test(k)||!obj(p)||!Number.isInteger(p.x)||p.x<0||p.x>256||!Number.isInteger(p.y)||p.y<0||p.y>224||!Number.isInteger(p.size)||p.size<6||p.size>40||!['left','center','right'].includes(p.align))throw Error('Posição de texto inválida.');}
+  for(const [k,p] of Object.entries(d.positions)){if(!(id==='05'?/^(title|group|position|identity|gk|df|mf|fw|footer)$/.test(k):/^(title|footer|description|item[0-7])$/.test(k))||!obj(p)||!Number.isInteger(p.x)||p.x<0||p.x>256||!Number.isInteger(p.y)||p.y<0||p.y>224||!Number.isInteger(p.size)||p.size<6||p.size>(id==='05'&&k==='identity'?112:40)||!['left','center','right'].includes(p.align))throw Error('Posição de texto inválida.');}
   if(d.image!==null&&(typeof d.image!=='string'||d.image.length>500000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(d.image)))throw Error('Imagem do layout inválida.');
  }
 }

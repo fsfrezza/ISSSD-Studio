@@ -4,6 +4,7 @@ import {DESIGN_SCREENS,validateScreenDesigns} from '../src/core/deluxe-screen-de
 import {deluxeTeamAbbreviation,ensureDeluxeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
 import {appendTeamPixelEditors,appendTeamPhotoEditor} from './team-pixels.mjs';
 import {renderSelectionLayoutEditor} from './selection-layout.mjs';
+import {installSelectionDesignEditor} from './selection-designs.mjs';
 import {renderOverview,adjacentTeam} from './overview.mjs';
 import {installRosterTools} from './roster-tools.mjs';
 import {renderPlayerAppearancePanel} from './player-appearance.mjs';
@@ -450,11 +451,12 @@ function renderTeamVisualEditors(team){
        return canvas;
      }catch{return null;}
    };
+   let selectionDesign;
    renderSelectionLayoutEditor(previewHost,{
      project,teamName:teamNames()[team],teamId:visualTeamId(project,team),teamSlot:team,groupTeams,getFlag,
      flagCanvas:canvases[0],flagArtwork:canvases[0].width>1?deluxeTeamFlag(base,project,team):null,photoCanvas:canvases[1],
      onSelectTeam:slot=>{$('teamSelection').value=String(slot);renderTeams();},
-     onChange:next=>{project.changes.selectionLayout=next.changes.selectionLayout;},
+     onChange:next=>{project.changes.selectionLayout=next.changes.selectionLayout;selectionDesign?.refresh();},
      onApply:async layout=>{
        const original=project,rom=file,signature=JSON.stringify(project.changes);
        const next=structuredClone(project);
@@ -463,6 +465,11 @@ function renderTeamVisualEditors(team){
        if(project!==original||file!==rom||JSON.stringify(project.changes)!==signature)throw Error('O projeto mudou durante a verificação. Aplique novamente.');
        project.changes.selectionLayoutApplied=layout;
      }
+   });
+   selectionDesign=installSelectionDesignEditor(previewHost,{
+     getProject:()=>project,groups:deluxeGroupView(base,project),teamSlot:team,getFlag,
+     getPlayers:slot=>Array.from({length:20},(_,i)=>readDeluxePlayer(playerBase(),slot,i,project.changes.players)),
+     onSelectTeam:slot=>{$('teamSelection').value=String(slot);renderTeams();},onStatus:status
    });
  }
 }
