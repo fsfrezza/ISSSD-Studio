@@ -8,6 +8,7 @@ const pages={
  'opening-we-love-soccer':['Tela 3 · We Love Soccer','Edite a mídia e os fades da última etapa da abertura.'],
  'open-game':['Jogatina','Edite as três opções e as descrições do tipo de partida.'],
  'player-count':['Número de jogadores','Escolha a disposição e simule os limites de cada modo.'],
+ 'team-selection':['Seleção de equipes','Personalize o layout, as cores e a navegação da tela de seleção de equipes.'],
  handicap:['Handicap','Edite os textos da tela de vantagem e confira sua composição.'],
  'pre-match':['Menu pré-partida','Edite os rótulos gráficos de preparação, treino e desafio.'],
  'stadium-screen':['Seleção de estádio','Edite os títulos, os países e as condições da tela de seleção.'],
@@ -31,6 +32,7 @@ function selectPage(id){
  for(const panel of panels)panel.hidden=panel.dataset.panel!==id;
  if(id==='overview')document.dispatchEvent?.(new CustomEvent('deluxe:overview-open'));
  if(id==='title-screen')document.dispatchEvent?.(new CustomEvent('deluxe:title-screen-open'));
+ if(id==='team-selection')document.dispatchEvent?.(new CustomEvent('deluxe:team-selection-open'));
  if(id==='scenarios')document.dispatchEvent?.(new CustomEvent('deluxe:scenarios-open'));
  for(const button of buttons){if(button.dataset.page===id)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
  document.getElementById('pageTitle').textContent=pages[id][0];

@@ -75,12 +75,13 @@ function render(){
   for(const id of ['menuScale','menuSelection','resetMenu'])$(id).disabled=!project;
   if(!project){$('menuPreview').getContext('2d').clearRect(0,0,256,224);menuComparison?.setAvailable(false);$('menuStatus').textContent='';}
   $('title').value='';$('title').disabled=!project;$('resetTitle').disabled=!project;
-  if(!project){titleComposer.render();renderSounds();return;}
+  if(!project){renderSelectionScreen();titleComposer.render();renderSounds();return;}
   const {rom}=splitRom(file);
   renderSounds();
   renderPlayers();
   renderGroups();
   renderTeams();
+  if($('screenSelectionPanel').hidden===false)renderSelectionScreen();
   renderTitleScreen(rom);
   renderNative(rom);
   renderMatchTexts(rom);
@@ -418,13 +419,13 @@ function renderTeams(){
 }
 function renderTeamVisualEditors(team){
  const base=splitRom(file).rom,previews=document.createElement('div');previews.className='team-image-previews';
- const panels=[],canvases=[],previewHost=document.createElement('div');
+ const panels=[],canvases=[];
  for(const [label,kind] of [['Bandeira / símbolo','flag'],['Equipe em formação','photo'],['Jogador com uniforme','uniform']]){
   const panel=document.createElement('div'),figure=document.createElement('figure'),caption=document.createElement('figcaption'),canvas=document.createElement('canvas');panel.className='team-visual-column '+kind;caption.textContent=label;canvas.setAttribute('aria-label',label+' · '+teamNames()[team]);figure.append(caption,canvas);panel.append(figure);previews.append(panel);panels.push(panel);canvases.push(canvas);
  }
  let uniformSelection={kit:0,frame:0};
  function redraw(onlyUniform=false){for(let j=onlyUniform?2:0;j<3;j++){const canvas=canvases[j];try{let view;if(j===0)view=deluxeTeamFlag(base,project,team);else if(j===1){const draft=project.changes.teamPhotoDrafts?.[visualTeamId(project,team)];panels[j].children[0].children[0].textContent=draft?'Equipe em formação · personalizada':'Equipe em formação';view=draft??deluxeTeamPicture(base,project,team);}else{const row=deluxeVisualRow(base,project,team),a=deluxeAppearance(base,project,team,1),{kit,frame,pattern}=uniformSelection;view={...deluxeUniformFramePicture(base,{frame,hair:a.hair,pattern:pattern??row.pattern}),colors:deluxePlayerPalette(row,a.palette,false,kit)};panels[j].children[0].children[0].textContent='Jogador com uniforme · '+(kit?'Reserva':'Titular')+' · Quadro '+(frame+1);}if(!view)throw Error('Prévia indisponível para esta composição.');drawIndexedPreview(canvas,view,view.colors);canvas.title='';}catch(e){canvas.title=e.message;canvas.width=1;canvas.height=1;}}}
- function update(next){if(next.changes.identityAssets)project.changes.identityAssets=next.changes.identityAssets;if(next.changes.teamVisuals)project.changes.teamVisuals=next.changes.teamVisuals;if(next.changes.teamPhotos)project.changes.teamPhotos=next.changes.teamPhotos;if(next.changes.teamPhotoDrafts)project.changes.teamPhotoDrafts=next.changes.teamPhotoDrafts;else delete project.changes.teamPhotoDrafts;redraw();renderSelectionPreview();renderPlayers();status(project.changes.teamPhotoDrafts?'Foto personalizada salva no projeto e pronta para gerar a ROM.':'Pixels e cores atualizados no projeto. Salve o projeto ou gere a ROM.');}
+ function update(next){if(next.changes.identityAssets)project.changes.identityAssets=next.changes.identityAssets;if(next.changes.teamVisuals)project.changes.teamVisuals=next.changes.teamVisuals;if(next.changes.teamPhotos)project.changes.teamPhotos=next.changes.teamPhotos;if(next.changes.teamPhotoDrafts)project.changes.teamPhotoDrafts=next.changes.teamPhotoDrafts;else delete project.changes.teamPhotoDrafts;redraw();renderPlayers();status(project.changes.teamPhotoDrafts?'Foto personalizada salva no projeto e pronta para gerar a ROM.':'Pixels e cores atualizados no projeto. Salve o projeto ou gere a ROM.');}
  const options={base,getProject:()=>project,getSelection:()=>Number($('teamSelection').value),team,onChange:update,onStatus:status};appendTeamPixelEditors(panels[0],{...options,uniformRoot:panels[2],onUniformPreview:selection=>{uniformSelection=selection;redraw(true);}});appendTeamPhotoEditor(panels[1],options);
  const numbers=document.createElement('fieldset'),legend=document.createElement('legend'),hint=document.createElement('small');legend.textContent='Cor do número da camisa (experimental)';numbers.append(legend);
  const active=project.changes.improvements.includes(SHIRT_NUMBER_COLOR_ID);
@@ -439,23 +440,30 @@ function renderTeamVisualEditors(team){
   l.append(input);row.append(l,sample,reset);numbers.append(row);
  }
  panels[2].append(numbers);redraw();$('teamCards').append(previews);
- $('teamCards').append(previewHost);
- renderSelectionPreview();
- function renderSelectionPreview(){
- previewHost.replaceChildren();
-   const groupTeams=deluxeGroupView(base,project).find(group=>group.teams.some(row=>row.projectSlot===team))?.teams??[];
-   const getFlag=slot=>{
-     try{
-       const view=deluxeTeamFlag(base,project,slot),canvas=document.createElement('canvas');
-       drawIndexedPreview(canvas,view,view.colors);
-       return canvas;
-     }catch{return null;}
-   };
-   let selectionDesign;
-   renderSelectionLayoutEditor(previewHost,{
+}
+// Independent screen workspace: selecting a team here changes only the preview,
+// never the selected record in the Equipes editor.
+function renderSelectionScreen(){
+ const picker=$('screenSelectionTeam'),previewHost=$('screenSelectionLayouts');
+ const previous=Number(picker.value)||0;
+ picker.replaceChildren();previewHost.replaceChildren();picker.disabled=!project;
+ if(!project||!file)return;
+ const names=teamNames(),team=Math.min(previous,names.length-1);
+ names.forEach((name,slot)=>option(picker,slot,name));picker.value=String(team);
+ const base=splitRom(file).rom,groups=deluxeGroupView(base,project);
+ const groupTeams=groups.find(group=>group.teams.some(row=>row.projectSlot===team))?.teams??[];
+ const getArtwork=view=>{if(!view)return null;const canvas=document.createElement('canvas');drawIndexedPreview(canvas,view,view.colors);return canvas;};
+ const getFlag=slot=>{try{return getArtwork(deluxeTeamFlag(base,project,slot));}catch{return null;}};
+ let flagArtwork=null,photoCanvas=null;
+ try{flagArtwork=deluxeTeamFlag(base,project,team);}catch{}
+ try{photoCanvas=getArtwork(project.changes.teamPhotoDrafts?.[visualTeamId(project,team)]??deluxeTeamPicture(base,project,team));}catch{}
+ const onSelectTeam=slot=>{picker.value=String(slot);renderSelectionScreen();};
+ const nativeHost=document.createElement('div');nativeHost.className='card selection-native-card';previewHost.append(nativeHost);
+  let selectionDesign;
+   renderSelectionLayoutEditor(nativeHost,{
      project,teamName:teamNames()[team],teamId:visualTeamId(project,team),teamSlot:team,groupTeams,getFlag,
-     flagCanvas:canvases[0],flagArtwork:canvases[0].width>1?deluxeTeamFlag(base,project,team):null,photoCanvas:canvases[1],
-     onSelectTeam:slot=>{$('teamSelection').value=String(slot);renderTeams();},
+     flagCanvas:getFlag(team),flagArtwork,photoCanvas,
+     onSelectTeam,
      onChange:next=>{project.changes.selectionLayout=next.changes.selectionLayout;selectionDesign?.refresh();},
      onApply:async layout=>{
        const original=project,rom=file,signature=JSON.stringify(project.changes);
@@ -467,12 +475,12 @@ function renderTeamVisualEditors(team){
      }
    });
    selectionDesign=installSelectionDesignEditor(previewHost,{
-     getProject:()=>project,groups:deluxeGroupView(base,project),teamSlot:team,getFlag,
+     getProject:()=>project,groups,teamSlot:team,getFlag,
      getPlayers:slot=>Array.from({length:20},(_,i)=>readDeluxePlayer(playerBase(),slot,i,project.changes.players)),
-     onSelectTeam:slot=>{$('teamSelection').value=String(slot);renderTeams();},onStatus:status
+     onSelectTeam,onStatus:status
    });
- }
 }
+$('screenSelectionTeam').onchange=renderSelectionScreen;
 $('teamSelection').onchange=renderTeams;
 
 let newGroupChoices=[];
@@ -502,3 +510,4 @@ const titleComposer=installTitleComposer({getProject:()=>project,getFile:()=>fil
 
 document.addEventListener?.('deluxe:title-screen-open',()=>{if(!project){titleComposer.render();return;}try{renderTitleScreen(splitRom(file).rom);renderTextActions();}catch(error){status('Falha ao atualizar Tela de título: '+error.message);}});
 document.addEventListener?.('deluxe:overview-open',()=>renderOverview(document,project));
+document.addEventListener?.('deluxe:team-selection-open',renderSelectionScreen);
