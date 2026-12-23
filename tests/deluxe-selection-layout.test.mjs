@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MIXED_SCREEN_OPTIONS} from '../src/core/deluxe-selection-runtime.mjs';
 import {renderSelectionLayoutEditor,selectionComposition,compositionLayout} from '../deluxe-editor/selection-layout.mjs';
 
 class Element {
@@ -46,7 +45,7 @@ test('selection preview renders the real group and switches the displayed artwor
     onChange: next => { nextLayout = next.changes.selectionLayout; },
     onApply: async layout => { applied = layout; },
   });
-  const [, , label, native, optional, preview, apply, status] = editor.children;
+  const [, , label, native, preview, apply, status] = editor.children;
   const picker = label.children[0];
   const primary = () => preview.children[0].children[0].children[0];
   const title = () => preview.children[0].children[1].children[0];
@@ -70,8 +69,7 @@ test('selection preview renders the real group and switches the displayed artwor
   picker.value = 'mixed';
   picker.handlers.change();
   assert.equal(title().children[0].source, flagCanvas);
-  const screenDefaults = Object.fromEntries(Object.keys(MIXED_SCREEN_OPTIONS).map(key => [key, false]));
-  assert.deepEqual(nextLayout, {...screenDefaults, mode: 'mixed', secondaryFlag: true, flagAboveCrest: false, nativeArtwork: false});
+  assert.deepEqual(nextLayout, {mode: 'mixed', secondaryFlag: true, flagAboveCrest: false, nativeArtwork: false});
   assert.equal(applied, undefined);
   await apply.onclick();
   assert.deepEqual(applied, nextLayout);
@@ -89,11 +87,8 @@ test('selection preview renders the real group and switches the displayed artwor
   assert.equal(primary().width, 96);
   assert.equal(primary().height, 72);
   assert.equal(cells()[1].children[0].width, 32);
-  const prematch = optional.children[1].children[0];
-  prematch.checked = true;
-  prematch.handlers.change();
   await apply.onclick();
-  assert.deepEqual(applied, {...screenDefaults, prematchCursors: true, mode: 'mixed', secondaryFlag: false, flagAboveCrest: true, nativeArtwork: true});
+  assert.deepEqual(applied, {mode: 'mixed', secondaryFlag: false, flagAboveCrest: true, nativeArtwork: true});
 
   picker.value = 'optimized';
   picker.handlers.change();

@@ -1,5 +1,5 @@
 import {PLUS_MAIN_MENU_GLYPHS} from './plus-main-menu-renderer.mjs';
-import {mixedScreenEnabled} from './deluxe-selection-runtime.mjs';
+import {screenAdjustmentEnabled} from './deluxe-screen-adjustments.mjs';
 import {deluxeTeamAbbreviation} from './deluxe-team-abbreviation.mjs';
 import {renderDeluxeTeamAbbreviation} from './deluxe-team-visuals.mjs';
 
@@ -51,9 +51,8 @@ function applyExtraTime(out){
 
 export function applyDeluxeStatisticsSides(out,changes){
  if(!changes.structure)return;
- const layout=changes.selectionLayoutApplied;
- if(mixedScreenEnabled(layout,'extraTimeLabels'))applyExtraTime(out);
- if(!mixedScreenEnabled(layout,'statisticsLayout'))return;
+ if(screenAdjustmentEnabled(changes,'extraTimeLabels'))applyExtraTime(out);
+ if(!screenAdjustmentEnabled(changes,'statisticsLayout'))return;
  const bank=0xd4,table=0x2a0800;
  // Each team has three 8-pixel cells per row. Repeat scanlines to match
  // the two rows occupied by its flag. The fourth cell is padding.

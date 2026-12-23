@@ -1,12 +1,12 @@
 import {deluxeTeamFlag} from './deluxe-team-preview.mjs';
-import {mixedScreenEnabled} from './deluxe-selection-runtime.mjs';
+import {screenAdjustmentEnabled} from './deluxe-screen-adjustments.mjs';
 
 const words=value=>[value&255,(value>>8)&255];
 const width=80,height=54,bytes=0xf40;
 
 export function applyDeluxeIntroFlags(out,base,project){
  const {changes}=project;
- if(!changes.structure||!mixedScreenEnabled(changes.selectionLayoutApplied,'introFlags'))return;
+ if(!changes.structure||!screenAdjustmentEnabled(changes,'introFlags'))return;
  const reserve=(at,data)=>{
   if(at+data.length>out.length||out.subarray(at,at+data.length).some(value=>value!==255))
    throw Error('Bandeiras da apresentação: reserva ocupada em '+at.toString(16));

@@ -1,3 +1,4 @@
+import {ensureDeluxeTeamAbbreviations} from './deluxe-team-abbreviation.mjs';
 import {PLUS_TEAM_CATALOG,PLUS_NORMAL_GROUPS,PLUS_NORMAL_LABELS} from './plus-team-catalog.mjs';
 import {DELUXE_PROJECT_TO_PLUS} from './deluxe-team-identity.mjs';
 import {addDeluxeStructureGroup,validateDeluxeStructure} from './deluxe-structure.mjs';
@@ -19,7 +20,7 @@ export function addPlusCatalogGroup(base,project,plusIds){
   entry.players.forEach((player,p)=>{next.changes.players[slot+':'+p]=structuredClone(player);});
  });
  validateDeluxeStructure(structure);next.changes.structure=structure;delete next.changes.groups;delete next.changes.groupLabels;
- return ensureDeluxeTeamPhotos(next);
+ return ensureDeluxeTeamAbbreviations(ensureDeluxeTeamPhotos(next));
 }
 export function applyPlusGroupOrganization(base,project){
  let next=structuredClone(project),remaining=availablePlusTeams(next).map(t=>t.plusId);
@@ -29,5 +30,5 @@ export function applyPlusGroupOrganization(base,project){
  next.changes.structure.groups=PLUS_NORMAL_GROUPS.map(row=>row.map(id=>slots.get(id)));
  delete next.changes.hiddenGroups;
  next.changes.structure.labels=[...PLUS_NORMAL_LABELS,...(next.changes.structure.secret?[next.changes.structure.labels?.[9]??'GG']:[])];
- validateDeluxeStructure(next.changes.structure);return ensureDeluxeTeamPhotos(next);
+ validateDeluxeStructure(next.changes.structure);return ensureDeluxeTeamAbbreviations(ensureDeluxeTeamPhotos(next));
 }

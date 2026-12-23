@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {automaticTeamAbbreviation,deluxeTeamAbbreviation,explicitTeamAbbreviation,setTeamAbbreviation,ensureDeluxeTeamAbbreviations,preserveNativeTeamAbbreviations,validateNativeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
+import {deluxeGroupView} from '../src/core/deluxe-team-identity.mjs';
+
+test('fallback é as três primeiras letras, sem convenções e sem gravar valores automáticos',()=>{
+ assert.equal(automaticTeamAbbreviation('São Paulo'),'SAO');
+ assert.equal(automaticTeamAbbreviation('Costa Rica'),'COS');
+ assert.equal(automaticTeamAbbreviation('Estados Unidos'),'EST');
+ assert.equal(automaticTeamAbbreviation('GG'),'GGX');
+ assert.equal(deluxeTeamAbbreviation({name:'Áustria',abbreviation:''}),'AUS');
+ const project={changes:{structure:{teams:[{name:'São Paulo'}]}}};
+ ensureDeluxeTeamAbbreviations(project);
+ assert.equal(project.changes.structure.teams[0].abbreviation,undefined);
+ assert.equal(deluxeTeamAbbreviation(project.changes.structure.teams[0]),'SAO');
+ project.changes.structure.teams[0].name='Santos';
+ assert.equal(deluxeTeamAbbreviation(project.changes.structure.teams[0]),'SAN');
+ setTeamAbbreviation(project.changes,0,'SFC');project.changes.structure.teams[0].name='Outro';
+ assert.equal(deluxeTeamAbbreviation(project.changes.structure.teams[0]),'SFC');
+ setTeamAbbreviation(project.changes,0,'');assert.equal(deluxeTeamAbbreviation(project.changes.structure.teams[0]),'OUT');
+});
+test('equipes originais persistem a sigla sem ativar estrutura; migração e retorno preservam personalizações',()=>{
+ const project={changes:{groups:[[0,1,2]]}};
+ setTeamAbbreviation(project.changes,0,'ITA');setTeamAbbreviation(project.changes,1,'NED');
+ assert.equal(project.changes.structure,undefined);
+ const restored=JSON.parse(JSON.stringify(project));validateNativeTeamAbbreviations(restored.changes.teamAbbreviations);
+ assert.equal(explicitTeamAbbreviation(restored.changes,1),'NED');
+ assert.deepEqual(deluxeGroupView(null,restored)[0].teams.map(t=>t.abbreviation),['ITA','NED','ING']);
+ restored.changes.structure={teams:Array.from({length:42},(_,i)=>({name:'Equipe '+i, ...(i===0?{abbreviation:'XYZ'}:{})})),groups:[[0,1,2]]};
+ ensureDeluxeTeamAbbreviations(restored);
+ assert.equal(restored.changes.teamAbbreviations,undefined);
+ assert.equal(restored.changes.structure.teams[0].abbreviation,'XYZ');
+ assert.equal(restored.changes.structure.teams[1].abbreviation,'NED');
+ assert.equal(restored.changes.structure.teams[2].abbreviation,undefined);
+ assert.deepEqual(deluxeGroupView(null,restored)[0].teams.map(t=>t.abbreviation),['XYZ','NED','EQU']);
+ preserveNativeTeamAbbreviations(restored.changes);delete restored.changes.structure;
+ setTeamAbbreviation(restored.changes,1,'');
+ assert.equal(explicitTeamAbbreviation(restored.changes,1),'');
+ assert.deepEqual(deluxeGroupView(null,restored)[0].teams.map(t=>t.abbreviation),['XYZ','HOL','ING']);
+ assert.throws(()=>setTeamAbbreviation(restored.changes,1,'AB'));
+ assert.throws(()=>validateNativeTeamAbbreviations({'36':'ABC'}));
+ assert.throws(()=>validateNativeTeamAbbreviations({'0':'abc'}));
+});

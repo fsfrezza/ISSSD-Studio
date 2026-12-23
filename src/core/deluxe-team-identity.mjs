@@ -1,3 +1,4 @@
+import {deluxeTeamAbbreviation,explicitTeamAbbreviation} from './deluxe-team-abbreviation.mjs';
 import {DELUXE_TO_PLUS_TEAM,readDeluxeGroups,DELUXE_GROUP_LABELS} from './deluxe-groups.mjs';
 import {DELUXE_TEAMS} from './deluxe-team-catalog.mjs';
 
@@ -28,7 +29,7 @@ export function deluxeGroupView(base,project){
  const structure=project.changes.structure;
  const groups=(structure?structureGroupRows(structure):undefined)??project.changes.groups??readDeluxeGroups(base);
  const labels=structure?.labels??project.changes.groupLabels??DELUXE_GROUP_LABELS;
- return groups.map((row,g)=>({name:labels[g]??'GRUPO '+(g+1),teams:row.map(slot=>({...deluxeTeamIdentity(slot,structure),name:structure?.teams[slot]?.name??DELUXE_TEAMS[slot]}))}));
+ return groups.map((row,g)=>({name:labels[g]??'GRUPO '+(g+1),teams:row.map(slot=>{const name=structure?.teams[slot]?.name??DELUXE_TEAMS[slot];return {...deluxeTeamIdentity(slot,structure),name,abbreviation:deluxeTeamAbbreviation({name,abbreviation:explicitTeamAbbreviation(project.changes,slot)})};})}));
 }
 export function swapDeluxeProjectGroups(base,project,from,to){
  const view=deluxeGroupView(base,project);

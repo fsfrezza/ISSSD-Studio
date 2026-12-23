@@ -1,7 +1,7 @@
-import {mixedScreenEnabled} from './deluxe-selection-runtime.mjs';
+import {screenAdjustmentEnabled} from './deluxe-screen-adjustments.mjs';
 
 export function applyDeluxeMatchHeaders(out,changes){
- if(!changes.structure||!mixedScreenEnabled(changes.selectionLayoutApplied,'handicapHeader'))return;
+ if(!changes.structure||!screenAdjustmentEnabled(changes,'handicapHeader'))return;
  // Swap the narrow sprite names for the tall font already used
  // by the match summary. All condition controls retain their positions.
  const site=0x3b003;

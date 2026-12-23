@@ -1,7 +1,9 @@
+import {installScreenAdjustments} from './screen-adjustments.mjs';
+import {migrateScreenAdjustments,validateScreenAdjustments} from '../src/core/deluxe-screen-adjustments.mjs';
 import {installProjectFileActions} from './project-file-actions.mjs';
 import {installScreenDesigns} from './screen-designs.mjs';
 import {DESIGN_SCREENS,validateScreenDesigns} from '../src/core/deluxe-screen-designs.mjs';
-import {deluxeTeamAbbreviation,ensureDeluxeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
+import {automaticTeamAbbreviation,explicitTeamAbbreviation,setTeamAbbreviation,ensureDeluxeTeamAbbreviations,preserveNativeTeamAbbreviations,validateNativeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
 import {appendTeamPixelEditors,appendTeamPhotoEditor} from './team-pixels.mjs';
 import {renderSelectionLayoutEditor} from './selection-layout.mjs';
 import {installSelectionDesignEditor} from './selection-designs.mjs';
@@ -58,11 +60,12 @@ function showProjectRomRequest(value,name='Projeto Deluxe'){$('projectRomRequest
 function download(data,name,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function render(){
   document.dispatchEvent?.(new CustomEvent('deluxe:editor-ready',{detail:!!(file&&project)}));
-  if(project){ensureDeluxeTeamPhotos(project);ensureDeluxeTeamAbbreviations(project);}
+  if(project){ensureDeluxeTeamPhotos(project);ensureDeluxeTeamAbbreviations(project);migrateScreenAdjustments(project.changes);}
   renderOverview(document,project);
   renderImprovements();
   screenEditors.render();
   screenDesigns.render();
+  screenAdjustments.render();
   openingEditors.render();
   scenarioEditor.render();
   let tacticsWarning='';
@@ -121,6 +124,8 @@ $('load').onchange=async()=>{
  const selected=$('load').files[0];if(!selected)return;if(!file){status('Abra primeiro a ROM Deluxe original (USA).');$('load').value='';return;}const token=++opening;pendingProject=null;showProjectRomRequest(false);
  try{const p=JSON.parse(await selected.text());if(token!==opening)return;if(p?.schema!==DELUXE_SCHEMA||p.version!==1||!p.base||!p.changes)throw Error('Selecione um projeto do Editor Deluxe válido.');
  validateScreenDesigns(p.changes.screenDesigns);
+ validateNativeTeamAbbreviations(p.changes.teamAbbreviations);
+ validateScreenAdjustments(p.changes.screenAdjustments);
  const current=file,romProject=await createDeluxeProject(current);if(p.base?.sha256!==romProject.base.sha256||p.base?.id!==romProject.base.id)throw Error('A ROM aberta não corresponde à ROM-base registrada no projeto.');if(token!==opening||file!==current)return;project=p;fileActions.ready();fileActions.clearDownload();const warning=render();status('Projeto Deluxe reaberto.'+(warning?' '+warning:''));
  }catch(error){if(token===opening)status(error.message);}finally{$('load').value='';}
 };
@@ -408,12 +413,13 @@ function renderTeams(){
  for(const [step,label,symbol] of [[-1,'Equipe anterior','←'],[1,'Próxima equipe','→']]){const button=document.createElement('button');button.type='button';button.textContent=symbol;button.title=label;button.setAttribute('aria-label',label);button.disabled=names.length<2;button.onclick=()=>{$('teamSelection').value=String(adjacentTeam(i,names.length,step));renderTeams();};if(step===-1)header.append(button,heading);else header.append(button);}
  const t=project.changes.structure?.teams[i],body=document.createElement('div');body.className='card-body compact-grid';body.append(header);
  const label=document.createElement('label'),input=document.createElement('input');label.textContent='Nome no projeto e no Editor';input.value=t?.name??names[i];input.maxLength=32;input.disabled=!t;input.onchange=()=>{if(!input.value.trim()){input.value=t.name;return;}t.name=input.value.trim();renderTeams();renderGroups();renderPlayers();};label.append(input);body.append(label);
- if(t){
-  const tagLabel=document.createElement('label'),tag=document.createElement('input');
-  tagLabel.textContent='Sigla da equipe';tag.value=deluxeTeamAbbreviation(t);tag.maxLength=3;tag.pattern='[A-Z]{3}';
-  tag.oninput=()=>{tag.value=tag.value.toUpperCase().replace(/[^A-Z]/g,'');};
-  tag.onchange=()=>{if(/^[A-Z]{3}$/.test(tag.value))t.abbreviation=tag.value;else tag.value=deluxeTeamAbbreviation(t);};
-  tagLabel.append(tag);body.append(tagLabel);
+ {
+  const tagLabel=document.createElement('label'),tag=document.createElement('input'),hint=document.createElement('small');
+  tagLabel.textContent='Sigla da equipe (opcional)';tag.value=explicitTeamAbbreviation(project.changes,i);tag.placeholder=automaticTeamAbbreviation(names[i]);tag.maxLength=3;tag.pattern='[A-Z]{3}';
+  hint.textContent='Vazio: usa automaticamente '+tag.placeholder+'.';
+  tag.oninput=()=>{tag.value=tag.value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);};
+  tag.onchange=()=>{try{setTeamAbbreviation(project.changes,i,tag.value);status(tag.value?'Sigla '+tag.value+' salva no projeto.':'Sigla automática: '+tag.placeholder+'.');}catch(e){tag.value=explicitTeamAbbreviation(project.changes,i);status(e.message);}};
+  tagLabel.append(tag,hint);body.append(tagLabel);
  }
  const l=document.createElement('label'),sel=document.createElement('select');l.textContent='Equipe-base dos recursos visuais';DELUXE_TEAMS.forEach((name,id)=>option(sel,id,name));sel.value=t?.sourceTeam??i;sel.disabled=i<36||!t;if((project.changes.teamVisuals||project.changes.teamPhotos)&&t){l.textContent='Recursos visuais da equipe';sel.textContent='';option(sel,'own','Próprios · '+t.name);sel.value='own';sel.disabled=true;sel.title=project.changes.teamPhotos?'Foto de seleção e recursos visuais próprios da referência.':'Bandeiras e uniformes próprios da referência.';}sel.onchange=()=>{t.sourceTeam=Number(sel.value);renderPlayers();};l.append(sel);body.append(l);$('teamCards').append(body);renderTeamVisualEditors(i);
 }
@@ -493,7 +499,7 @@ $('addStructureGroup').onclick=()=>{if(!project)return;newGroupChoices=Array(6).
 $('cancelNewGroup').onclick=()=>{$('newGroupPanel').hidden=true;newGroupChoices=[];};
 $('confirmNewGroup').onclick=async()=>{const p=project,current=file,signature=JSON.stringify(p.changes);try{const next=addPlusCatalogGroup(splitRom(current).rom,p,newGroupChoices);await buildDeluxeProject(current,next);if(project!==p||file!==current||JSON.stringify(p.changes)!==signature)throw Error('O projeto mudou. Selecione o grupo novamente.');project=next;$('newGroupPanel').hidden=true;render();$('groupStatus').textContent='Grupo criado com seis equipes e seus elencos Plus. Salve o projeto ou gere a ROM.';}catch(e){$('newGroupStatus').textContent=e.message;}};
 $('applyPlusGroups').onclick=async()=>{const p=project,current=file,signature=JSON.stringify(p.changes);try{const next=applyPlusGroupOrganization(splitRom(current).rom,p);await buildDeluxeProject(current,next);if(project!==p||file!==current||JSON.stringify(p.changes)!==signature)throw Error('O projeto mudou. Repita a aplicação.');project=next;$('newGroupPanel').hidden=true;render();$('groupStatus').textContent='Nove grupos Plus aplicados. As edições existentes das equipes e jogadores foram preservadas.';}catch(e){$('groupStatus').textContent=e.message;}};
-$('resetStructure').onclick=()=>{delete project.changes.hiddenGroups;delete project.changes.structure;delete project.changes.teamPhotos;delete project.changes.teamVisuals;delete project.changes.groups;delete project.changes.groupLabels;for(const key of Object.keys(project.changes.players??{}))if(Number(key.split(':')[0])>=36)delete project.changes.players[key];for(const key of Object.keys(project.changes.shirtNumberColors??{}))if(Number(key)>=36)delete project.changes.shirtNumberColors[key];$('playerTeam').value=0;render();$('groupStatus').textContent='Estrutura original restaurada. As edições dos 36 elencos nativos foram preservadas.';};
+$('resetStructure').onclick=()=>{preserveNativeTeamAbbreviations(project.changes);delete project.changes.hiddenGroups;delete project.changes.structure;delete project.changes.teamPhotos;delete project.changes.teamVisuals;delete project.changes.groups;delete project.changes.groupLabels;for(const key of Object.keys(project.changes.players??{}))if(Number(key.split(':')[0])>=36)delete project.changes.players[key];for(const key of Object.keys(project.changes.shirtNumberColors??{}))if(Number(key)>=36)delete project.changes.shirtNumberColors[key];$('playerTeam').value=0;render();$('groupStatus').textContent='Estrutura original restaurada. As edições dos 36 elencos nativos foram preservadas.';};
 
 var presetFile,presetCatalog;
 function textPt(scope,key){if(!scope)return undefined;if(presetFile!==file){presetFile=file;presetCatalog=textPresetFields(splitRom(file).rom);}return presetCatalog.find(f=>f.scope===scope&&f.key===key)?.portuguese;}
@@ -504,6 +510,7 @@ function renderTextActions(){for(const scope of ['allTexts','texts','nativeTexts
 const tacticsEditor=installTacticsEditor({getProject:()=>project,setProject:next=>project=next,getFile:()=>file,onStatus:status});
 const openingEditors=installOpeningEditors({getProject:()=>project,getFile:()=>file,onStatus:status});
 const scenarioEditor=installScenarioEditor({getProject:()=>project,getFile:()=>file,onStatus:status});
+const screenAdjustments=installScreenAdjustments({getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,onStatus:status});
 const screenDesigns=installScreenDesigns({getProject:()=>project,getFile:()=>file,onStatus:status});
 const screenEditors=installScreenEditors({getProject:()=>project,getFile:()=>file,textControl,addPresetButtons,onStatus:status,updateImprovements,onDesignChange:()=>screenDesigns.draw('02')});
 const titleComposer=installTitleComposer({getProject:()=>project,getFile:()=>file,onStatus:status});

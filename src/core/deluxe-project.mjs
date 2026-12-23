@@ -1,8 +1,10 @@
+import {migrateScreenAdjustments,screenAdjustmentEnabled} from './deluxe-screen-adjustments.mjs';
+import {ensureDeluxeTeamAbbreviations} from './deluxe-team-abbreviation.mjs';
 import {validateScreenDesigns} from './deluxe-screen-designs.mjs';
 import {applyDeluxeIntroFlags} from './deluxe-intro-flags.mjs';
 import {applyDeluxeStatisticsSides} from './deluxe-statistics-sides.mjs';
 import {applyDeluxeMatchHeaders} from './deluxe-match-headers.mjs';
-import {mixedScreenEnabled,selectionFormationDrafts,usesFlagAboveCrest,validateAppliedSelection} from './deluxe-selection-runtime.mjs';
+import {selectionFormationDrafts,usesFlagAboveCrest,validateAppliedSelection} from './deluxe-selection-runtime.mjs';
 import {validateIdentityAssets} from './deluxe-identity-assets.mjs';
 import {applyDeluxeHandicapLabels} from './deluxe-handicap-labels.mjs';
 import {applyDeluxeButtonLabels} from './deluxe-button-labels.mjs';
@@ -71,19 +73,20 @@ export async function buildDeluxeProject(file,project){
   const base=await identifyDeluxe(file);
   keys(project,['schema','version','base','changes'],'projeto');
   if(project.schema!==DELUXE_SCHEMA||project.version!==1||project.base?.sha256!==base.sha256||project.base?.id!==base.id)throw new Error('Projeto não pertence à base Deluxe original');
-  keys(project.changes,['strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','groups','structure','titleComposer','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns'],'alterações');
-  project=ensureDeluxeTeamPhotos(structuredClone(project));
+  keys(project.changes,['strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','groups','structure','titleComposer','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns','teamAbbreviations','screenAdjustments'],'alterações');
+  project=ensureDeluxeTeamAbbreviations(ensureDeluxeTeamPhotos(structuredClone(project)));
   const changes=project.changes;
   validateScreenDesigns(changes.screenDesigns);
   validateIdentityAssets(changes.identityAssets);
   validateAppliedSelection(changes.selectionLayoutApplied);
+  migrateScreenAdjustments(changes);
   const appliedTeamPhotos=validateTeamPhotoDrafts(changes.teamPhotoDrafts);
   if(changes.titleComposer!==undefined)validateTitleComposer(changes.titleComposer);
   if(!Array.isArray(changes.improvements))throw new Error('Lista de melhorias inválida');
   validateDeluxeGameplay(changes.improvements);
   const numberTeamCount=changes.structure?.teams.length??36;
   validateShirtNumberColors(changes.shirtNumberColors,numberTeamCount);
-  const {rom,header}=splitRom(file),playerBase=prepareDeluxeStructure(rom,changes.structure,usesFlagAboveCrest(changes.selectionLayoutApplied)?28:undefined,mixedScreenEnabled(changes.selectionLayoutApplied,'teamAbbreviations'));
+  const {rom,header}=splitRom(file),playerBase=prepareDeluxeStructure(rom,changes.structure,usesFlagAboveCrest(changes.selectionLayoutApplied)?28:undefined,screenAdjustmentEnabled(changes,'teamAbbreviations'));
   let out=playerBase.slice();
   if(changes.structure&&changes.groups!==undefined)throw Error('Use os grupos da estrutura ampliada');
   if(changes.structure&&changes.groupLabels!==undefined)throw Error('Use os nomes dos grupos da estrutura ampliada');
@@ -103,7 +106,7 @@ export async function buildDeluxeProject(file,project){
   applyDeluxeMenuTexts(out,rom,applyDeluxeScenarios(out,rom,changes));
   applyDeluxeMainMenu(out,rom,changes.mainMenu);
   applyDeluxePrematchLabels(out,rom,changes.preMatchLabels);
-  if(mixedScreenEnabled(changes.selectionLayoutApplied,'prematchCursors'))applyDeluxePrematchCursors(out,rom);
+  if(screenAdjustmentEnabled(changes,'prematchCursors'))applyDeluxePrematchCursors(out,rom);
   applyDeluxeSounds(out,rom,changes.sounds);
   applyDeluxeMatchTexts(out,rom,changes);
   applyDeluxeTitleScreen(out,rom,changes.titleScreen);
@@ -111,7 +114,7 @@ export async function buildDeluxeProject(file,project){
     if(typeof changes.internalTitle!=='string')throw new TypeError('Título deve ser string');
     out.set(encodeInternalRomTitle(changes.internalTitle),0x7fc0);
   }
-  out=applyDeluxeTeamVisuals(out,rom,changes.structure,changes.teamVisuals,mixedScreenEnabled(changes.selectionLayoutApplied,'teamAbbreviations'));
+  out=applyDeluxeTeamVisuals(out,rom,changes.structure,changes.teamVisuals,screenAdjustmentEnabled(changes,'teamAbbreviations'));
   out=applyDeluxeTeamPhotos(out,rom,changes.structure,changes.teamPhotos);
   applyDeluxePlayerAppearance(out,playerBase,changes.players);
   out=applyDeluxeTactics(out,rom,project);

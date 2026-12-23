@@ -1,6 +1,7 @@
+import {migrateScreenAdjustments} from '../src/core/deluxe-screen-adjustments.mjs';
 import {normalizeSelectionCrest} from '../src/core/deluxe-selection-grid.mjs';
 import {identityEntry} from '../src/core/deluxe-identity-assets.mjs';
-import {MIXED_SCREEN_OPTIONS,selectionArtworkChoice,selectionGridCrest,selectionNativeArtwork,selectionFlagPoster,scaleSelectionPoster,usesFlagAboveCrest} from '../src/core/deluxe-selection-runtime.mjs';
+import {selectionArtworkChoice,selectionGridCrest,selectionNativeArtwork,selectionFlagPoster,scaleSelectionPoster,usesFlagAboveCrest} from '../src/core/deluxe-selection-runtime.mjs';
 import {drawIndexedPreview} from '../src/core/deluxe-visual-preview.mjs';
 // Canonical native modes remain unchanged; the UI presents distinct compositions.
 export const SELECTION_MODES = Object.freeze({classic:'Clássico',optimized:'Otimizado',mixed:'Misto'});
@@ -27,10 +28,11 @@ export const STAT_ROWS = Object.freeze([
 ]);
 export function selectionLayout(project){
  const data=project?.changes?.selectionLayout??{};
- return {mode:Object.hasOwn(SELECTION_MODES,data.mode)?data.mode:'classic',secondaryFlag:data.secondaryFlag!==false,flagAboveCrest:data.flagAboveCrest===true,nativeArtwork:data.nativeArtwork===true,...Object.fromEntries(Object.keys(MIXED_SCREEN_OPTIONS).filter(k=>typeof data[k]==='boolean').map(k=>[k,data[k]]))};
+ return {mode:Object.hasOwn(SELECTION_MODES,data.mode)?data.mode:'classic',secondaryFlag:data.secondaryFlag!==false,flagAboveCrest:data.flagAboveCrest===true,nativeArtwork:data.nativeArtwork===true};
 }
 export function updateSelectionLayout(project,patch){
  const next=structuredClone(project);
+ migrateScreenAdjustments(next.changes);
  next.changes.selectionLayout={...selectionLayout(project),...patch};
  if(!Object.hasOwn(SELECTION_MODES,next.changes.selectionLayout.mode))throw Error('Modo de seleção inválido.');
  return next;
@@ -41,26 +43,16 @@ export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamN
  for(const [value,name] of Object.entries(SELECTION_COMPOSITIONS)){const option=el('option',null,name);option.value=value;picker.append(option);}picker.value=selectionComposition(selectionLayout(project));label.append(picker);
  const native=el('label'),nativeCheck=el('input');nativeCheck.type='checkbox';nativeCheck.checked=selectionLayout(project).nativeArtwork;
  native.append(nativeCheck,doc.createTextNode(' Usar imagens nativas do Editor'));
- const optional=el('fieldset'),legend=el('legend',null,'Ajustes em outras telas');
- optional.append(legend);
- const screenOptions=Object.entries(MIXED_SCREEN_OPTIONS).map(([key,caption])=>{
-   const box=el('input'),label=el('label');
-   box.type='checkbox';
-   box.checked=selectionLayout(project)[key]??(usesFlagAboveCrest(project.changes.selectionLayoutApplied)&&project.changes.selectionLayoutApplied[key]!==false);
-   label.append(box,doc.createTextNode(' '+caption));optional.append(label);
-   return [key,box];
- });
  const preview=el('div','selection-layout-preview'),status=el('p','hint');
  status.setAttribute('role','status');
  const apply=el('button',null,'Implementar na ROM');apply.type='button';
  let applied=project.changes.selectionLayoutApplied;
- const current=()=>compositionLayout(picker.value,{nativeArtwork:nativeCheck.checked,...Object.fromEntries(screenOptions.map(([key,box])=>[key,box.checked]))});
+ const current=()=>compositionLayout(picker.value,{nativeArtwork:nativeCheck.checked});
  const describe=()=>{
    const layout=current();
    const flagAboveCrest=usesFlagAboveCrest(layout);
    const pending=selectionComposition(applied)!==picker.value||
-     (flagAboveCrest&&(applied?.nativeArtwork===true)!==layout.nativeArtwork)||
-     (flagAboveCrest&&screenOptions.some(([key,box])=>box.checked!==(applied?.[key]!==false)));
+     (flagAboveCrest&&(applied?.nativeArtwork===true)!==layout.nativeArtwork);
    status.textContent=pending?'Prévia selecionada. Clique em Implementar na ROM para usar esta opção na próxima exportação.':'Layout '+SELECTION_COMPOSITIONS[picker.value]+' definido no projeto. Salve ou gere a ROM.';
  };
  const repaint=()=>{
@@ -113,20 +105,19 @@ export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamN
      bottom.append(cell);
    }
    preview.append(bottom);
-   native.hidden=optional.hidden=!flagAboveCrest;
+   native.hidden=!flagAboveCrest;
  };
  const save=()=>{onChange(updateSelectionLayout(project,current()));repaint();describe();};
  picker.addEventListener('change',save);nativeCheck.addEventListener('change',save);
- for(const [,box] of screenOptions)box.addEventListener('change',save);
  apply.onclick=async()=>{
    const layout=current();
-   apply.disabled=picker.disabled=nativeCheck.disabled=true;for(const [,box] of screenOptions)box.disabled=true;
+   apply.disabled=picker.disabled=nativeCheck.disabled=true;
    status.textContent='Verificando a aplicação na ROM…';
    try{await onApply(layout);applied=layout;describe();}
    catch(error){status.textContent=error.message;}
-   finally{apply.disabled=picker.disabled=nativeCheck.disabled=false;for(const [,box] of screenOptions)box.disabled=false;}
+   finally{apply.disabled=picker.disabled=nativeCheck.disabled=false;}
  };
- wrap.append(heading,intro,label,native,optional,preview);
+ wrap.append(heading,intro,label,native,preview);
  if(onApply)wrap.append(apply);
  wrap.append(status);root.append(wrap);repaint();describe();return wrap;
 }

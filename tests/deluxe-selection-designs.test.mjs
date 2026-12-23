@@ -79,3 +79,11 @@ test('painel de seleção: troca layout, navega e confirma, salva cores e restau
   assert.deepEqual(project.changes.selectionLayout,{mode:'optimized',secondaryFlag:false});
  }finally{globalThis.document=saved;}
 });
+test('grade com destaque mostra siglas explícitas ou automáticas sem substituir o nome principal',()=>{
+ const group={name:'Grupo',teams:[{projectSlot:0,plusId:0,name:'São Paulo',abbreviation:'SPF'},{projectSlot:1,plusId:1,name:'Corinthians'},{projectSlot:2,plusId:2,name:'Costa Rica'}]};
+ const texts=[],ctx={fillRect(){},strokeRect(){},beginPath(){},arc(){},stroke(){},drawImage(){},fillText(t,x,y,w){texts.push({t,y,w});},measureText(t){return {width:t.length*6}}};
+ const d=effectiveDesign({screenDesigns:{'05':{...screenDesign({},'05'),layout:'grade-destaque',shadow:false}}},'05');
+ renderSelectionDesign(ctx,{team:group.teams[0],group,ratings:{gk:1,df:2,mf:3,fw:4},footer:'A: OK'},d);
+ assert.deepEqual(texts.filter(t=>t.y===166).map(t=>t.t),['SPF','COR','COS']);
+ assert.ok(texts.some(t=>t.t==='São Paulo'));
+});

@@ -1,3 +1,4 @@
+import {deluxeTeamAbbreviation} from '../src/core/deluxe-team-abbreviation.mjs';
 import {DESIGN_PALETTES,COLOR_LABELS,SELECTION_STAT_COLOR_LABELS,screenDesign,effectiveDesign,writeScreenDesign,resetScreenDesign} from '../src/core/deluxe-screen-designs.mjs';
 import {identityEntry,identityPreviewChoice} from '../src/core/deluxe-identity-assets.mjs';
 import {selectionArtworkChoice,selectionNativeArtwork} from '../src/core/deluxe-selection-runtime.mjs';
@@ -85,7 +86,7 @@ export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getAr
   const n=model.group.teams.length,w=Math.min(39,232/n),x0=(256-n*w)/2;
   model.group.teams.forEach((t,i)=>{const x=x0+i*w;rect(x+1,127,w-2,53,t.projectSlot===model.team.projectSlot?p.accent:p.panel,p.border);
    const art=getArtwork(t);if(art&&art.width>0&&art.height>0){const r=Math.min((w-8)/art.width,27/art.height);ctx.drawImage(art,x+(w-art.width*r)/2,131+(27-art.height*r)/2,art.width*r,art.height*r);}
-   ctx.font='bold 7px '+d.font;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=t.projectSlot===model.team.projectSlot?p.selected:p.text;ctx.fillText(t.name,x+w/2,166,w-5);register('team-'+i,x+1,127,w-2,53,t.projectSlot);
+   ctx.font='bold 10px '+d.font;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=t.projectSlot===model.team.projectSlot?p.selected:p.text;ctx.fillText(deluxeTeamAbbreviation(t),x+w/2,166,w-5);register('team-'+i,x+1,127,w-2,53,t.projectSlot);
   });
  }else if(layout==='minimal-horizontal'){
   picture('identity',artwork,{x:63,y:116,size:82});SECTORS.forEach(([k,t],i)=>stat(k,t,model.ratings[k],{x:177,y:79+i*24,width:118}));
