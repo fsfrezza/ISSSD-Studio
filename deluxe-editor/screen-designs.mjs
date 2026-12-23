@@ -1,3 +1,4 @@
+import {drawPreviewButtonFooter} from './preview-button-footer.mjs';
 import {designFontFamily} from '../src/core/deluxe-design-fonts.mjs';
 import {createDesignFontSelect} from './design-font-select.mjs';
 import {DESIGN_SCREENS,DESIGN_PALETTES,COLOR_LABELS,screenDesign,effectiveDesign,writeScreenDesign,resetScreenDesign,playerCountLimit} from '../src/core/deluxe-screen-designs.mjs';
@@ -50,6 +51,7 @@ export function renderDesign(ctx,id,model,d,image){
   const q=custom?{...layer,...d.positions[layer.id]}:layer;
   let size=Math.round(q.size*d.size/100),lines;
   const color=q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text;
+  if(q.id==='footer'){const r=drawPreviewButtonFooter(ctx,q.text,{...q,size,maxWidth:max,font:d.font,shadow:d.shadow,color,shadowColor:p.shadow});if(r){drawn.push({...q,...r});return;}}
   do{ctx.font='bold '+size+'px '+designFontFamily(d.font);lines=words(ctx,q.text,max);if((lines.length*(size+2)-2<=maxH&&lines.every(l=>ctx.measureText(l).width<=max))||size<=6)break;size--;}while(true);
   ctx.textAlign=q.align;ctx.textBaseline='middle';
   const y=Number.isFinite(maxH)?q.y-(lines.length-1)*(size+2)/2:q.y;

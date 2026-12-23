@@ -88,3 +88,13 @@ test('grade com destaque mostra siglas explícitas ou automáticas sem substitui
  assert.deepEqual(texts.filter(t=>t.y===166).map(t=>t.t),['SPF','COR','COS']);
  assert.ok(texts.some(t=>t.t==='São Paulo'));
 });
+
+test('rodapé A/B tem espaçamento fixo em todos os layouts alternativos da seleção',()=>{
+ for(const layout of [...DESIGN_SCREENS['05'].layouts,'personalizada']){
+  const texts=[],ctx={fillRect(){},strokeRect(){},beginPath(){},arc(){},stroke(){},drawImage(){},fillText(t,x,y,w){texts.push({t,x,y,w});},measureText(t){return {width:t.length*5}}};
+  const changes={screenDesigns:{'05':{...screenDesign({},'05'),layout,shadow:false}}},group=groups[0];
+  const hits=renderSelectionDesign(ctx,{group,team:group.teams[0],ratings:{gk:90,df:80,mf:70,fw:60},footer:'A: CONFIRMAR  B: CANCELAR'},effectiveDesign(changes,'05'));
+  const a=texts.find(t=>t.t==='A: CONFIRMAR'),b=texts.find(t=>t.t==='B: CANCELAR');
+  assert.ok(a&&b);assert.equal(a.y,b.y);assert.ok(b.x-a.x-a.w>=28);const footer=hits.find(h=>h.key==='footer');assert.equal(footer.x+footer.w/2,128);
+ }
+});

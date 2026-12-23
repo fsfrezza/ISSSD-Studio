@@ -1,3 +1,4 @@
+import {drawPreviewButtonFooter} from './preview-button-footer.mjs';
 import {selectionComposition,selectionLayout,SELECTION_COMPOSITIONS} from './selection-layout.mjs';
 import {designFontFamily} from '../src/core/deluxe-design-fonts.mjs';
 import {createDesignFontSelect} from './design-font-select.mjs';
@@ -59,7 +60,9 @@ export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getAr
  const pos=(key,over={})=>({...SELECTION_LAYERS[key],...over,...(custom?d.positions[key]:{})});
  const register=(key,x,y,w,h,action)=>hits.push({key,x,y,w,h,action});
  function label(key,value,over={},maxW=232,color=p.text){
-  const q=pos(key,over);let size=clamp(Math.round(q.size*d.size/100),6,40);ctx.font='bold '+size+'px '+designFontFamily(d.font);
+  const q=pos(key,over);let size=clamp(Math.round(q.size*d.size/100),6,40);
+  if(key==='footer'){const r=drawPreviewButtonFooter(ctx,value,{...q,size,maxWidth:maxW,font:d.font,shadow:d.shadow,color,shadowColor:p.shadow});if(r){register(key,r.left,r.top,r.width,r.height);return;}}
+  ctx.font='bold '+size+'px '+designFontFamily(d.font);
   while(ctx.measureText(value).width>maxW&&size>6){size--;ctx.font='bold '+size+'px '+designFontFamily(d.font);}
   ctx.textAlign=q.align;ctx.textBaseline='middle';if(d.shadow){ctx.fillStyle=p.shadow;ctx.fillText(value,q.x+1,q.y+1,maxW);}ctx.fillStyle=color;ctx.fillText(value,q.x,q.y,maxW);
   const w=Math.min(maxW,Math.max(8,ctx.measureText(value).width));register(key,q.x-(q.align==='center'?w/2:q.align==='right'?w:0),q.y-size/2,w,size+2);

@@ -119,3 +119,14 @@ test('Menu principal e Jogatina compartilham a mesma tela de prévia, seletor e 
   }
  }finally{globalThis.document=previous;}
 });
+
+test('rodapé A/B tem dois rótulos separados por pelo menos 28 pixels em todas as prévias de menus',()=>{
+ const measure=t=>t.length*5;
+ for(const id of ['01','02','04'])for(const layout of ['personalizada',...DESIGN_SCREENS[id].layouts]){
+  const texts=[],ctx={fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},drawImage(){},fillText(t,x,y,w){texts.push({t,x,y,w});},measureText(t){return {width:measure(t)}}};
+  const changes={screenDesigns:{[id]:{...screenDesign({},id),layout,shadow:false}}};
+  const model=designModel(id,{changes}),hits=renderDesign(ctx,id,model,effectiveDesign(changes,id));
+  const a=texts.find(t=>t.t==='A: CONFIRMA'),b=texts.find(t=>t.t==='B: CANCELA');
+  assert.ok(a&&b);assert.equal(a.y,b.y);assert.ok(b.x-a.x-a.w>=28);const footer=hits.find(h=>h.id==='footer');assert.equal(footer.left+footer.width/2,128);
+ }
+});
