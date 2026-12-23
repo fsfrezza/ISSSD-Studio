@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MIXED_SCREEN_OPTIONS} from '../src/core/deluxe-selection-runtime.mjs';
-import {renderSelectionLayoutEditor} from '../deluxe-editor/selection-layout.mjs';
+import {renderSelectionLayoutEditor,selectionComposition,compositionLayout} from '../deluxe-editor/selection-layout.mjs';
 
 class Element {
   constructor(tag) {
@@ -46,7 +46,7 @@ test('selection preview renders the real group and switches the displayed artwor
     onChange: next => { nextLayout = next.changes.selectionLayout; },
     onApply: async layout => { applied = layout; },
   });
-  const [, , label, secondary, arrangement, native, optional, preview, apply, status] = editor.children;
+  const [, , label, native, optional, preview, apply, status] = editor.children;
   const picker = label.children[0];
   const primary = () => preview.children[0].children[0].children[0];
   const title = () => preview.children[0].children[1].children[0];
@@ -65,25 +65,19 @@ test('selection preview renders the real group and switches the displayed artwor
   assert.equal(primary().image.data[0], 255);
   assert.equal(cells()[0].children.length, 1);
   assert.equal(cells()[1].children[0].source, flagCanvas);
-  assert.equal(secondary.hidden, true);
+  assert.equal(native.hidden, true);
 
   picker.value = 'mixed';
   picker.handlers.change();
   assert.equal(title().children[0].source, flagCanvas);
-  assert.equal(secondary.hidden, false);
-  const checkbox = secondary.children[0];
-  checkbox.checked = false;
-  checkbox.handlers.change();
   const screenDefaults = Object.fromEntries(Object.keys(MIXED_SCREEN_OPTIONS).map(key => [key, false]));
-  assert.deepEqual(nextLayout, {...screenDefaults, mode: 'mixed', secondaryFlag: false, flagAboveCrest: false, nativeArtwork: false});
-  assert.equal(title().children.length, 0);
+  assert.deepEqual(nextLayout, {...screenDefaults, mode: 'mixed', secondaryFlag: true, flagAboveCrest: false, nativeArtwork: false});
   assert.equal(applied, undefined);
   await apply.onclick();
   assert.deepEqual(applied, nextLayout);
-  assert.match(status.textContent, /Misto aplicado/);
-  const placement = arrangement.children[0];
-  placement.checked = true;
-  placement.handlers.change();
+  assert.match(status.textContent, /Misto/);
+  picker.value = 'flag-grid';
+  picker.handlers.change();
   assert.equal(primary().source, flagCanvas);
   assert.equal(cells()[0].children[0].image.data[(16*32+16)*4], 255);
   assert.equal(cells()[1].children[0].source, flagCanvas);
@@ -101,12 +95,18 @@ test('selection preview renders the real group and switches the displayed artwor
   await apply.onclick();
   assert.deepEqual(applied, {...screenDefaults, prematchCursors: true, mode: 'mixed', secondaryFlag: false, flagAboveCrest: true, nativeArtwork: true});
 
-  placement.checked = false;
-  placement.handlers.change();
+  picker.value = 'optimized';
+  picker.handlers.change();
   assert.equal(nextLayout.flagAboveCrest, false);
   assert.equal(native.hidden, true);
   assert.equal(primary().width, 32);
   picker.value = 'classic';
   picker.handlers.change();
   assert.equal(applied.mode, 'mixed');
+});
+
+test('escolhas da seleção eliminam a combinação mista equivalente a otimizado, sem alterar o formato ROM',()=>{
+ assert.equal(selectionComposition({mode:'mixed',secondaryFlag:false,flagAboveCrest:false}),'optimized');
+ assert.equal(selectionComposition({mode:'mixed',secondaryFlag:false,flagAboveCrest:true}),'flag-grid');
+ assert.deepEqual(compositionLayout('flag-grid',{nativeArtwork:true}),{mode:'mixed',secondaryFlag:false,flagAboveCrest:true,nativeArtwork:true});
 });

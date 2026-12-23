@@ -1,3 +1,4 @@
+import {installProjectFileActions} from './project-file-actions.mjs';
 import {installScreenDesigns} from './screen-designs.mjs';
 import {DESIGN_SCREENS,validateScreenDesigns} from '../src/core/deluxe-screen-designs.mjs';
 import {deluxeTeamAbbreviation,ensureDeluxeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
@@ -111,18 +112,21 @@ renderImprovements();
 $('rom').onchange=async()=>{
  const selected=$('rom').files[0];if(!selected)return;
  const token=++opening,pending=pendingProject;
- try{const bytes=new Uint8Array(await selected.arrayBuffer()),p=await createDeluxeProject(bytes);if(pending&&(pending.base?.sha256!==p.base.sha256||pending.base?.id!==p.base.id))throw Error('A ROM selecionada não corresponde à ROM-base registrada no projeto.');if(token!==opening)return;file=bytes;project=pending??p;pendingProject=null;showProjectRomRequest(false);const warning=render();for(const id of ['save','export'])$(id).disabled=false;$('load').disabled=false;$('openProjectButton').disabled=false;status((pending?'Projeto Deluxe reaberto com a ROM selecionada.':'ROM Deluxe original reconhecida. Agora você pode abrir um projeto ou editar a ROM.')+(warning?' '+warning:''));}catch(error){if(token===opening)status(error.message+(pending?' O projeto continua aguardando a ROM correta. Clique em Abrir ROM para tentar novamente.':''));}finally{$('rom').value='';}
+ try{const bytes=new Uint8Array(await selected.arrayBuffer()),p=await createDeluxeProject(bytes);if(pending&&(pending.base?.sha256!==p.base.sha256||pending.base?.id!==p.base.id))throw Error('A ROM selecionada não corresponde à ROM-base registrada no projeto.');if(token!==opening)return;file=bytes;project=pending??p;pendingProject=null;showProjectRomRequest(false);fileActions.ready();fileActions.clearDownload();$('load').disabled=false;$('openProjectButton').disabled=false;const warning=render();status((pending?'Projeto Deluxe reaberto com a ROM selecionada.':'ROM Deluxe original reconhecida. Agora você pode abrir um projeto ou editar a ROM.')+(warning?' '+warning:''));}catch(error){if(token===opening)status(error.message+(pending?' O projeto continua aguardando a ROM correta. Clique em Abrir ROM para tentar novamente.':''));}finally{$('rom').value='';}
 };
 $('rom').addEventListener('cancel',()=>{if(pendingProject)status('Seleção de ROM cancelada. O projeto continua aguardando; clique em Abrir ROM para continuar.');});
-$('save').onclick=async()=>{try{ensureDeluxeTeamAbbreviations(project);await buildDeluxeProject(file,project);download(JSON.stringify(project,null,2),'Deluxe.issdproj','application/json');}catch(error){status(error.message);}};
 $('load').onchange=async()=>{
  const selected=$('load').files[0];if(!selected)return;if(!file){status('Abra primeiro a ROM Deluxe original (USA).');$('load').value='';return;}const token=++opening;pendingProject=null;showProjectRomRequest(false);
  try{const p=JSON.parse(await selected.text());if(token!==opening)return;if(p?.schema!==DELUXE_SCHEMA||p.version!==1||!p.base||!p.changes)throw Error('Selecione um projeto do Editor Deluxe válido.');
  validateScreenDesigns(p.changes.screenDesigns);
- const current=file,romProject=await createDeluxeProject(current);if(p.base?.sha256!==romProject.base.sha256||p.base?.id!==romProject.base.id)throw Error('A ROM aberta não corresponde à ROM-base registrada no projeto.');if(token!==opening||file!==current)return;project=p;const warning=render();status('Projeto Deluxe reaberto.'+(warning?' '+warning:''));
+ const current=file,romProject=await createDeluxeProject(current);if(p.base?.sha256!==romProject.base.sha256||p.base?.id!==romProject.base.id)throw Error('A ROM aberta não corresponde à ROM-base registrada no projeto.');if(token!==opening||file!==current)return;project=p;fileActions.ready();fileActions.clearDownload();const warning=render();status('Projeto Deluxe reaberto.'+(warning?' '+warning:''));
  }catch(error){if(token===opening)status(error.message);}finally{$('load').value='';}
 };
-$('export').onclick=async()=>{try{const result=await buildDeluxeProject(file,project);download(result.rom,'Deluxe-editado.'+(project.base.headerSize?'smc':'sfc'),'application/octet-stream');status('ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(project.changes.structure?' Estrutura experimental: '+project.changes.structure.teams.length+' equipes; valide no emulador.':'')+(project.changes.titleComposer&&!project.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(Object.keys(DESIGN_SCREENS).some(id=>project.changes.screenDesigns?.[id]&&project.changes.screenDesigns[id].layout!=='original')?' Os novos layouts são rascunhos de design e não foram aplicados à ROM.':''));}catch(error){status(error.message);}};
+const fileActions=installProjectFileActions({
+ saveButton:$('save'),exportButton:$('export'),downloadLink:$('projectDownloadLink'),feedback:$('fileActionFeedback'),getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,prepareProject:ensureDeluxeTeamAbbreviations,onStatus:status,
+ describeResult:(result,p)=>'ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(p.changes.structure?' Estrutura experimental: '+p.changes.structure.teams.length+' equipes; valide no emulador.':'')+(p.changes.titleComposer&&!p.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(Object.keys(DESIGN_SCREENS).some(id=>p.changes.screenDesigns?.[id]&&p.changes.screenDesigns[id].layout!=='original')?' Os novos layouts são rascunhos de design e não foram aplicados à ROM.':'')
+});
+
 
 function updateChange(section,key,value,original){
  const entries=project.changes[section]??={};

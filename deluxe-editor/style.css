@@ -178,3 +178,5 @@
 .design-custom:not([hidden]) {display:grid;gap:10px;padding-top:10px}
 .design-custom[hidden],.design-grid [hidden] {display:none!important}
 @media(max-width:850px){.design-grid{grid-template-columns:1fr}}
+
+.file-action-result{flex-basis:100%;font-size:12px;line-height:1.4;overflow-wrap:anywhere}.file-action-result:has(#fileActionFeedback:empty):has(#projectDownloadLink[hidden]){display:none}.file-action-result a{color:#ffe49c;font-weight:700;text-decoration:underline}.file-action-result [data-kind=error]{color:#ffc5c5}.file-action-result [data-kind=success]{color:#d6f5dc}

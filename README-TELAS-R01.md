@@ -33,6 +33,21 @@ O estado novo fica em changes.screenDesigns. O validador aceita os rascunhos
 e não os envia ao gerador de ROM. Projetos antigos sem esse campo continuam
 compatíveis, mas versões anteriores do Editor podem rejeitar o novo campo.
 
+## Salvamento e geração da ROM
+
+Salvar projeto grava o arquivo .issdproj sem exigir a compilação da ROM;
+assim, rascunhos que ainda precisam de correção não são perdidos.
+Gerar ROM continua validando todas as alterações. Se houver erro, o motivo
+fica na barra superior. Se o download automático for bloqueado pelo
+navegador, use o link Baixar exibido nessa mesma barra.
+
+A seleção de equipes apresenta quatro composições que já existiam no
+pipeline: Clássico, Otimizado, Misto (escudo + bandeira) e Bandeira superior
+com escudos na grade. A combinação mista sem bandeira adicional equivale
+a Otimizado e não é mais uma escolha redundante. O seletor sem alternativas
+do Handicap foi ocultado; os modos Original/Otimizado de estádio e anúncio
+foram preservados por corresponderem a patches reais.
+
 ## Limites desta versão
 
 - Os novos desenhos são prévias funcionais do Editor (256 × 224), novas

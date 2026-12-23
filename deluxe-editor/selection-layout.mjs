@@ -2,8 +2,23 @@ import {normalizeSelectionCrest} from '../src/core/deluxe-selection-grid.mjs';
 import {identityEntry} from '../src/core/deluxe-identity-assets.mjs';
 import {MIXED_SCREEN_OPTIONS,selectionArtworkChoice,selectionGridCrest,selectionNativeArtwork,selectionFlagPoster,scaleSelectionPoster,usesFlagAboveCrest} from '../src/core/deluxe-selection-runtime.mjs';
 import {drawIndexedPreview} from '../src/core/deluxe-visual-preview.mjs';
-// Three selection-screen compositions share one statistics component.
+// Canonical native modes remain unchanged; the UI presents distinct compositions.
 export const SELECTION_MODES = Object.freeze({classic:'Clássico',optimized:'Otimizado',mixed:'Misto'});
+export const SELECTION_COMPOSITIONS=Object.freeze({
+ classic:'Clássico · foto e bandeiras',
+ optimized:'Otimizado · identidade e grade',
+ mixed:'Misto · escudo e bandeira',
+ 'flag-grid':'Bandeira superior e escudos na grade'
+});
+export function selectionComposition(layout){
+ if(usesFlagAboveCrest(layout))return 'flag-grid';
+ if(layout?.mode==='mixed')return layout.secondaryFlag===false?'optimized':'mixed';
+ return layout?.mode==='optimized'?'optimized':'classic';
+}
+export function compositionLayout(choice,settings={}){
+ if(!Object.hasOwn(SELECTION_COMPOSITIONS,choice))throw Error('Composição inválida.');
+ return {...settings,mode:choice==='flag-grid'?'mixed':choice,secondaryFlag:choice==='mixed',flagAboveCrest:choice==='flag-grid'};
+}
 export const STAT_ROWS = Object.freeze([
   {id:'GK',color:'#a552d8',label:'Goleiro'},
   {id:'DF',color:'#28b94d',label:'Defesa'},
@@ -23,10 +38,7 @@ export function updateSelectionLayout(project,patch){
 export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamName='EQUIPE',teamId,teamSlot,groupTeams=[],getFlag=()=>null,onSelectTeam=()=>{},flagCanvas=null,flagArtwork=null,photoCanvas=null}){
  const doc=root.ownerDocument,el=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
  const wrap=el('section','selection-layout-setup'),heading=el('h3',null,'Tela de seleção de equipes'),intro=el('p','hint','Na ROM, os modos Otimizado e Misto exibem os escudos cadastrados na grade, com bandeiras para as demais equipes.'),picker=el('select'),label=el('label',null,'Layout da seleção ');
- for(const [value,name] of Object.entries(SELECTION_MODES)){const option=el('option',null,name);option.value=value;picker.append(option);}picker.value=selectionLayout(project).mode;label.append(picker);
- const secondary=el('label'),check=el('input');check.type='checkbox';check.checked=selectionLayout(project).secondaryFlag;secondary.append(check,doc.createTextNode(' Exibir bandeira ao lado do nome no modo Misto'));
- const arrangement=el('label'),flagAbove=el('input');flagAbove.type='checkbox';flagAbove.checked=selectionLayout(project).flagAboveCrest===true;
- arrangement.append(flagAbove,doc.createTextNode(' Bandeira no painel superior e escudos na grade'));
+ for(const [value,name] of Object.entries(SELECTION_COMPOSITIONS)){const option=el('option',null,name);option.value=value;picker.append(option);}picker.value=selectionComposition(selectionLayout(project));label.append(picker);
  const native=el('label'),nativeCheck=el('input');nativeCheck.type='checkbox';nativeCheck.checked=selectionLayout(project).nativeArtwork;
  native.append(nativeCheck,doc.createTextNode(' Usar imagens nativas do Editor'));
  const optional=el('fieldset'),legend=el('legend',null,'Ajustes em outras telas');
@@ -42,15 +54,14 @@ export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamN
  status.setAttribute('role','status');
  const apply=el('button',null,'Implementar na ROM');apply.type='button';
  let applied=project.changes.selectionLayoutApplied;
- const current=()=>({mode:picker.value,secondaryFlag:check.checked,flagAboveCrest:flagAbove.checked,nativeArtwork:nativeCheck.checked,...Object.fromEntries(screenOptions.map(([key,box])=>[key,box.checked]))});
+ const current=()=>compositionLayout(picker.value,{nativeArtwork:nativeCheck.checked,...Object.fromEntries(screenOptions.map(([key,box])=>[key,box.checked]))});
  const describe=()=>{
    const layout=current();
    const flagAboveCrest=usesFlagAboveCrest(layout);
-   const pending=applied?.mode!==layout.mode||
-     (layout.mode==='mixed'&&(usesFlagAboveCrest(applied)!==flagAboveCrest||
-       (flagAboveCrest?(applied?.nativeArtwork===true)!==layout.nativeArtwork:applied?.secondaryFlag!==layout.secondaryFlag)))||
+   const pending=selectionComposition(applied)!==picker.value||
+     (flagAboveCrest&&(applied?.nativeArtwork===true)!==layout.nativeArtwork)||
      (flagAboveCrest&&screenOptions.some(([key,box])=>box.checked!==(applied?.[key]!==false)));
-   status.textContent=pending?'Prévia selecionada. Clique em Implementar na ROM para usar esta opção na próxima exportação.':'Layout '+SELECTION_MODES[applied.mode]+' aplicado. Salve o projeto ou gere a ROM.';
+   status.textContent=pending?'Prévia selecionada. Clique em Implementar na ROM para usar esta opção na próxima exportação.':'Layout '+SELECTION_COMPOSITIONS[picker.value]+' definido no projeto. Salve ou gere a ROM.';
  };
  const repaint=()=>{
    const layout=current(),mode=layout.mode,flagAboveCrest=usesFlagAboveCrest(layout);preview.replaceChildren();preview.dataset.layout=mode;preview.dataset.flagAboveCrest=String(flagAboveCrest);
@@ -75,7 +86,7 @@ export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamN
      else if(choice==='flag')pict=copyCanvas(flagCanvas,'selection-layout-image');
    }
    large.append(pict??el('span',null,'Imagem indisponível'));
-   if(mode==='mixed'&&!flagAboveCrest&&check.checked){
+   if(mode==='mixed'&&!flagAboveCrest&&layout.secondaryFlag){
      const flag=copyCanvas(flagCanvas,'selection-layout-smallflag');
      if(flag)header.append(flag);
    }
@@ -102,22 +113,20 @@ export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamN
      bottom.append(cell);
    }
    preview.append(bottom);
-   arrangement.hidden=mode!=='mixed';
-   secondary.hidden=mode!=='mixed'||flagAboveCrest;
    native.hidden=optional.hidden=!flagAboveCrest;
  };
  const save=()=>{onChange(updateSelectionLayout(project,current()));repaint();describe();};
- picker.addEventListener('change',save);check.addEventListener('change',save);flagAbove.addEventListener('change',save);nativeCheck.addEventListener('change',save);
+ picker.addEventListener('change',save);nativeCheck.addEventListener('change',save);
  for(const [,box] of screenOptions)box.addEventListener('change',save);
  apply.onclick=async()=>{
    const layout=current();
-   apply.disabled=picker.disabled=check.disabled=flagAbove.disabled=nativeCheck.disabled=true;
+   apply.disabled=picker.disabled=nativeCheck.disabled=true;for(const [,box] of screenOptions)box.disabled=true;
    status.textContent='Verificando a aplicação na ROM…';
    try{await onApply(layout);applied=layout;describe();}
    catch(error){status.textContent=error.message;}
-   finally{apply.disabled=picker.disabled=check.disabled=flagAbove.disabled=nativeCheck.disabled=false;}
+   finally{apply.disabled=picker.disabled=nativeCheck.disabled=false;for(const [,box] of screenOptions)box.disabled=false;}
  };
- wrap.append(heading,intro,label,secondary,arrangement,native,optional,preview);
+ wrap.append(heading,intro,label,native,optional,preview);
  if(onApply)wrap.append(apply);
  wrap.append(status);root.append(wrap);repaint();describe();return wrap;
 }
