@@ -16,7 +16,7 @@ Versão experimental na branch `feature/deluxe-screen-layouts-r01`, sem merge.
 ## Telas integradas
 
 - Menu principal (01): cartão Layout e cores abaixo dos campos existentes.
-- Jogatina (02): cartão Layout e cores abaixo dos campos existentes.
+- Jogatina (02): Original, Lista vertical, Painel lateral (descrição ao lado), Três colunas e Personalizada. Grade e Abas com detalhe retiradas; rascunhos antigos são lidos como Lista vertical e Três colunas, respectivamente, sem perder cores ou tema.
 - Número de jogadores (04): nova página, contextos Liga Curta 1–6 e Torneio Curto 1–8.
 
 Liga Curta e Torneio Curto permanecem opções de Jogatina, sem páginas próprias.

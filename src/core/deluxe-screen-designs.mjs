@@ -2,7 +2,7 @@
 // does not consume these values until a native implementation is validated.
 export const DESIGN_SCREENS = {
   '01': {title:'Menu principal', layouts:['duas-colunas','lateral','cartoes','classico','placar']},
-  '02': {title:'Jogatina',layouts:['lista','lateral','tres-colunas','grade','abas']},
+  '02': {title:'Jogatina',layouts:['lista','lateral','tres-colunas']},
   '04': {title:'Número de jogadores',layouts:['duas-colunas','grade','lista','faixa','painel']}
 };
 // R01 saved drafts are still accepted on load/save, but these non-game screens
@@ -17,7 +17,10 @@ export const DESIGN_PALETTES = {
 };
 export const COLOR_LABELS={background:'Fundo',header:'Cabeçalho',panel:'Painéis',border:'Bordas',accent:'Cursor / destaque',title:'Títulos',text:'Texto normal',selected:'Texto selecionado',icon:'Ícones',shadow:'Sombra'};
 export const DESIGN_DEFAULT = {layout:'original',theme:'estadio',inherit:false,colors:{},positions:{},image:null,fit:'contain',font:'sans-serif',size:100,shadow:true};
-export function screenDesign(changes,id){return {...DESIGN_DEFAULT,...changes?.screenDesigns?.[id]};}
+// Legacy Jogatina layouts are mapped to the nearest supported arrangement.
+const JOGATINA_LAYOUT_MIGRATION = {grade:'lista',abas:'tres-colunas'};
+function supportedLayout(id,layout){return id==='02'&&Object.hasOwn(JOGATINA_LAYOUT_MIGRATION,layout)?JOGATINA_LAYOUT_MIGRATION[layout]:layout;}
+export function screenDesign(changes,id){const d={...DESIGN_DEFAULT,...changes?.screenDesigns?.[id]};return {...d,layout:supportedLayout(id,d.layout)};}
 export function effectiveDesign(changes,id){
  const d=screenDesign(changes,id), root=screenDesign(changes,'01'), inherit=id!=='01'&&d.inherit;
  const theme=inherit?root.theme:d.theme;
@@ -26,7 +29,7 @@ export function effectiveDesign(changes,id){
 export function writeScreenDesign(changes,id,value){
  if(!Object.hasOwn(DESIGN_SCREENS,id))throw Error('Design de tela não disponível: '+id);
  validateScreenDesigns({...changes.screenDesigns,[id]:value});
- (changes.screenDesigns??={})[id]=value;
+ (changes.screenDesigns??={})[id]={...value,layout:supportedLayout(id,value.layout)};
 }
 export function resetScreenDesign(changes,id){if(changes.screenDesigns){delete changes.screenDesigns[id];if(!Object.keys(changes.screenDesigns).length)delete changes.screenDesigns;}}
 export function playerCountLimit(context){return context==='tournament'?8:6;}
@@ -37,7 +40,7 @@ export function validateScreenDesigns(value){
  for(const [id,d] of Object.entries(value)){
   const s=Object.hasOwn(DESIGN_SCREENS,id)?DESIGN_SCREENS[id]:Object.hasOwn(RETIRED_DESIGNS,id)?RETIRED_DESIGNS[id]:null;if(!s||!obj(d))throw Error('Design de tela desconhecido: '+id);
   if(Object.keys(d).some(k=>!Object.hasOwn(DESIGN_DEFAULT,k)))throw Error('Campo de design desconhecido.');
-  if(!['original','personalizada',...s.layouts].includes(d.layout)||!Object.hasOwn(DESIGN_PALETTES,d.theme))throw Error('Layout ou tema inválido.');
+  if(!['original','personalizada',...s.layouts].includes(supportedLayout(id,d.layout))||!Object.hasOwn(DESIGN_PALETTES,d.theme))throw Error('Layout ou tema inválido.');
   if(typeof d.inherit!=='boolean'||typeof d.shadow!=='boolean'||!['contain','cover','stretch'].includes(d.fit)||!['sans-serif','monospace','serif'].includes(d.font)||!Number.isInteger(d.size)||d.size<70||d.size>140)throw Error('Configuração visual inválida.');
   if(!obj(d.colors)||Object.entries(d.colors).some(([k,v])=>!Object.hasOwn(COLOR_LABELS,k)||typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v)))throw Error('Cor inválida.');
   if(!obj(d.positions)||Object.keys(d.positions).length>32)throw Error('Posições inválidas.');

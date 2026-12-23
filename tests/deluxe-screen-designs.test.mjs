@@ -6,7 +6,7 @@ test('compatibilidade e armazenamento independente de tema, layout e cores',()=>
  const changes={improvements:[],strategyTexts:{}},before=JSON.stringify(changes);
  assert.equal(screenDesign(changes,'01').layout,'original');assert.equal(JSON.stringify(changes),before);
  writeScreenDesign(changes,'01',{...screenDesign(changes,'01'),layout:'cartoes',theme:'arcade',colors:{accent:'#123456'}});
- writeScreenDesign(changes,'02',{...screenDesign(changes,'02'),layout:'abas',inherit:true,colors:{text:'#abcdef'}});
+ writeScreenDesign(changes,'02',{...screenDesign(changes,'02'),layout:'tres-colunas',inherit:true,colors:{text:'#abcdef'}});
  const copy=JSON.parse(JSON.stringify(changes));validateScreenDesigns(copy.screenDesigns);
  assert.equal(effectiveDesign(copy,'02').palette.accent,'#123456');assert.equal(effectiveDesign(copy,'02').palette.text,'#abcdef');assert.equal(effectiveDesign(copy,'02').theme,'arcade');
  writeScreenDesign(copy,'02',{...screenDesign(copy,'02'),layout:'lista'});assert.equal(effectiveDesign(copy,'02').palette.text,'#abcdef');
@@ -38,4 +38,31 @@ test('rascunhos de telas removidas continuam válidos, mas não podem ser editad
  const before=JSON.stringify(legacy);validateScreenDesigns(legacy.screenDesigns);assert.deepEqual(Object.keys(DESIGN_SCREENS),['01','02','04']);
  for(const id of ['03','11']){assert.throws(()=>designModel(id,{changes:legacy}));assert.throws(()=>writeScreenDesign(legacy,id,screenDesign(legacy,id)));}
  assert.equal(JSON.stringify(legacy),before);
+});
+
+test('Jogatina tem apenas layouts úteis e lê projetos com opções retiradas',()=>{
+ assert.deepEqual(DESIGN_SCREENS['02'].layouts,['lista','lateral','tres-colunas']);
+ for(const [old,next] of [['grade','lista'],['abas','tres-colunas']]){
+  const changes={screenDesigns:{'02':{...screenDesign({},'02'),layout:old,colors:{accent:'#abcdef'},theme:'arcade'}}};
+  validateScreenDesigns(changes.screenDesigns);
+  const d=screenDesign(changes,'02');assert.equal(d.layout,next);assert.equal(d.colors.accent,'#abcdef');assert.equal(d.theme,'arcade');
+  writeScreenDesign(changes,'02',d);assert.equal(changes.screenDesigns['02'].layout,next);
+ }
+ assert.ok(DESIGN_SCREENS['04'].layouts.includes('grade'));
+});
+test('painel lateral mostra a descrição da opção, sem repetir Jogatina; três colunas mantêm os textos nas caixas',()=>{
+ const project={changes:{menuTexts:{'game-type-native':{friendly:'AMISTOSO',league:'LIGA CURTA',tournament:'TORNEIO CURTO',friendlyHelp:'X1 MAROTO',leagueHelp:'Até seis jogadores',tournamentHelp:'Até oito jogadores'}}}};
+ let text=[];
+ const ctx={fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},drawImage(){},fillText(t,x,y){text.push({t,x,y})},measureText(t){return {width:t.length*Number.parseInt(this.font.match(/(\d+)px/)[1])*0.6}}};
+ for(const layout of ['lista','lateral','tres-colunas'])for(let selected=0;selected<3;selected++){
+  text=[];const changes={screenDesigns:{'02':{...screenDesign({},'02'),layout,size:140,shadow:false}}};
+  const model=designModel('02',project,selected),hits=renderDesign(ctx,'02',model,effectiveDesign(changes,'02'),null);
+  assert.equal(text.filter(t=>t.t==='JOGATINA').length,1);
+  assert.equal(hits.filter(t=>t.id.startsWith('item')).length,3);
+  const desc=hits.find(t=>t.id==='description');assert.ok(desc);
+  if(layout==='lateral'){assert.ok(desc.left>=145);assert.ok(desc.top>=54&&desc.top+desc.height<=190);}
+  else assert.ok(desc.top>=158&&desc.top+desc.height<=200);
+  const choices=hits.filter(t=>t.id.startsWith('item'));
+  for(const item of choices)assert.ok(item.left>=0&&item.left+item.width<=256&&item.top>=38&&item.top+item.height<=200);
+ }
 });

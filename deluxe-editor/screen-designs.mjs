@@ -4,7 +4,7 @@ import {deluxeScreenModel,deluxeScreenScene} from '../src/core/deluxe-screen-sce
 import {deluxeMainMenuScene} from '../src/core/deluxe-main-menu-scene.mjs';
 import {splitRom} from '../src/core/deluxe-project.mjs';
 
-const names={'original':'Original','personalizada':'Personalizada','duas-colunas':'Duas colunas',lateral:'Painel lateral',cartoes:'Cartões',classico:'Composição clássica',placar:'Placar',lista:'Lista vertical','tres-colunas':'Três colunas',grade:'Grade',abas:'Abas com detalhe',faixa:'Faixa horizontal',painel:'Painel de seleção'};
+const names={'original':'Original','personalizada':'Personalizada','duas-colunas':'Duas colunas',lateral:'Painel lateral',cartoes:'Cartões',classico:'Composição clássica',placar:'Placar',lista:'Lista vertical','tres-colunas':'Três colunas',grade:'Grade',faixa:'Faixa horizontal',painel:'Painel de seleção'};
 const themeNames={estadio:'Estádio',transmissao:'Transmissão',arcade:'Arcade',classico:'Clássico',placar:'Placar'};
 export function designModel(id,project,selected=0,context='league'){
  const c=project?.changes??{},footer='A: '+(c.buttonLabels?.confirm??'CONFIRMA')+'    B: '+(c.buttonLabels?.cancel??'CANCELA');
@@ -24,8 +24,17 @@ function words(ctx,t,max){const arr=t.split(/\s+/),lines=[];let l='';for(const w
 export function renderDesign(ctx,id,model,d,image){
  const p=d.palette,layout=d.layout,custom=layout==='personalizada',layers=textLayers(model),drawn=[];
  const box=(x,y,w,h,fill=p.panel,stroke=p.border)=>{ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);ctx.strokeStyle=stroke;ctx.strokeRect(x+.5,y+.5,w-1,h-1);};
- function label(layer,max=240){let q=custom?{...layer,...d.positions[layer.id]}:layer;let size=Math.round(q.size*d.size/100);ctx.font='bold '+size+'px '+d.font;ctx.textAlign=q.align;ctx.textBaseline='middle';const color=q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text;const lines=words(ctx,q.text,max);if(lines.length===1){while(ctx.measureText(lines[0]).width>max&&size>6){size--;ctx.font='bold '+size+'px '+d.font;}}
-  if(d.shadow){ctx.fillStyle=p.shadow;lines.forEach((t,i)=>ctx.fillText(t,q.x+1,q.y+1+i*(size+2),max));}ctx.fillStyle=color;lines.forEach((t,i)=>ctx.fillText(t,q.x,q.y+i*(size+2),max));const width=Math.min(max,Math.max(...lines.map(t=>ctx.measureText(t).width),8));drawn.push({...q,left:q.align==='center'?q.x-width/2:q.align==='right'?q.x-width:q.x,top:q.y-size/2,width,height:lines.length*(size+2)});}
+ function label(layer,max=240,maxH=Infinity){
+  const q=custom?{...layer,...d.positions[layer.id]}:layer;
+  let size=Math.round(q.size*d.size/100),lines;
+  const color=q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text;
+  do{ctx.font='bold '+size+'px '+d.font;lines=words(ctx,q.text,max);if((lines.length*(size+2)-2<=maxH&&lines.every(l=>ctx.measureText(l).width<=max))||size<=6)break;size--;}while(true);
+  ctx.textAlign=q.align;ctx.textBaseline='middle';
+  const y=Number.isFinite(maxH)?q.y-(lines.length-1)*(size+2)/2:q.y;
+  if(d.shadow){ctx.fillStyle=p.shadow;lines.forEach((t,i)=>ctx.fillText(t,q.x+1,y+1+i*(size+2),max));}
+  ctx.fillStyle=color;lines.forEach((t,i)=>ctx.fillText(t,q.x,y+i*(size+2),max));
+  const width=Math.min(max,Math.max(...lines.map(t=>ctx.measureText(t).width),8));drawn.push({...q,left:q.align==='center'?q.x-width/2:q.align==='right'?q.x-width:q.x,top:y-size/2,width,height:lines.length*(size+2)-2});
+ }
  ctx.fillStyle=p.background;ctx.fillRect(0,0,256,224);
  if(custom){if(image){const w=image.width,h=image.height,r=d.fit==='cover'?Math.max(256/w,224/h):Math.min(256/w,224/h);ctx.drawImage(image,d.fit==='stretch'?0:(256-w*r)/2,d.fit==='stretch'?0:(224-h*r)/2,d.fit==='stretch'?256:w*r,d.fit==='stretch'?224:h*r);}layers.forEach(l=>label(l));return drawn;}
  // Geometric motifs are new artwork, never a captured game screen.
@@ -33,28 +42,26 @@ export function renderDesign(ctx,id,model,d,image){
  else if(d.theme==='transmissao'){for(let i=0;i<224;i+=12){ctx.fillStyle=p.header;ctx.globalAlpha=.22;ctx.fillRect(0,i,256,2);}ctx.globalAlpha=1;}
  else if(d.theme==='arcade'){ctx.fillStyle=p.border;ctx.globalAlpha=.2;for(let x=0;x<256;x+=16)for(let y=0;y<224;y+=16)ctx.fillRect(x,y,2,2);ctx.globalAlpha=1;}
  else if(d.theme==='placar'){ctx.fillStyle=p.header;for(let y=0;y<224;y+=5)ctx.fillRect(0,y,256,1);}
- box(8,8,240,30,p.header);label(layers[0],231);
+ box(8,8,240,30,p.header);label(layers[0],231,24);
  const items=layers.filter(l=>l.id.startsWith('item')),n=items.length,maxH=model.description?103:147;
  let cols=1,rows=n;
  if(['duas-colunas','cartoes','grade','placar'].includes(layout)){cols=id==='04'&&layout==='grade'?4:2;rows=Math.ceil(n/cols);}
- if(['tres-colunas','faixa','abas'].includes(layout)){cols=n;rows=1;}
+ if(['tres-colunas','faixa'].includes(layout)){cols=n;rows=1;}
  let left=12,top=49,areaW=232,areaH=maxH;
- if(layout==='lateral'){areaW=125;box(145,49,99,maxH,p.header);label({...layers[0],x:194,y:83,size:12},90);}
+ if(layout==='lateral'){areaW=125;if(id==='02'){top=54;areaH=140;box(145,54,99,136,p.header);const detail=layers.find(l=>l.id==='description');if(detail)label({...detail,x:194.5,y:122,size:12},83,120);}else{box(145,49,99,maxH,p.header);label({...layers[0],x:194,y:83,size:12},90);}}
  if(layout==='painel'){areaH=68;cols=4;rows=Math.ceil(n/cols);box(62,124,132,72,p.header,p.accent);label({...items[model.selected],id:'highlight',x:128,y:160,size:36,active:false});}
  if(layout==='classico'){left=44;areaW=168;}
  if(layout==='cartoes'){left=19;areaW=218;top=49;}
  if(layout==='placar'){left=28;areaW=200;top=55;areaH=130;}
- if(layout==='abas'){top=48;areaH=30;}
  if(layout==='faixa'){top=92;areaH=43;}
  if(layout==='tres-colunas'){top=68;areaH=70;}
- if(id==='02'&&layout==='grade'){top=49;rows=2;}
  if(id==='04'&&layout==='duas-colunas'){top=52;areaH=146;}
  if(id==='04'&&layout==='lista'){top=45;areaH=155;}
 
  const w=areaW/cols,h=Math.min(layout==='tres-colunas'?70:38,areaH/rows),gap=layout==='cartoes'?8:4;
- items.forEach((l,i)=>{const col=i%cols,row=Math.floor(i/cols),x=left+col*w+(id==='02'&&layout==='grade'&&i===2?w/2:0),y=top+row*h;box(x,y,w-gap,h-gap,l.active?p.accent:p.panel,l.active?p.title:p.border);if(layout==='placar'){ctx.fillStyle=l.active?p.selected:p.icon;ctx.fillRect(x+3,y+4,3,h-gap-8);}label({...l,x:x+(w-gap)/2,y:y+(h-gap)/2,size:n>5?10:12},w-gap-5);});
- if(model.description){const y=layout==='abas'?92:158,h=layout==='abas'?108:42;box(12,y,232,h,p.header);if(layout==='abas'){label({...items[model.selected],x:128,y:119,size:18,active:false},220);}label({...layers.find(l=>l.id==='description'),y:layout==='abas'?153:170},220);}
- const f=layers.find(l=>l.id==='footer');if(f)label(f,240);return drawn;
+ items.forEach((l,i)=>{const col=i%cols,row=Math.floor(i/cols),x=left+col*w,y=top+row*h;box(x,y,w-gap,h-gap,l.active?p.accent:p.panel,l.active?p.title:p.border);if(layout==='placar'){ctx.fillStyle=l.active?p.selected:p.icon;ctx.fillRect(x+3,y+4,3,h-gap-8);}label({...l,x:x+(w-gap)/2,y:y+(h-gap)/2,size:n>5?10:12},w-gap-5,h-gap-5);const hit=drawn.at(-1);if(hit)Object.assign(hit,{left:x,top:y,width:w-gap,height:h-gap});});
+ if(model.description&&!(id==='02'&&layout==='lateral')){box(12,158,232,42,p.header);label({...layers.find(l=>l.id==='description'),y:179},220,34);}
+ const f=layers.find(l=>l.id==='footer');if(f)label(f,240,18);return drawn;
 }
 
 export function installScreenDesigns({getProject,getFile,onStatus}){
@@ -83,7 +90,7 @@ export function installScreenDesigns({getProject,getFile,onStatus}){
   const resetPositions=make('button','Restaurar posições');resetPositions.type='button';custom.append(resetPositions);
   const canvas=make('canvas');canvas.width=256;canvas.height=224;canvas.tabIndex=0;canvas.setAttribute('aria-label','Prévia personalizável de '+s.title);view.append(canvas);
   const context=id==='04'?select('Contexto da chamada',[['league','Liga Curta · 1 a 6'],['tournament','Torneio Curto · 1 a 8']],view):null;
-  const selected=select('Seleção simulada',[],view);const notice=make('p');notice.className='hint';view.append(notice);const reset=make('button','Restaurar design original');reset.type='button';view.append(reset);
+  const selected=select('Seleção simulada',[],view);const navigationHint=make('p');navigationHint.className='hint';view.append(navigationHint);const notice=make('p');notice.className='hint';view.append(notice);const reset=make('button','Restaurar design original');reset.type='button';view.append(reset);
   let activeProject=null,image=null,imageSrc=null,hit=[],model=null,drag=null;
   const current=()=>screenDesign(getProject()?.changes,id);
   const update=patch=>{const p=getProject();if(!p)return;try{writeScreenDesign(p.changes,id,{...current(),...patch});refresh();if(id==='01')for(const [key,other]of instances)if(key!=='01')other.refresh();onStatus('Design de tela salvo no projeto em edição (prévia; não aplicado à ROM).');}catch(e){onStatus(e.message);}};
@@ -97,6 +104,7 @@ export function installScreenDesigns({getProject,getFile,onStatus}){
    layout.value=d.layout;theme.value=d.theme;inherit.checked=d.inherit;fonts.value=d.font;size.value=d.size;shadow.checked=d.shadow;fit.value=d.fit;custom.hidden=d.layout!=='personalizada';const effective=effectiveDesign(p.changes,id);for(const [k,e]of Object.entries(colorInputs))e.value=effective.palette[k];const native=d.layout==='original'&&['01','02'].includes(id);for(const e of [theme,inherit,fonts,size,shadow,resetColors,...Object.values(colorInputs)])e.disabled=native;
    const prev=Number(selected.value)||0;model=designModel(id,p,0,context?.value);selected.replaceChildren();model.items.forEach((t,i)=>{const o=make('option',t);o.value=i;selected.append(o);});selected.value=String(Math.min(prev,Math.max(0,model.items.length-1)));selected.parentElement.hidden=!model.items.length;
    model=designModel(id,p,Number(selected.value)||0,context?.value);const previous=layer.value;layer.replaceChildren();for(const l of textLayers(model)){const o=make('option',l.text);o.value=l.id;layer.append(o);}if([...layer.options].some(o=>o.value===previous))layer.value=previous;syncPosition();
+   navigationHint.textContent=id==='02'?(d.layout==='tres-colunas'?'Na prévia: ← / → para mudar a opção.':'Na prévia: ↑ / ↓ para mudar a opção.') : '';navigationHint.hidden=!navigationHint.textContent;
    notice.textContent=d.layout==='original'?(['01','02'].includes(id)?'Original: usa o renderizador já existente. Para alterar as cores, escolha outro layout.':'Original preservado na ROM. Seleção representada apenas de forma esquemática nesta etapa.'):'Design experimental: cores, posições e imagem serão salvas no projeto; ainda não são gravadas na ROM.';
    if(imageSrc!==d.image){imageSrc=d.image;image=null;if(d.image){const img=new Image();img.onload=()=>{if(imageSrc===d.image){image=img;draw();}};img.src=d.image;}}draw();
   }
@@ -109,7 +117,7 @@ export function installScreenDesigns({getProject,getFile,onStatus}){
   upload.onchange=async()=>{const f=upload.files[0],p=getProject();if(!f||!p)return;try{const img=await createImageBitmap(f),c=make('canvas');const r=Math.min(1,256/img.width,224/img.height);c.width=Math.max(1,Math.round(img.width*r));c.height=Math.max(1,Math.round(img.height*r));c.getContext('2d').drawImage(img,0,0,c.width,c.height);img.close();if(getProject()===p)update({image:c.toDataURL('image/png')});}catch(e){onStatus('Imagem não importada: '+e.message);}finally{upload.value='';}};
   const point=e=>{const b=canvas.getBoundingClientRect();return {x:(e.clientX-b.left)*256/b.width,y:(e.clientY-b.top)*224/b.height};};
   canvas.onpointerdown=e=>{if(!getProject())return;const q=point(e),l=[...hit].reverse().find(l=>q.x>=l.left&&q.x<=l.left+l.width&&q.y>=l.top&&q.y<=l.top+l.height);if(l&&current().layout!=='personalizada'){if(/^item[0-7]$/.test(l.id)){selected.value=l.id.slice(4);refresh();}return;}if(l){layer.value=l.id;syncPosition();drag={dx:q.x-l.x,dy:q.y-l.y};canvas.setPointerCapture(e.pointerId);}};
-  canvas.onpointermove=e=>{if(!drag)return;const q=point(e);movePosition({x:Math.max(0,Math.min(256,Math.round(q.x-drag.dx))),y:Math.max(0,Math.min(224,Math.round(q.y-drag.dy)))});};canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};canvas.onkeydown=e=>{if(!model?.items.length||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const n=model.items.length,step=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1;selected.value=String((Number(selected.value)+step+n)%n);refresh();};
+  canvas.onpointermove=e=>{if(!drag)return;const q=point(e);movePosition({x:Math.max(0,Math.min(256,Math.round(q.x-drag.dx))),y:Math.max(0,Math.min(224,Math.round(q.y-drag.dy)))});};canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};canvas.onkeydown=e=>{if(!model?.items.length||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;if(id==='02'){const horizontal=current().layout==='tres-colunas';if(!(horizontal?['ArrowLeft','ArrowRight']:['ArrowUp','ArrowDown']).includes(e.key))return;}e.preventDefault();const n=model.items.length,step=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1;selected.value=String((Number(selected.value)+step+n)%n);refresh();};
   instances.set(id,{refresh,draw});refresh();
  }
  return {render(){for(const instance of instances.values())instance.refresh();},draw(id){instances.get(id)?.refresh();}};
