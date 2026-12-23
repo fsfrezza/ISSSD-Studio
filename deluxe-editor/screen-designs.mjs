@@ -4,7 +4,7 @@ import {deluxeScreenModel,deluxeScreenScene} from '../src/core/deluxe-screen-sce
 import {deluxeMainMenuScene} from '../src/core/deluxe-main-menu-scene.mjs';
 import {splitRom} from '../src/core/deluxe-project.mjs';
 
-const names={'original':'Original','personalizada':'Personalizada','duas-colunas':'Duas colunas',lateral:'Painel lateral',cartoes:'Cartões',classico:'Composição clássica',placar:'Placar',lista:'Lista vertical','tres-colunas':'Três colunas',grade:'Grade',faixa:'Faixa horizontal',painel:'Painel de seleção'};
+const names={'original':'Original','personalizada':'Personalizada','duas-colunas':'Duas colunas',lateral:'Painel lateral',lista:'Lista vertical','tres-colunas':'Três colunas',grade:'Grade',faixa:'Faixa horizontal'};
 const themeNames={estadio:'Estádio',transmissao:'Transmissão',arcade:'Arcade',classico:'Clássico',placar:'Placar'};
 export function designModel(id,project,selected=0,context='league'){
  const c=project?.changes??{},footer='A: '+(c.buttonLabels?.confirm??'CONFIRMA')+'    B: '+(c.buttonLabels?.cancel??'CANCELA');
@@ -21,6 +21,26 @@ function textLayers(model){
  return out;
 }
 function words(ctx,t,max){const arr=t.split(/\s+/),lines=[];let l='';for(const w of arr){const q=l?l+' '+w:w;if(l&&ctx.measureText(q).width>max){lines.push(l);l=w;}else l=q;}if(l)lines.push(l);return lines;}
+// The renderer and simulated directional navigation share the same grid dimensions.
+export function designColumns(id,layout,count){
+ if(id==='01'&&layout==='duas-colunas')return 2;
+ if(id==='04'&&layout==='grade')return Math.ceil(count/2);
+ if(layout==='tres-colunas'||layout==='faixa')return count;
+ return 1;
+}
+export function nextDesignSelection(id,layout,count,index,key){
+ if(!count||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key))return index;
+ if(layout==='personalizada'||(id==='01'&&layout==='original'))return (index+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+count)%count;
+ const columns=designColumns(id,layout,count),rows=Math.ceil(count/columns),row=Math.floor(index/columns),col=index%columns;
+ if(key==='ArrowLeft'||key==='ArrowRight'){
+  if(columns===1)return index;
+  const width=Math.min(columns,count-row*columns);
+  return row*columns+(col+(key==='ArrowLeft'?-1:1)+width)%width;
+ }
+ if(rows===1)return index;
+ const nextRow=(row+(key==='ArrowUp'?-1:1)+rows)%rows;
+ return Math.min(count-1,nextRow*columns+col);
+}
 export function renderDesign(ctx,id,model,d,image){
  const p=d.palette,layout=d.layout,custom=layout==='personalizada',layers=textLayers(model),drawn=[];
  const box=(x,y,w,h,fill=p.panel,stroke=p.border)=>{ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);ctx.strokeStyle=stroke;ctx.strokeRect(x+.5,y+.5,w-1,h-1);};
@@ -44,22 +64,17 @@ export function renderDesign(ctx,id,model,d,image){
  else if(d.theme==='placar'){ctx.fillStyle=p.header;for(let y=0;y<224;y+=5)ctx.fillRect(0,y,256,1);}
  box(8,8,240,30,p.header);label(layers[0],231,24);
  const items=layers.filter(l=>l.id.startsWith('item')),n=items.length,maxH=model.description?103:147;
- let cols=1,rows=n;
- if(['duas-colunas','cartoes','grade','placar'].includes(layout)){cols=id==='04'&&layout==='grade'?4:2;rows=Math.ceil(n/cols);}
- if(['tres-colunas','faixa'].includes(layout)){cols=n;rows=1;}
+ const cols=designColumns(id,layout,n),rows=Math.ceil(n/cols);
  let left=12,top=49,areaW=232,areaH=maxH;
- if(layout==='lateral'){areaW=125;if(id==='02'){top=54;areaH=140;box(145,54,99,136,p.header);const detail=layers.find(l=>l.id==='description');if(detail)label({...detail,x:194.5,y:122,size:12},83,120);}else{box(145,49,99,maxH,p.header);label({...layers[0],x:194,y:83,size:12},90);}}
- if(layout==='painel'){areaH=68;cols=4;rows=Math.ceil(n/cols);box(62,124,132,72,p.header,p.accent);label({...items[model.selected],id:'highlight',x:128,y:160,size:36,active:false});}
- if(layout==='classico'){left=44;areaW=168;}
- if(layout==='cartoes'){left=19;areaW=218;top=49;}
- if(layout==='placar'){left=28;areaW=200;top=55;areaH=130;}
+ if(layout==='lateral'){areaW=125;top=54;areaH=140;box(145,54,99,136,p.header);const detail=layers.find(l=>l.id==='description');if(detail)label({...detail,x:194.5,y:122,size:12},83,120);}
+ if(id==='01'&&layout==='lista'){top=43;areaH=157;left=28;areaW=200;}
  if(layout==='faixa'){top=92;areaH=43;}
  if(layout==='tres-colunas'){top=68;areaH=70;}
- if(id==='04'&&layout==='duas-colunas'){top=52;areaH=146;}
- if(id==='04'&&layout==='lista'){top=45;areaH=155;}
+ if(id==='04'&&layout==='lista'){top=45;areaH=155;left=68;areaW=120;}
+ if(id==='04'&&layout==='grade'){top=62;areaH=110;}
 
- const w=areaW/cols,h=Math.min(layout==='tres-colunas'?70:38,areaH/rows),gap=layout==='cartoes'?8:4;
- items.forEach((l,i)=>{const col=i%cols,row=Math.floor(i/cols),x=left+col*w,y=top+row*h;box(x,y,w-gap,h-gap,l.active?p.accent:p.panel,l.active?p.title:p.border);if(layout==='placar'){ctx.fillStyle=l.active?p.selected:p.icon;ctx.fillRect(x+3,y+4,3,h-gap-8);}label({...l,x:x+(w-gap)/2,y:y+(h-gap)/2,size:n>5?10:12},w-gap-5,h-gap-5);const hit=drawn.at(-1);if(hit)Object.assign(hit,{left:x,top:y,width:w-gap,height:h-gap});});
+ const w=areaW/cols,h=Math.min(layout==='tres-colunas'?70:id==='04'&&layout==='grade'?55:38,areaH/rows),gap=4;
+ items.forEach((l,i)=>{const col=i%cols,row=Math.floor(i/cols),x=left+col*w,y=top+row*h;box(x,y,w-gap,h-gap,l.active?p.accent:p.panel,l.active?p.title:p.border);if(d.theme==='placar'&&w>40){ctx.fillStyle=l.active?p.selected:p.icon;ctx.fillRect(x+3,y+4,3,h-gap-8);}label({...l,x:x+(w-gap)/2,y:y+(h-gap)/2,size:id==='04'&&layout==='grade'?20:id==='04'&&layout==='faixa'?14:n>5?10:12},w-gap-(d.theme==='placar'&&w>40?13:5),h-gap-5);const hit=drawn.at(-1);if(hit)Object.assign(hit,{left:x,top:y,width:w-gap,height:h-gap});});
  if(model.description&&!(id==='02'&&layout==='lateral')){box(12,158,232,42,p.header);label({...layers.find(l=>l.id==='description'),y:179},220,34);}
  const f=layers.find(l=>l.id==='footer');if(f)label(f,240,18);return drawn;
 }
@@ -104,7 +119,7 @@ export function installScreenDesigns({getProject,getFile,onStatus}){
    layout.value=d.layout;theme.value=d.theme;inherit.checked=d.inherit;fonts.value=d.font;size.value=d.size;shadow.checked=d.shadow;fit.value=d.fit;custom.hidden=d.layout!=='personalizada';const effective=effectiveDesign(p.changes,id);for(const [k,e]of Object.entries(colorInputs))e.value=effective.palette[k];const native=d.layout==='original'&&['01','02'].includes(id);for(const e of [theme,inherit,fonts,size,shadow,resetColors,...Object.values(colorInputs)])e.disabled=native;
    const prev=Number(selected.value)||0;model=designModel(id,p,0,context?.value);selected.replaceChildren();model.items.forEach((t,i)=>{const o=make('option',t);o.value=i;selected.append(o);});selected.value=String(Math.min(prev,Math.max(0,model.items.length-1)));selected.parentElement.hidden=!model.items.length;
    model=designModel(id,p,Number(selected.value)||0,context?.value);const previous=layer.value;layer.replaceChildren();for(const l of textLayers(model)){const o=make('option',l.text);o.value=l.id;layer.append(o);}if([...layer.options].some(o=>o.value===previous))layer.value=previous;syncPosition();
-   navigationHint.textContent=id==='02'?(d.layout==='tres-colunas'?'Na prévia: ← / → para mudar a opção.':'Na prévia: ↑ / ↓ para mudar a opção.') : '';navigationHint.hidden=!navigationHint.textContent;
+   const columns=designColumns(id,d.layout,model.items.length);navigationHint.textContent=d.layout==='personalizada'||(id==='01'&&d.layout==='original')||columns>1&&columns<model.items.length?'Na prévia: use as setas para mudar a opção.':columns>1?'Na prévia: ← / → para mudar a opção.':'Na prévia: ↑ / ↓ para mudar a opção.';
    notice.textContent=d.layout==='original'?(['01','02'].includes(id)?'Original: usa o renderizador já existente. Para alterar as cores, escolha outro layout.':'Original preservado na ROM. Seleção representada apenas de forma esquemática nesta etapa.'):'Design experimental: cores, posições e imagem serão salvas no projeto; ainda não são gravadas na ROM.';
    if(imageSrc!==d.image){imageSrc=d.image;image=null;if(d.image){const img=new Image();img.onload=()=>{if(imageSrc===d.image){image=img;draw();}};img.src=d.image;}}draw();
   }
@@ -117,7 +132,7 @@ export function installScreenDesigns({getProject,getFile,onStatus}){
   upload.onchange=async()=>{const f=upload.files[0],p=getProject();if(!f||!p)return;try{const img=await createImageBitmap(f),c=make('canvas');const r=Math.min(1,256/img.width,224/img.height);c.width=Math.max(1,Math.round(img.width*r));c.height=Math.max(1,Math.round(img.height*r));c.getContext('2d').drawImage(img,0,0,c.width,c.height);img.close();if(getProject()===p)update({image:c.toDataURL('image/png')});}catch(e){onStatus('Imagem não importada: '+e.message);}finally{upload.value='';}};
   const point=e=>{const b=canvas.getBoundingClientRect();return {x:(e.clientX-b.left)*256/b.width,y:(e.clientY-b.top)*224/b.height};};
   canvas.onpointerdown=e=>{if(!getProject())return;const q=point(e),l=[...hit].reverse().find(l=>q.x>=l.left&&q.x<=l.left+l.width&&q.y>=l.top&&q.y<=l.top+l.height);if(l&&current().layout!=='personalizada'){if(/^item[0-7]$/.test(l.id)){selected.value=l.id.slice(4);refresh();}return;}if(l){layer.value=l.id;syncPosition();drag={dx:q.x-l.x,dy:q.y-l.y};canvas.setPointerCapture(e.pointerId);}};
-  canvas.onpointermove=e=>{if(!drag)return;const q=point(e);movePosition({x:Math.max(0,Math.min(256,Math.round(q.x-drag.dx))),y:Math.max(0,Math.min(224,Math.round(q.y-drag.dy)))});};canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};canvas.onkeydown=e=>{if(!model?.items.length||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;if(id==='02'){const horizontal=current().layout==='tres-colunas';if(!(horizontal?['ArrowLeft','ArrowRight']:['ArrowUp','ArrowDown']).includes(e.key))return;}e.preventDefault();const n=model.items.length,step=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1;selected.value=String((Number(selected.value)+step+n)%n);refresh();};
+  canvas.onpointermove=e=>{if(!drag)return;const q=point(e);movePosition({x:Math.max(0,Math.min(256,Math.round(q.x-drag.dx))),y:Math.max(0,Math.min(224,Math.round(q.y-drag.dy)))});};canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};canvas.onkeydown=e=>{if(!model?.items.length||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const next=nextDesignSelection(id,current().layout,model.items.length,Number(selected.value),e.key);if(next!==Number(selected.value)){selected.value=String(next);refresh();}};
   instances.set(id,{refresh,draw});refresh();
  }
  return {render(){for(const instance of instances.values())instance.refresh();},draw(id){instances.get(id)?.refresh();}};

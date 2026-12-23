@@ -15,9 +15,9 @@ Versão experimental na branch `feature/deluxe-screen-layouts-r01`, sem merge.
 
 ## Telas integradas
 
-- Menu principal (01): cartão Layout e cores abaixo dos campos existentes.
+- Menu principal (01): Original, Duas colunas, Lista vertical e Personalizada. Painel lateral, Cartões e Placar foram retirados como disposições redundantes; Composição clássica passa a ser Lista vertical. Os temas Clássico e Placar continuam disponíveis.
 - Jogatina (02): Original, Lista vertical, Painel lateral (descrição ao lado), Três colunas e Personalizada. Grade e Abas com detalhe retiradas; rascunhos antigos são lidos como Lista vertical e Três colunas, respectivamente, sem perder cores ou tema.
-- Número de jogadores (04): nova página, contextos Liga Curta 1–6 e Torneio Curto 1–8.
+- Número de jogadores (04): Original, Grade (3×2 ou 4×2), Lista vertical, Faixa horizontal e Personalizada. Duas colunas e Painel de seleção foram retirados; rascunhos antigos usam Grade. Contextos Liga Curta 1–6 e Torneio Curto 1–8 preservados.
 
 Liga Curta e Torneio Curto permanecem opções de Jogatina, sem páginas próprias.
 Campeonato e Megacopa serão tratados em etapa posterior. Rascunhos 03/11 de

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DESIGN_SCREENS,DESIGN_PALETTES,screenDesign,effectiveDesign,writeScreenDesign,resetScreenDesign,validateScreenDesigns,playerCountLimit} from '../src/core/deluxe-screen-designs.mjs';
-import {designModel,renderDesign} from '../deluxe-editor/screen-designs.mjs';
+import {designModel,renderDesign,designColumns,nextDesignSelection} from '../deluxe-editor/screen-designs.mjs';
 test('compatibilidade e armazenamento independente de tema, layout e cores',()=>{
  const changes={improvements:[],strategyTexts:{}},before=JSON.stringify(changes);
  assert.equal(screenDesign(changes,'01').layout,'original');assert.equal(JSON.stringify(changes),before);
- writeScreenDesign(changes,'01',{...screenDesign(changes,'01'),layout:'cartoes',theme:'arcade',colors:{accent:'#123456'}});
+ writeScreenDesign(changes,'01',{...screenDesign(changes,'01'),layout:'duas-colunas',theme:'arcade',colors:{accent:'#123456'}});
  writeScreenDesign(changes,'02',{...screenDesign(changes,'02'),layout:'tres-colunas',inherit:true,colors:{text:'#abcdef'}});
  const copy=JSON.parse(JSON.stringify(changes));validateScreenDesigns(copy.screenDesigns);
  assert.equal(effectiveDesign(copy,'02').palette.accent,'#123456');assert.equal(effectiveDesign(copy,'02').palette.text,'#abcdef');assert.equal(effectiveDesign(copy,'02').theme,'arcade');
@@ -65,4 +65,26 @@ test('painel lateral mostra a descrição da opção, sem repetir Jogatina; trê
   const choices=hits.filter(t=>t.id.startsWith('item'));
   for(const item of choices)assert.ok(item.left>=0&&item.left+item.width<=256&&item.top>=38&&item.top+item.height<=200);
  }
+});
+
+test('Menu principal e Número de jogadores mantêm só disposições distintas e migram rascunhos antigos',()=>{
+ assert.deepEqual(DESIGN_SCREENS['01'].layouts,['duas-colunas','lista']);
+ assert.deepEqual(DESIGN_SCREENS['04'].layouts,['grade','lista','faixa']);
+ for(const [id,old,next] of [['01','lateral','lista'],['01','cartoes','duas-colunas'],['01','classico','lista'],['01','placar','duas-colunas'],['04','duas-colunas','grade'],['04','painel','grade']]){
+  const changes={screenDesigns:{[id]:{...screenDesign({},id),layout:old,theme:'placar',colors:{accent:'#abcdef'}}}};
+  validateScreenDesigns(changes.screenDesigns);const d=screenDesign(changes,id);
+  assert.equal(d.layout,next);assert.equal(d.theme,'placar');assert.equal(d.colors.accent,'#abcdef');
+  writeScreenDesign(changes,id,d);assert.equal(changes.screenDesigns[id].layout,next);
+ }
+});
+test('navegação respeita a geometria das listas, faixas e grades',()=>{
+ assert.equal(designColumns('04','grade',6),3);assert.equal(designColumns('04','grade',8),4);
+ assert.equal(nextDesignSelection('01','duas-colunas',8,0,'ArrowDown'),2);
+ assert.equal(nextDesignSelection('01','duas-colunas',8,0,'ArrowRight'),1);
+ assert.equal(nextDesignSelection('04','grade',6,2,'ArrowDown'),5);
+ assert.equal(nextDesignSelection('04','grade',8,7,'ArrowUp'),3);
+ assert.equal(nextDesignSelection('04','faixa',8,0,'ArrowLeft'),7);
+ assert.equal(nextDesignSelection('04','faixa',8,0,'ArrowDown'),0);
+ assert.equal(nextDesignSelection('01','lista',8,0,'ArrowUp'),7);
+ assert.equal(nextDesignSelection('02','tres-colunas',3,0,'ArrowRight'),1);
 });

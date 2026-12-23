@@ -1,9 +1,9 @@
 // Editor-only, versioned visual design drafts. The ROM writer deliberately
 // does not consume these values until a native implementation is validated.
 export const DESIGN_SCREENS = {
-  '01': {title:'Menu principal', layouts:['duas-colunas','lateral','cartoes','classico','placar']},
+  '01': {title:'Menu principal', layouts:['duas-colunas','lista']},
   '02': {title:'Jogatina',layouts:['lista','lateral','tres-colunas']},
-  '04': {title:'Número de jogadores',layouts:['duas-colunas','grade','lista','faixa','painel']}
+  '04': {title:'Número de jogadores',layouts:['grade','lista','faixa']}
 };
 // R01 saved drafts are still accepted on load/save, but these non-game screens
 // are no longer exposed or editable. Preserve any existing project data.
@@ -17,9 +17,9 @@ export const DESIGN_PALETTES = {
 };
 export const COLOR_LABELS={background:'Fundo',header:'Cabeçalho',panel:'Painéis',border:'Bordas',accent:'Cursor / destaque',title:'Títulos',text:'Texto normal',selected:'Texto selecionado',icon:'Ícones',shadow:'Sombra'};
 export const DESIGN_DEFAULT = {layout:'original',theme:'estadio',inherit:false,colors:{},positions:{},image:null,fit:'contain',font:'sans-serif',size:100,shadow:true};
-// Legacy Jogatina layouts are mapped to the nearest supported arrangement.
-const JOGATINA_LAYOUT_MIGRATION = {grade:'lista',abas:'tres-colunas'};
-function supportedLayout(id,layout){return id==='02'&&Object.hasOwn(JOGATINA_LAYOUT_MIGRATION,layout)?JOGATINA_LAYOUT_MIGRATION[layout]:layout;}
+// Retired layouts map to the nearest useful arrangement without discarding colors, fonts or images.
+const LAYOUT_MIGRATION = {'01':{lateral:'lista',cartoes:'duas-colunas',classico:'lista',placar:'duas-colunas'},'02':{grade:'lista',abas:'tres-colunas'},'04':{'duas-colunas':'grade',painel:'grade'}};
+function supportedLayout(id,layout){const m=LAYOUT_MIGRATION[id];return m&&Object.hasOwn(m,layout)?m[layout]:layout;}
 export function screenDesign(changes,id){const d={...DESIGN_DEFAULT,...changes?.screenDesigns?.[id]};return {...d,layout:supportedLayout(id,d.layout)};}
 export function effectiveDesign(changes,id){
  const d=screenDesign(changes,id), root=screenDesign(changes,'01'), inherit=id!=='01'&&d.inherit;
