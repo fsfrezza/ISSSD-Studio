@@ -7,7 +7,7 @@ import {splitRom} from '../src/core/deluxe-project.mjs';
 import {announcementReferenceId} from '../src/core/deluxe-match-announcement-layout.mjs';
 import {installPreviewComparison} from './preview-comparison.mjs';
 export const screenPrefix=id=>'screen'+id.split('-').map(s=>s[0].toUpperCase()+s.slice(1)).join('');
-export function installScreenEditors({getProject,getFile,textControl,addPresetButtons,onStatus,updateImprovements}){
+export function installScreenEditors({getProject,getFile,textControl,addPresetButtons,onStatus,updateImprovements,onDesignChange=()=>{}}){
  const $=id=>document.getElementById(id),references=new Map(),comparisons=new Map();
  for(const config of DELUXE_SCREEN_EDITORS){
   const preview=$(screenPrefix(config.id)+'Preview');
@@ -35,7 +35,7 @@ export function installScreenEditors({getProject,getFile,textControl,addPresetBu
  function updateMenu(config,sectionId,key,value,original){
   const p=getProject(),menus=p.changes.menuTexts??={},entries=menus[sectionId]??={};
   if(value===original)delete entries[key];else entries[key]=value;
-  if(!Object.keys(entries).length)delete menus[sectionId];if(!Object.keys(menus).length)delete p.changes.menuTexts;for(const screen of DELUXE_SCREEN_EDITORS)draw(screen);
+  if(!Object.keys(entries).length)delete menus[sectionId];if(!Object.keys(menus).length)delete p.changes.menuTexts;for(const screen of DELUXE_SCREEN_EDITORS)draw(screen);onDesignChange();
  }
  function render(){
   const p=layoutState();
@@ -67,7 +67,7 @@ export function installScreenEditors({getProject,getFile,textControl,addPresetBu
   box.onchange=()=>{const p=layoutState();if(!p)return;drafts.set(id,box.checked);apply.disabled=box.checked===p.changes.improvements.includes(key);message.textContent=apply.disabled?'Prévia igual ao layout aplicado.':'Prévia alterada. A ROM ainda não foi modificada.';draw(config);};
   apply.onclick=async()=>{const p=layoutState();if(!p)return;const choice=box.checked,pending=new Map(drafts);box.disabled=apply.disabled=true;await updateImprovements([key],choice);const after=layoutState();for(const [other,value]of pending)if(other!==id)drafts.set(other,value);render();message.textContent=after?.changes.improvements.includes(key)===choice?'Escolha implementada no projeto. Será aplicada ao gerar a ROM.':'Não foi possível implementar a escolha.';};
  }
- for(const config of DELUXE_SCREEN_EDITORS){const prefix=screenPrefix(config.id);$(prefix+'Selection').onchange=()=>draw(config);$(prefix+'Reset').onclick=()=>{const p=getProject();if(!p)return;if(p.changes.menuTexts){for(const id of(config.sections??[config.section]).filter(Boolean)){if(config.fieldIds){for(const key of config.fieldIds)delete p.changes.menuTexts[id]?.[key];if(!Object.keys(p.changes.menuTexts[id]??{}).length)delete p.changes.menuTexts[id];}else delete p.changes.menuTexts[id];}if(!Object.keys(p.changes.menuTexts).length)delete p.changes.menuTexts;}if(config.id==='pre-match')delete p.changes.preMatchLabels;if(config.id==='handicap')delete p.changes.handicapLabels;render();onStatus(config.title+': textos originais restaurados.');};}
+ for(const config of DELUXE_SCREEN_EDITORS){const prefix=screenPrefix(config.id);$(prefix+'Selection').onchange=()=>draw(config);$(prefix+'Reset').onclick=()=>{const p=getProject();if(!p)return;if(p.changes.menuTexts){for(const id of(config.sections??[config.section]).filter(Boolean)){if(config.fieldIds){for(const key of config.fieldIds)delete p.changes.menuTexts[id]?.[key];if(!Object.keys(p.changes.menuTexts[id]??{}).length)delete p.changes.menuTexts[id];}else delete p.changes.menuTexts[id];}if(!Object.keys(p.changes.menuTexts).length)delete p.changes.menuTexts;}if(config.id==='pre-match')delete p.changes.preMatchLabels;if(config.id==='handicap')delete p.changes.handicapLabels;render();onDesignChange();onStatus(config.title+': textos originais restaurados.');};}
  for(const config of DELUXE_SCREEN_EDITORS){const img=document.createElement('img');img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=256;canvas.height=224;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,256,224);references.set(config.id,ctx.getImageData(0,0,256,224).data);draw(config);};img.src='/deluxe-editor/assets/screens/'+config.id+'.png';}
  for(const id of ['stadium-optimized','stadium-optimized-hour']){const img=document.createElement('img');img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=256;canvas.height=224;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,256,224);references.set(id,ctx.getImageData(0,0,256,224).data);draw(DELUXE_SCREEN_EDITORS.find(s=>s.id==='stadium-screen'));};img.src='/deluxe-editor/assets/screens/'+id+'.png';}
  for(const id of ['match-announcement-layout','match-announcement-layout-meters','match-announcement-layout-pt','match-announcement-layout-pt-meters']){const img=document.createElement('img');img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=256;canvas.height=224;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,256,224);references.set(id,ctx.getImageData(0,0,256,224).data);draw(DELUXE_SCREEN_EDITORS.find(s=>s.id==='match-announcement'));};img.src='/deluxe-editor/assets/screens/'+id+'.png';}

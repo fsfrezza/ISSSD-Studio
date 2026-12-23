@@ -1,3 +1,5 @@
+import {installScreenDesigns} from './screen-designs.mjs';
+import {validateScreenDesigns} from '../src/core/deluxe-screen-designs.mjs';
 import {deluxeTeamAbbreviation,ensureDeluxeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
 import {appendTeamPixelEditors,appendTeamPhotoEditor} from './team-pixels.mjs';
 import {renderSelectionLayoutEditor} from './selection-layout.mjs';
@@ -58,6 +60,7 @@ function render(){
   renderOverview(document,project);
   renderImprovements();
   screenEditors.render();
+  screenDesigns.render();
   openingEditors.render();
   scenarioEditor.render();
   let tacticsWarning='';
@@ -115,10 +118,11 @@ $('save').onclick=async()=>{try{ensureDeluxeTeamAbbreviations(project);await bui
 $('load').onchange=async()=>{
  const selected=$('load').files[0];if(!selected)return;if(!file){status('Abra primeiro a ROM Deluxe original (USA).');$('load').value='';return;}const token=++opening;pendingProject=null;showProjectRomRequest(false);
  try{const p=JSON.parse(await selected.text());if(token!==opening)return;if(p?.schema!==DELUXE_SCHEMA||p.version!==1||!p.base||!p.changes)throw Error('Selecione um projeto do Editor Deluxe válido.');
+ validateScreenDesigns(p.changes.screenDesigns);
  const current=file,romProject=await createDeluxeProject(current);if(p.base?.sha256!==romProject.base.sha256||p.base?.id!==romProject.base.id)throw Error('A ROM aberta não corresponde à ROM-base registrada no projeto.');if(token!==opening||file!==current)return;project=p;const warning=render();status('Projeto Deluxe reaberto.'+(warning?' '+warning:''));
  }catch(error){if(token===opening)status(error.message);}finally{$('load').value='';}
 };
-$('export').onclick=async()=>{try{const result=await buildDeluxeProject(file,project);download(result.rom,'Deluxe-editado.'+(project.base.headerSize?'smc':'sfc'),'application/octet-stream');status('ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(project.changes.structure?' Estrutura experimental: '+project.changes.structure.teams.length+' equipes; valide no emulador.':'')+(project.changes.titleComposer&&!project.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':''));}catch(error){status(error.message);}};
+$('export').onclick=async()=>{try{const result=await buildDeluxeProject(file,project);download(result.rom,'Deluxe-editado.'+(project.base.headerSize?'smc':'sfc'),'application/octet-stream');status('ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(project.changes.structure?' Estrutura experimental: '+project.changes.structure.teams.length+' equipes; valide no emulador.':'')+(project.changes.titleComposer&&!project.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(Object.values(project.changes.screenDesigns??{}).some(d=>d.layout!=='original')?' Os novos layouts são rascunhos de design e não foram aplicados à ROM.':''));}catch(error){status(error.message);}};
 
 function updateChange(section,key,value,original){
  const entries=project.changes[section]??={};
@@ -192,6 +196,7 @@ function updateMenu(id,value){
  else if(value===PLUS_MAIN_MENU_ORIGINAL[id])delete menu.texts[id];else menu.texts[id]=value;
  if(!Object.keys(menu.texts).length&&menu.scale===80)delete project.changes.mainMenu;
  drawMenu();
+ screenDesigns.draw('01');
 }
 const menuOriginal=document.createElement('canvas');
 menuOriginal.width=256;menuOriginal.height=224;
@@ -480,7 +485,8 @@ function renderTextActions(){for(const scope of ['allTexts','texts','nativeTexts
 const tacticsEditor=installTacticsEditor({getProject:()=>project,setProject:next=>project=next,getFile:()=>file,onStatus:status});
 const openingEditors=installOpeningEditors({getProject:()=>project,getFile:()=>file,onStatus:status});
 const scenarioEditor=installScenarioEditor({getProject:()=>project,getFile:()=>file,onStatus:status});
-const screenEditors=installScreenEditors({getProject:()=>project,getFile:()=>file,textControl,addPresetButtons,onStatus:status,updateImprovements});
+const screenDesigns=installScreenDesigns({getProject:()=>project,getFile:()=>file,onStatus:status});
+const screenEditors=installScreenEditors({getProject:()=>project,getFile:()=>file,textControl,addPresetButtons,onStatus:status,updateImprovements,onDesignChange:()=>screenDesigns.draw('02')});
 const titleComposer=installTitleComposer({getProject:()=>project,getFile:()=>file,onStatus:status});
 
 document.addEventListener?.('deluxe:title-screen-open',()=>{if(!project){titleComposer.render();return;}try{renderTitleScreen(splitRom(file).rom);renderTextActions();}catch(error){status('Falha ao atualizar Tela de título: '+error.message);}});

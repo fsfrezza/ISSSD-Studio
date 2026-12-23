@@ -167,3 +167,14 @@
 
 .selection-layout-preview[data-flag-above-crest=true] .selection-layout-main{background:#000}
 .selection-layout-preview[data-flag-above-crest=true] .selection-layout-name{justify-content:center;text-align:center}
+
+/* Layout drafts share the real Deluxe editor shell and project. */
+.design-card {margin-top:16px}
+.design-grid {display:grid;grid-template-columns:minmax(240px,1fr) minmax(256px,1fr);gap:24px;align-items:start}
+.design-grid>div {min-width:0;display:grid;gap:10px;align-content:start}
+.design-grid canvas {width:100%;max-width:512px;height:auto;aspect-ratio:256/224;background:#111;display:block;image-rendering:pixelated;touch-action:none;border:1px solid #64748b}
+.design-grid input[type=color] {width:100%;height:32px;padding:2px;cursor:pointer}
+.design-colors {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.design-custom:not([hidden]) {display:grid;gap:10px;padding-top:10px}
+.design-custom[hidden],.design-grid [hidden] {display:none!important}
+@media(max-width:850px){.design-grid{grid-template-columns:1fr}}

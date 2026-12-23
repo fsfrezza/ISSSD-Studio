@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DESIGN_SCREENS,DESIGN_PALETTES,screenDesign,effectiveDesign,writeScreenDesign,resetScreenDesign,validateScreenDesigns,playerCountLimit} from '../src/core/deluxe-screen-designs.mjs';
+import {designModel,renderDesign} from '../deluxe-editor/screen-designs.mjs';
+test('compatibilidade e armazenamento independente de tema, layout e cores',()=>{
+ const changes={improvements:[],strategyTexts:{}},before=JSON.stringify(changes);
+ assert.equal(screenDesign(changes,'01').layout,'original');assert.equal(JSON.stringify(changes),before);
+ writeScreenDesign(changes,'01',{...screenDesign(changes,'01'),layout:'cartoes',theme:'arcade',colors:{accent:'#123456'}});
+ writeScreenDesign(changes,'02',{...screenDesign(changes,'02'),layout:'abas',inherit:true,colors:{text:'#abcdef'}});
+ const copy=JSON.parse(JSON.stringify(changes));validateScreenDesigns(copy.screenDesigns);
+ assert.equal(effectiveDesign(copy,'02').palette.accent,'#123456');assert.equal(effectiveDesign(copy,'02').palette.text,'#abcdef');assert.equal(effectiveDesign(copy,'02').theme,'arcade');
+ writeScreenDesign(copy,'02',{...screenDesign(copy,'02'),layout:'lista'});assert.equal(effectiveDesign(copy,'02').palette.text,'#abcdef');
+ resetScreenDesign(copy,'01');resetScreenDesign(copy,'02');assert.equal(JSON.stringify(copy),before);
+});
+test('personalizada preserva imagem, posições e alinhamento e rejeita campos inválidos',()=>{
+ const changes={};const d={...screenDesign(changes,'03'),layout:'personalizada',image:'data:image/png;base64,AAAA',positions:{title:{x:131,y:98,size:21,align:'center'}}};
+ writeScreenDesign(changes,'03',d);assert.deepEqual(JSON.parse(JSON.stringify(changes)).screenDesigns['03'],d);
+ for(const patch of [{layout:'bogus'},{colors:{text:'red'}},{positions:{title:{x:-1,y:0,size:10,align:'left'}}},{image:'https://example.com/a.png'}])assert.throws(()=>writeScreenDesign(changes,'03',{...d,...patch}));
+});
+test('modelos reutilizam textos reais e mantêm limites e títulos em português',()=>{
+ const project={changes:{menuTexts:{'game-type-native':{league:'LIGA CURTA',leagueHelp:'Liga personalizada'}}}};
+ assert.equal(designModel('02',project,1).items[1],'LIGA CURTA');assert.equal(designModel('02',project,1).description,'Liga personalizada');
+ assert.equal(designModel('01',project).items.length,8);
+ assert.equal(designModel('03',project).title,'LIGA CURTA');assert.equal(designModel('11',project).title,'TORNEIO CURTO');
+ assert.equal(designModel('04',project,7,'league').title,'NÚMERO DE JOGADORES');assert.equal(designModel('04',project,7,'league').selected,5);
+ assert.equal(playerCountLimit('tournament'),8);assert.equal(designModel('04',project,7,'tournament').items.length,8);
+});
+test('todos os layouts e temas emitem composição com texto e sem exceções',()=>{
+ const ctx={fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},drawImage(){},fillText(){},measureText(t){return {width:t.length*6}}};
+ for(const [id,s]of Object.entries(DESIGN_SCREENS))for(const theme of Object.keys(DESIGN_PALETTES))for(const layout of ['original','personalizada',...s.layouts]){
+  const changes={screenDesigns:{[id]:{...screenDesign({},id),theme,layout}}};validateScreenDesigns(changes.screenDesigns);
+  const layers=renderDesign(ctx,id,designModel(id,{changes},0,'tournament'),effectiveDesign(changes,id),null);
+  assert.ok(layers.some(l=>l.id==='title'));
+ }
+});

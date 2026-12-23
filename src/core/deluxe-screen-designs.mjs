@@ -1,0 +1,45 @@
+// Editor-only, versioned visual design drafts. The ROM writer deliberately
+// does not consume these values until a native implementation is validated.
+export const DESIGN_SCREENS = {
+  '01': {title:'Menu principal', layouts:['duas-colunas','lateral','cartoes','classico','placar']},
+  '02': {title:'Jogatina',layouts:['lista','lateral','tres-colunas','grade','abas']},
+  '03': {title:'Liga Curta',layouts:['letreiro']},
+  '04': {title:'Número de jogadores',layouts:['duas-colunas','grade','lista','faixa','painel']},
+  '11': {title:'Torneio Curto',layouts:['letreiro']}
+};
+export const DESIGN_PALETTES = {
+ estadio:{background:'#092b26',header:'#102e35',panel:'#164840',border:'#5ca797',accent:'#e9cd66',title:'#f2f3dd',text:'#e4f4e9',selected:'#132321',icon:'#8bd6b5',shadow:'#061915'},
+ transmissao:{background:'#111d36',header:'#233650',panel:'#263e5e',border:'#6187b1',accent:'#51d6df',title:'#ffffff',text:'#d5e7f9',selected:'#102c40',icon:'#8ac9fe',shadow:'#080e1b'},
+ arcade:{background:'#20172c',header:'#482253',panel:'#372342',border:'#bc5ab4',accent:'#ffcc47',title:'#fff3c5',text:'#f2e2f8',selected:'#341a41',icon:'#ff8ab3',shadow:'#110b17'},
+ classico:{background:'#161c47',header:'#24376f',panel:'#283665',border:'#6e8cca',accent:'#ffff76',title:'#f1f3ff',text:'#e9efff',selected:'#151b47',icon:'#a0c8ff',shadow:'#080d28'},
+ placar:{background:'#171b20',header:'#272f39',panel:'#303943',border:'#6e7d89',accent:'#e5ad40',title:'#fff4d2',text:'#e8e9ef',selected:'#252019',icon:'#f0ce8a',shadow:'#090c0f'}
+};
+export const COLOR_LABELS={background:'Fundo',header:'Cabeçalho',panel:'Painéis',border:'Bordas',accent:'Cursor / destaque',title:'Títulos',text:'Texto normal',selected:'Texto selecionado',icon:'Ícones',shadow:'Sombra'};
+export const DESIGN_DEFAULT = {layout:'original',theme:'estadio',inherit:false,colors:{},positions:{},image:null,fit:'contain',font:'sans-serif',size:100,shadow:true};
+export function screenDesign(changes,id){return {...DESIGN_DEFAULT,...changes?.screenDesigns?.[id]};}
+export function effectiveDesign(changes,id){
+ const d=screenDesign(changes,id), root=screenDesign(changes,'01'), inherit=id!=='01'&&d.inherit;
+ const theme=inherit?root.theme:d.theme;
+ return {...d,theme,palette:{...DESIGN_PALETTES[theme],...(inherit?root.colors:{}),...d.colors}};
+}
+export function writeScreenDesign(changes,id,value){
+ validateScreenDesigns({...changes.screenDesigns,[id]:value});
+ (changes.screenDesigns??={})[id]=value;
+}
+export function resetScreenDesign(changes,id){if(changes.screenDesigns){delete changes.screenDesigns[id];if(!Object.keys(changes.screenDesigns).length)delete changes.screenDesigns;}}
+export function playerCountLimit(context){return context==='tournament'?8:6;}
+export function validateScreenDesigns(value){
+ if(value===undefined)return;
+ const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+ if(!obj(value))throw Error('Design de telas: objeto inválido.');
+ for(const [id,d] of Object.entries(value)){
+  const s=DESIGN_SCREENS[id];if(!s||!obj(d))throw Error('Design de tela desconhecido: '+id);
+  if(Object.keys(d).some(k=>!Object.hasOwn(DESIGN_DEFAULT,k)))throw Error('Campo de design desconhecido.');
+  if(!['original','personalizada',...s.layouts].includes(d.layout)||!Object.hasOwn(DESIGN_PALETTES,d.theme))throw Error('Layout ou tema inválido.');
+  if(typeof d.inherit!=='boolean'||typeof d.shadow!=='boolean'||!['contain','cover','stretch'].includes(d.fit)||!['sans-serif','monospace','serif'].includes(d.font)||!Number.isInteger(d.size)||d.size<70||d.size>140)throw Error('Configuração visual inválida.');
+  if(!obj(d.colors)||Object.entries(d.colors).some(([k,v])=>!Object.hasOwn(COLOR_LABELS,k)||typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v)))throw Error('Cor inválida.');
+  if(!obj(d.positions)||Object.keys(d.positions).length>32)throw Error('Posições inválidas.');
+  for(const [k,p] of Object.entries(d.positions)){if(!/^(title|footer|description|item[0-7])$/.test(k)||!obj(p)||!Number.isInteger(p.x)||p.x<0||p.x>256||!Number.isInteger(p.y)||p.y<0||p.y>224||!Number.isInteger(p.size)||p.size<6||p.size>40||!['left','center','right'].includes(p.align))throw Error('Posição de texto inválida.');}
+  if(d.image!==null&&(typeof d.image!=='string'||d.image.length>500000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(d.image)))throw Error('Imagem do layout inválida.');
+ }
+}

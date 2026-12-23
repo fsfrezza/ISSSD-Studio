@@ -1,0 +1,59 @@
+# ISSSD Studio Deluxe — Telas R01 (Editor experimental)
+
+Base: branch `feature/deluxe-modular-editor` do repositório
+`fsfrezza/ISSSD-Studio`, commit `062399ed4f4e24e16149f4e2998c57ca4978f98f`.
+Versão local independente, sem publicação no GitHub.
+
+## Como executar no Windows
+
+1. Extraia o ZIP em uma pasta nova, sem substituir seu Editor atual.
+2. Abra o PowerShell nessa pasta (onde existe package.json).
+3. Execute `npm run serve:deluxe`. Node.js precisa estar instalado; não há
+   dependências npm novas.
+4. Abra http://127.0.0.1:4174/ e carregue sua ROM Deluxe original USA.
+5. Se desejar, abra uma cópia do seu .issdproj. Salve um novo projeto após editar.
+
+## Telas integradas
+
+- Menu principal (01): cartão Layout e cores abaixo dos campos existentes.
+- Jogatina (02): cartão Layout e cores abaixo dos campos existentes.
+- Liga Curta (03): nova página de abertura.
+- Número de jogadores (04): nova página, contextos Liga Curta 1–6 e Torneio Curto 1–8.
+- Torneio Curto (11): nova página de abertura usando o mesmo renderizador da Liga Curta.
+
+Cada tela tem temas Estádio, Transmissão, Arcade, Clássico e Placar, cores
+personalizáveis, opção de herdar cores do menu, fonte/tamanho/sombra da prévia,
+layout Personalizada, upload de imagem, ajuste de enquadramento, arraste de
+textos, campos X/Y, tamanho e alinhamento. Os textos editáveis das telas 01
+e 02 continuam vindo de seus campos já existentes no projeto.
+
+O estado novo fica em changes.screenDesigns. O validador aceita os rascunhos
+e não os envia ao gerador de ROM. Projetos antigos sem esse campo continuam
+compatíveis, mas versões anteriores do Editor podem rejeitar o novo campo.
+
+## Limites desta versão
+
+- Os novos desenhos são prévias funcionais do Editor (256 × 224), novas
+  composições inspiradas nas propostas; não reproduzem cada mock pixel por pixel.
+- A seleção Original de 01/02 reaproveita o renderizador existente e preserva
+  cores nativas. Os campos de design se aplicam aos modelos alternativos.
+- Original de 03, 04 e 11 é uma representação esquemática, com título em português.
+  O letreiro original dentro da ROM e a tradução nativa de número de jogadores
+  ainda não foram implementados. O campo ROM antigo tem capacidade menor que
+  a frase NUMERO DE JOGADORES: precisa de análise de fonte e espaço/relocação.
+- A tela 05 mantém os recursos da branch atual, sem os novos minimalistas.
+- Nenhum novo layout, arte importada, cor ou posição é gravado na ROM.
+  Os recursos já implementados no gerador continuam como antes.
+- Sem ROM-base nesta sessão, sem teste Mesen e sem validação de aplicação nativa.
+- Chromium não estava funcional no ambiente: validação por Node e módulos,
+  mas não foi possível testar o Editor completo visualmente no navegador.
+
+## Testes
+
+`node --test tests/deluxe-screen-designs.test.mjs`
+4 testes novos passaram. A suíte `npm run test:deluxe` teve 84 sucessos,
+88 saltos (incluindo testes dependentes de ROM) e 2 falhas, ambas reproduzidas
+no commit base; referem-se aos mocks DOM dos testes de uniformes que não
+implementam document.createTextNode. Nenhuma nova falha na suíte existente.
+
+Não há ROM no pacote. Não substitua sua instalação de produção antes de testar.
