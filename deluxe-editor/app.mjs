@@ -2,7 +2,7 @@ import {installScreenAdjustments} from './screen-adjustments.mjs';
 import {migrateScreenAdjustments,validateScreenAdjustments} from '../src/core/deluxe-screen-adjustments.mjs';
 import {installProjectFileActions} from './project-file-actions.mjs';
 import {installScreenDesigns} from './screen-designs.mjs';
-import {DESIGN_SCREENS,validateScreenDesigns} from '../src/core/deluxe-screen-designs.mjs';
+import {DESIGN_SCREENS,validateScreenDesigns,isExperimentalScreenLayout} from '../src/core/deluxe-screen-designs.mjs';
 import {automaticTeamAbbreviation,explicitTeamAbbreviation,setTeamAbbreviation,ensureDeluxeTeamAbbreviations,preserveNativeTeamAbbreviations,validateNativeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
 import {appendTeamPixelEditors,appendTeamPhotoEditor} from './team-pixels.mjs';
 import {renderSelectionLayoutEditor} from './selection-layout.mjs';
@@ -131,7 +131,7 @@ $('load').onchange=async()=>{
 };
 const fileActions=installProjectFileActions({
  saveButton:$('save'),exportButton:$('export'),downloadLink:$('projectDownloadLink'),feedback:$('fileActionFeedback'),getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,prepareProject:ensureDeluxeTeamAbbreviations,onStatus:status,
- describeResult:(result,p)=>'ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(p.changes.structure?' Estrutura experimental: '+p.changes.structure.teams.length+' equipes; valide no emulador.':'')+(p.changes.titleComposer&&!p.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(Object.keys(DESIGN_SCREENS).some(id=>p.changes.screenDesigns?.[id]&&p.changes.screenDesigns[id].layout!=='original')?' Os novos layouts são rascunhos de design e não foram aplicados à ROM.':'')
+ describeResult:(result,p)=>'ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(p.changes.structure?' Estrutura experimental: '+p.changes.structure.teams.length+' equipes; valide no emulador.':'')+(p.changes.titleComposer&&!p.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(Object.keys(DESIGN_SCREENS).some(id=>p.changes.screenDesigns?.[id]&&isExperimentalScreenLayout(id,p.changes.screenDesigns[id].layout))?' Os novos layouts são rascunhos de design e não foram aplicados à ROM.':'')
 });
 
 
@@ -207,21 +207,22 @@ function updateMenu(id,value){
  else if(value===PLUS_MAIN_MENU_ORIGINAL[id])delete menu.texts[id];else menu.texts[id]=value;
  if(!Object.keys(menu.texts).length&&menu.scale===80)delete project.changes.mainMenu;
  drawMenu();
- screenDesigns.draw('01');
 }
 const menuOriginal=document.createElement('canvas');
 menuOriginal.width=256;menuOriginal.height=224;
-const menuComparison=$('menuPreview').parentElement?installPreviewComparison($('menuPreview'),menuOriginal,{label:'Original · simulação do menu'}):null;
-function drawMenu(){
- if(!project)return;
+const menuComparison=$('menuPreview').parentElement?installPreviewComparison($('menuPreview'),menuOriginal,{label:'Original · simulação do menu',comparisonOnly:true}):null;
+function drawMenu(){if(!screenDesigns.draw('01'))drawNativeMenu('optimized');}
+function drawNativeMenu(mode){
+ if(!project)return false;
  try{
-  const preview=deluxeMainMenuScene(splitRom(file).rom,project.changes.mainMenu,Number($('menuSelection').value||0));
+  const preview=mode==='experimental'?null:deluxeMainMenuScene(splitRom(file).rom,mode==='original'?undefined:project.changes.mainMenu,Number($('menuSelection').value||0));
   const context=$('menuPreview').getContext('2d'),frame=context.createImageData(256,224);
-  frame.data.set(preview.rgba);context.putImageData(frame,0,0);
-  if(menuComparison){const originalContext=menuOriginal.getContext('2d'),originalFrame=originalContext.createImageData(256,224);originalFrame.data.set(deluxeMainMenuScene(splitRom(file).rom,undefined,Number($('menuSelection').value||0)).rgba);originalContext.putImageData(originalFrame,0,0);menuComparison.setAvailable(true);}
-  Array.from($('menuSelection').children).forEach((option,i)=>option.textContent=(project.changes.mainMenu?.texts?.[PLUS_MAIN_MENU_IDS[i]]??PLUS_MAIN_MENU_ORIGINAL[PLUS_MAIN_MENU_IDS[i]]).replace(/\n/g,' '));
-  $('menuStatus').textContent=preview.regions.length?'Prévia atualizada. O menu cabe no espaço original.':'Menu original preservado.';
- }catch(error){$('menuStatus').textContent='Menu não pode ser gerado: '+error.message+'. A prévia mantém a última versão válida.';}
+  if(preview){frame.data.set(preview.rgba);context.putImageData(frame,0,0);}
+  if(menuComparison){const originalContext=menuOriginal.getContext('2d'),originalFrame=originalContext.createImageData(256,224);originalFrame.data.set(deluxeMainMenuScene(splitRom(file).rom,undefined,Number($('menuSelection').value||0)).rgba);originalContext.putImageData(originalFrame,0,0);menuComparison.setAvailable(true);menuComparison.setComparisonEnabled(mode!=='original');menuComparison.setPreviewLabel(mode==='original'?'Original · ROM-base':'Prévia do projeto');}
+  if(mode!=='original'&&mode!=='experimental')Array.from($('menuSelection').children).forEach((option,i)=>option.textContent=(project.changes.mainMenu?.texts?.[PLUS_MAIN_MENU_IDS[i]]??PLUS_MAIN_MENU_ORIGINAL[PLUS_MAIN_MENU_IDS[i]]).replace(/\n/g,' '));
+  $('menuStatus').textContent=mode==='experimental'?'':preview.regions.length?'Prévia atualizada. O menu cabe no espaço original.':'Menu original preservado.';
+  return true;
+ }catch(error){$('menuStatus').textContent='Menu não pode ser gerado: '+error.message+'. A prévia mantém a última versão válida.';return true;}
 }
 function renderMainMenu(){
  $('menuSelection').replaceChildren();
@@ -464,26 +465,28 @@ function renderSelectionScreen(){
  try{flagArtwork=deluxeTeamFlag(base,project,team);}catch{}
  try{photoCanvas=getArtwork(project.changes.teamPhotoDrafts?.[visualTeamId(project,team)]??deluxeTeamPicture(base,project,team));}catch{}
  const onSelectTeam=slot=>{picker.value=String(slot);renderSelectionScreen();};
- const nativeHost=document.createElement('div');nativeHost.className='card selection-native-card';previewHost.append(nativeHost);
-  let selectionDesign;
-   renderSelectionLayoutEditor(nativeHost,{
-     project,teamName:teamNames()[team],teamId:visualTeamId(project,team),teamSlot:team,groupTeams,getFlag,
-     flagCanvas:getFlag(team),flagArtwork,photoCanvas,
-     onSelectTeam,
-     onChange:next=>{project.changes.selectionLayout=next.changes.selectionLayout;selectionDesign?.refresh();},
-     onApply:async layout=>{
-       const original=project,rom=file,signature=JSON.stringify(project.changes);
-       const next=structuredClone(project);
-       next.changes.selectionLayoutApplied=layout;
-       await buildDeluxeProject(rom,next);
-       if(project!==original||file!==rom||JSON.stringify(project.changes)!==signature)throw Error('O projeto mudou durante a verificação. Aplique novamente.');
-       project.changes.selectionLayoutApplied=layout;
-     }
-   });
-   selectionDesign=installSelectionDesignEditor(previewHost,{
+ let classicReference=null;
+ if(team<DELUXE_TEAMS.length){
+  const originalProject={changes:{}},originalGroup=deluxeGroupView(base,originalProject).find(group=>group.teams.some(row=>row.projectSlot===team));let originalPhoto=null;
+  try{originalPhoto=getArtwork(deluxeTeamPicture(base,originalProject,team));}catch{}
+  classicReference={name:DELUXE_TEAMS[team],groupTeams:originalGroup?.teams??[],photoCanvas:originalPhoto,getFlag:slot=>{try{return getArtwork(deluxeTeamFlag(base,originalProject,slot));}catch{return null;}}};
+ }
+ installSelectionDesignEditor(previewHost,{
      getProject:()=>project,groups,teamSlot:team,getFlag,
      getPlayers:slot=>Array.from({length:20},(_,i)=>readDeluxePlayer(playerBase(),slot,i,project.changes.players)),
-     onSelectTeam,onStatus:status
+     onSelectTeam,onStatus:status,
+     mountNative:nativeHost=>renderSelectionLayoutEditor(nativeHost,{
+       embedded:true,classicReference,project,teamName:teamNames()[team],teamId:visualTeamId(project,team),teamSlot:team,groupTeams,getFlag,
+       flagCanvas:getFlag(team),flagArtwork,photoCanvas,onSelectTeam,
+       onChange:next=>{project.changes.selectionLayout=next.changes.selectionLayout;},
+       onApply:async layout=>{
+         const original=project,rom=file,signature=JSON.stringify(project.changes),next=structuredClone(project);
+         next.changes.selectionLayoutApplied=layout;
+         await buildDeluxeProject(rom,next);
+         if(project!==original||file!==rom||JSON.stringify(project.changes)!==signature)throw Error('O projeto mudou durante a verificação. Aplique novamente.');
+         project.changes.selectionLayoutApplied=layout;
+       }
+     })
    });
 }
 $('screenSelectionTeam').onchange=renderSelectionScreen;
@@ -511,7 +514,7 @@ const tacticsEditor=installTacticsEditor({getProject:()=>project,setProject:next
 const openingEditors=installOpeningEditors({getProject:()=>project,getFile:()=>file,onStatus:status});
 const scenarioEditor=installScenarioEditor({getProject:()=>project,getFile:()=>file,onStatus:status});
 const screenAdjustments=installScreenAdjustments({getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,onStatus:status});
-const screenDesigns=installScreenDesigns({getProject:()=>project,getFile:()=>file,onStatus:status});
+const screenDesigns=installScreenDesigns({getProject:()=>project,getFile:()=>file,onStatus:status,drawNative:(id,mode)=>id==='01'?drawNativeMenu(mode):screenEditors.drawNative('open-game',mode)});
 const screenEditors=installScreenEditors({getProject:()=>project,getFile:()=>file,textControl,addPresetButtons,onStatus:status,updateImprovements,onDesignChange:()=>screenDesigns.draw('02')});
 const titleComposer=installTitleComposer({getProject:()=>project,getFile:()=>file,onStatus:status});
 

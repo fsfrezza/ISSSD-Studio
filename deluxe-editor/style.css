@@ -196,3 +196,8 @@
 .screen-adjustment-row{display:grid;gap:8px;justify-items:start}
 .screen-adjustment-row+.screen-adjustment-row{border-top:1px solid var(--line);padding-top:12px}
 .screen-adjustment-row input[type=checkbox]{width:16px;height:16px;flex:none}
+
+/* One layout selector and a single shared preview inside each screen card. */
+.unified-design-grid{grid-template-columns:1fr;margin-bottom:12px}
+.unified-design-grid>div{gap:8px}
+.unified-design-controls .design-grid label{margin-bottom:0}

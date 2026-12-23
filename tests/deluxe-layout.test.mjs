@@ -44,7 +44,7 @@ test('Seleção de equipes é uma aba própria entre Número de jogadores e Hand
  const teamEditor=app.slice(app.indexOf('function renderTeamVisualEditors'),app.indexOf('function renderSelectionScreen'));
  assert.doesNotMatch(teamEditor,/renderSelectionLayoutEditor|installSelectionDesignEditor|previewHost/);
  const selectionEditor=app.slice(app.indexOf('function renderSelectionScreen'),app.indexOf("$('screenSelectionTeam').onchange"));
- assert.match(selectionEditor,/renderSelectionLayoutEditor\(nativeHost/);
+ assert.match(selectionEditor,/mountNative:nativeHost=>renderSelectionLayoutEditor\(nativeHost/);
  assert.match(selectionEditor,/installSelectionDesignEditor\(previewHost/);
  assert.doesNotMatch(selectionEditor,/\$\('teamSelection'\)\.value/);
 });

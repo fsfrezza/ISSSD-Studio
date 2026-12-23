@@ -13,7 +13,7 @@ export function installScreenEditors({getProject,getFile,textControl,addPresetBu
   const preview=$(screenPrefix(config.id)+'Preview');
   if(!preview.parentElement)continue;
   const original=document.createElement('img');original.src='/deluxe-editor/assets/screens/'+config.id+'.png';original.alt='Captura original · '+config.title;original.width=256;original.height=224;
-  comparisons.set(config.id,installPreviewComparison(preview,original,{label:'Original · captura de referência'}));
+  comparisons.set(config.id,installPreviewComparison(preview,original,{label:'Original · captura de referência',comparisonOnly:config.id==='open-game'}));
  }
  const layouts={'stadium-screen':['stadiumLayoutOptimized','stadium-layout'],'match-announcement':['announcementLayoutOptimized','announcement-layout']};
  let draftProject=null,highlightHour=true;const drafts=new Map();
@@ -24,13 +24,17 @@ export function installScreenEditors({getProject,getFile,textControl,addPresetBu
   if(drafts.has(id)){if(drafts.get(id))selected.add(key);else selected.delete(key);}
   return {...p,changes:{...p.changes,improvements:[...selected]}};
  }
- function draw(config){
+ function draw(config){if(config.id==='open-game'&&getProject()&&onDesignChange())return;drawNative(config,'optimized');}
+ function drawNative(config,mode='optimized'){
   const current=layoutState(),prefix=screenPrefix(config.id),canvas=$(prefix+'Preview'),ctx=canvas.getContext('2d');
-  const p=previewProject(current,config.id);
+  const p=mode==='original'&&current?{changes:{}}:previewProject(current,config.id);
   if(!p){ctx.clearRect(0,0,256,224);comparisons.get(config.id)?.setAvailable(false);return;}
-  try{const selected=Number($(prefix+'Selection').value)||0,refId=config.id==='match-announcement'?announcementReferenceId(p.changes):config.id==='stadium-screen'&&p.changes.improvements.includes('stadium-layout')?(p.changes.improvements.includes('match-hour')?'stadium-optimized-hour':'stadium-optimized'):config.id;if(refId.startsWith('match-announcement-layout')&&!references.has(refId))return;const scene=deluxeScreenScene(splitRom(getFile()).rom,config.id,p,selected,references.get(refId)??references.get(config.id),highlightHour),data=ctx.createImageData(256,224);data.data.set(scene.rgba);ctx.putImageData(data,0,0);$(prefix+'Status').textContent='';}
+  comparisons.get(config.id)?.setComparisonEnabled?.(mode!=='original');
+  if(config.id==='open-game')comparisons.get(config.id)?.setPreviewLabel?.(mode==='original'?'Original · ROM-base':'Prévia do projeto');
+  if(mode==='experimental'){comparisons.get(config.id)?.setAvailable(true);return true;}
+  try{const selected=Number($(prefix+'Selection').value)||0,refId=config.id==='match-announcement'?announcementReferenceId(p.changes):config.id==='stadium-screen'&&p.changes.improvements.includes('stadium-layout')?(p.changes.improvements.includes('match-hour')?'stadium-optimized-hour':'stadium-optimized'):config.id;if(refId.startsWith('match-announcement-layout')&&!references.has(refId))return;const reference=references.get(refId)??references.get(config.id),scene=mode==='original'&&config.id==='open-game'&&selected===0&&reference?{rgba:reference}:deluxeScreenScene(splitRom(getFile()).rom,config.id,p,selected,reference,highlightHour),data=ctx.createImageData(256,224);data.data.set(scene.rgba);ctx.putImageData(data,0,0);$(prefix+'Status').textContent='';}
   catch(error){comparisons.get(config.id)?.setAvailable(false);$(prefix+'Status').textContent='Prévia indisponível: '+error.message;return;}
-  comparisons.get(config.id)?.setAvailable(true);
+  comparisons.get(config.id)?.setAvailable(true);return true;
  }
  function updateMenu(config,sectionId,key,value,original){
   const p=getProject(),menus=p.changes.menuTexts??={},entries=menus[sectionId]??={};
@@ -73,5 +77,5 @@ export function installScreenEditors({getProject,getFile,textControl,addPresetBu
  for(const id of ['match-announcement-layout','match-announcement-layout-meters','match-announcement-layout-pt','match-announcement-layout-pt-meters']){const img=document.createElement('img');img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=256;canvas.height=224;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,256,224);references.set(id,ctx.getImageData(0,0,256,224).data);draw(DELUXE_SCREEN_EDITORS.find(s=>s.id==='match-announcement'));};img.src='/deluxe-editor/assets/screens/'+id+'.png';}
  // Animate only the visible stadium preview, without touching saved project state.
  const timer=setInterval(()=>{const config=DELUXE_SCREEN_EDITORS.find(s=>s.id==='stadium-screen'),canvas=$(screenPrefix(config.id)+'Preview');if(canvas.offsetParent&&getProject()?.changes?.improvements?.includes('match-hour')){highlightHour=!highlightHour;draw(config);}},400);timer?.unref?.();
- render();return {render,ownsSection:id=>MOVED_MENU_SECTIONS.has(id)};
+ render();return {render,drawNative(id,mode){const config=DELUXE_SCREEN_EDITORS.find(s=>s.id===id);if(config)return drawNative(config,mode);return false;},ownsSection:id=>MOVED_MENU_SECTIONS.has(id)};
 }

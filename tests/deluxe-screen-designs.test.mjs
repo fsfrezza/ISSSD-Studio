@@ -88,3 +88,34 @@ test('navegação respeita a geometria das listas, faixas e grades',()=>{
  assert.equal(nextDesignSelection('01','lista',8,0,'ArrowUp'),7);
  assert.equal(nextDesignSelection('02','tres-colunas',3,0,'ArrowRight'),1);
 });
+
+test('Menu principal e Jogatina compartilham a mesma tela de prévia, seletor e controle de seleção nativo',async()=>{
+ const {installScreenDesigns}=await import('../deluxe-editor/screen-designs.mjs');
+ const {isExperimentalScreenLayout}=await import('../src/core/deluxe-screen-designs.mjs');
+ class Element{
+  constructor(tag){this.tag=tag;this.children=[];this.value='';this.style={};}
+  append(...items){for(const i of items){i.parentElement=this;this.children.push(i);if(this.tag==='select'&&this.children.length===1)this.value=i.value;}}
+  replaceChildren(...items){this.children=[];this.value='';this.append(...items);}
+  querySelectorAll(){return this.children.flatMap(e=>[e,...e.querySelectorAll()]).filter(e=>['input','select','button'].includes(e.tag));}
+  get options(){return this.children;}
+  setAttribute(k,v){this[k]=v;}
+  getContext(){return {fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},arc(){},stroke(){},drawImage(){},clearRect(){},fillText:()=>{this.draws=(this.draws??0)+1;},measureText:t=>({width:t.length*6})};}
+ }
+ const ids={};for(const [id,tag] of [['design01','div'],['design02','div'],['menuPreview','canvas'],['menuSelection','select'],['menuScale','input'],['screenOpenGamePreview','canvas'],['screenOpenGameSelection','select']]){ids[id]=new Element(tag);new Element('div').append(ids[id]);}
+ const previous=globalThis.document;globalThis.document={createElement:tag=>new Element(tag),getElementById:id=>ids[id]};
+ const p={changes:{mainMenu:{texts:{openGame:'JOGATINA'}},menuTexts:{'game-type-native':{friendly:'AMISTOSO'}}}},calls=[];
+ try{
+  const editor=installScreenDesigns({getProject:()=>p,getFile:()=>null,onStatus:()=>{},drawNative:(id,mode)=>{calls.push([id,mode]);return true;}});
+  const all=el=>[el,...el.children.flatMap(all)];
+  for(const [id,prefix] of [['01','menu'],['02','screenOpenGame']]){
+   const host=ids['design'+id],layout=all(host).find(e=>e.tag==='label'&&e.textContent==='Layout').children[0];
+   assert.deepEqual(layout.children.slice(0,2).map(o=>o.value),['original','optimized']);
+   assert.equal(layout.value,'optimized');assert.ok(!all(host).some(e=>e.tag==='canvas'));
+   layout.value='original';layout.onchange();assert.deepEqual(calls.filter(c=>c[0]===id).at(-1),[id,'original']);
+   layout.value='lista';layout.onchange();assert.deepEqual(calls.filter(c=>c[0]===id).at(-1),[id,'experimental']);assert.ok(ids[prefix+'Preview'].draws>0);
+   layout.value='optimized';layout.onchange();assert.deepEqual(calls.filter(c=>c[0]===id).at(-1),[id,'optimized']);
+   assert.equal(p.changes.screenDesigns[id].layout,'optimized');assert.equal(isExperimentalScreenLayout(id,'optimized'),false);
+   assert.equal(isExperimentalScreenLayout(id,'lista'),true);
+  }
+ }finally{globalThis.document=previous;}
+});

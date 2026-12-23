@@ -6,8 +6,8 @@ import {drawIndexedPreview} from '../src/core/deluxe-visual-preview.mjs';
 // Canonical native modes remain unchanged; the UI presents distinct compositions.
 export const SELECTION_MODES = Object.freeze({classic:'Clássico',optimized:'Otimizado',mixed:'Misto'});
 export const SELECTION_COMPOSITIONS=Object.freeze({
- classic:'Clássico · foto e bandeiras',
- optimized:'Otimizado · identidade e grade',
+ classic:'Original · foto e bandeiras',
+ optimized:'Otimizada · identidade e grade',
  mixed:'Misto · escudo e bandeira',
  'flag-grid':'Bandeira superior e escudos na grade'
 });
@@ -27,7 +27,7 @@ export const STAT_ROWS = Object.freeze([
   {id:'FW',color:'#ed4657',label:'Ataque'},
 ]);
 export function selectionLayout(project){
- const data=project?.changes?.selectionLayout??{};
+ const data=project?.changes?.selectionLayout??project?.changes?.selectionLayoutApplied??{};
  return {mode:Object.hasOwn(SELECTION_MODES,data.mode)?data.mode:'classic',secondaryFlag:data.secondaryFlag!==false,flagAboveCrest:data.flagAboveCrest===true,nativeArtwork:data.nativeArtwork===true};
 }
 export function updateSelectionLayout(project,patch){
@@ -37,7 +37,7 @@ export function updateSelectionLayout(project,patch){
  if(!Object.hasOwn(SELECTION_MODES,next.changes.selectionLayout.mode))throw Error('Modo de seleção inválido.');
  return next;
 }
-export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamName='EQUIPE',teamId,teamSlot,groupTeams=[],getFlag=()=>null,onSelectTeam=()=>{},flagCanvas=null,flagArtwork=null,photoCanvas=null}){
+export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamName='EQUIPE',teamId,teamSlot,groupTeams=[],getFlag=()=>null,onSelectTeam=()=>{},flagCanvas=null,flagArtwork=null,photoCanvas=null,embedded=false,classicReference=null}){
  const doc=root.ownerDocument,el=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
  const wrap=el('section','selection-layout-setup'),heading=el('h3',null,'Tela de seleção de equipes'),intro=el('p','hint','Na ROM, os modos Otimizado e Misto exibem os escudos cadastrados na grade, com bandeiras para as demais equipes.'),picker=el('select'),label=el('label',null,'Layout da seleção ');
  for(const [value,name] of Object.entries(SELECTION_COMPOSITIONS)){const option=el('option',null,name);option.value=value;picker.append(option);}picker.value=selectionComposition(selectionLayout(project));label.append(picker);
@@ -56,8 +56,10 @@ export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamN
    status.textContent=pending?'Prévia selecionada. Clique em Implementar na ROM para usar esta opção na próxima exportação.':'Layout '+SELECTION_COMPOSITIONS[picker.value]+' definido no projeto. Salve ou gere a ROM.';
  };
  const repaint=()=>{
-   const layout=current(),mode=layout.mode,flagAboveCrest=usesFlagAboveCrest(layout);preview.replaceChildren();preview.dataset.layout=mode;preview.dataset.flagAboveCrest=String(flagAboveCrest);
-   const top=el('div','selection-layout-top'),large=el('div','selection-layout-main'),information=el('div','selection-layout-information'),header=el('div','selection-layout-name',teamName);
+   const layout=current(),mode=layout.mode,flagAboveCrest=usesFlagAboveCrest(layout),reference=mode==='classic'?classicReference:null;
+   intro.textContent=mode==='classic'?(reference?'Original: composição e equipes da ROM-base (prévia aproximada).':'Original: composição clássica. Equipes adicionais são representadas com os dados do projeto.'):'Na ROM, os modos Otimizado e Misto exibem os escudos cadastrados na grade, com bandeiras para as demais equipes.';
+   preview.replaceChildren();preview.dataset.layout=mode;preview.dataset.flagAboveCrest=String(flagAboveCrest);
+   const top=el('div','selection-layout-top'),large=el('div','selection-layout-main'),information=el('div','selection-layout-information'),header=el('div','selection-layout-name',reference?.name??teamName);
    const copyCanvas=(source,cls)=>{
      if(!source||source.width<=1||source.height<=1)return null;
      const canvas=el('canvas',cls);canvas.width=source.width;canvas.height=source.height;
@@ -70,7 +72,7 @@ export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamN
      return canvas;
    };
    let pict;
-   if(mode==='classic')pict=copyCanvas(photoCanvas,'selection-layout-image');
+   if(mode==='classic')pict=copyCanvas(reference?reference.photoCanvas:photoCanvas,'selection-layout-image');
    else{
      const choice=flagAboveCrest?'flag':selectionArtworkChoice(project.changes,teamId);
      const artwork=choice==='crest'?identityEntry(project.changes,teamId).crest:selectionNativeArtwork(layout,teamId,'flag')??(flagAboveCrest?flagArtwork:null);
@@ -89,7 +91,7 @@ export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamN
    stats.append(el('small','selection-layout-demo','Barras ilustrativas; os valores da ROM não são alterados.'));
    information.append(stats);top.append(large,information);preview.append(top);
    const bottom=el('div','selection-layout-bottom');
-   for(const team of groupTeams){
+   for(const team of (reference?.groupTeams??groupTeams)){
      const cell=el('button','selection-layout-team-icon');
      cell.type='button';
      cell.title=team.name;
@@ -98,7 +100,7 @@ export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamN
      const crest=mode==='classic'?null:selectionGridCrest(project.changes,team.plusId,layout);
      const showFlag=mode==='classic'||flagAboveCrest||selectionArtworkChoice(project.changes,team.plusId)==='flag';
      const icon=crest?artworkCanvas(flagAboveCrest?normalizeSelectionCrest(crest):crest,'selection-layout-grid-image')
-       :showFlag?copyCanvas(getFlag(team.projectSlot),'selection-layout-grid-image'):null;
+       :showFlag?copyCanvas((reference?.getFlag??getFlag)(team.projectSlot),'selection-layout-grid-image'):null;
      if(icon)cell.append(icon);
      if(mode==='classic')cell.append(el('span',null,team.name));
      cell.onclick=()=>onSelectTeam(team.projectSlot);
@@ -117,7 +119,7 @@ export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamN
    catch(error){status.textContent=error.message;}
    finally{apply.disabled=picker.disabled=nativeCheck.disabled=false;}
  };
- wrap.append(heading,intro,label,native,preview);
+ if(!embedded)wrap.append(heading,intro,label);else wrap.append(intro);wrap.append(native,preview);
  if(onApply)wrap.append(apply);
- wrap.append(status);root.append(wrap);repaint();describe();return wrap;
+ wrap.append(status);root.append(wrap);repaint();describe();wrap.setChoice=choice=>{picker.value=choice;save();};return wrap;
 }

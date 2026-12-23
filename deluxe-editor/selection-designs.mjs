@@ -1,3 +1,4 @@
+import {selectionComposition,selectionLayout,SELECTION_COMPOSITIONS} from './selection-layout.mjs';
 import {designFontFamily} from '../src/core/deluxe-design-fonts.mjs';
 import {createDesignFontSelect} from './design-font-select.mjs';
 import {deluxeTeamAbbreviation} from '../src/core/deluxe-team-abbreviation.mjs';
@@ -6,7 +7,7 @@ import {identityEntry,identityPreviewChoice} from '../src/core/deluxe-identity-a
 import {selectionArtworkChoice,selectionNativeArtwork} from '../src/core/deluxe-selection-runtime.mjs';
 import {drawIndexedPreview} from '../src/core/deluxe-visual-preview.mjs';
 
-export const SELECTION_DESIGN_LAYOUTS={original:'Usar layout nativo acima','minimal-horizontal':'Minimalista horizontal','minimal-vertical':'Minimalista vertical','grade-destaque':'Grade com destaque',personalizada:'Personalizada'};
+export const SELECTION_DESIGN_LAYOUTS={original:'Original · foto e bandeiras','minimal-horizontal':'Minimalista horizontal','minimal-vertical':'Minimalista vertical','grade-destaque':'Grade com destaque',personalizada:'Personalizada'};
 const THEMES={estadio:'Estádio',transmissao:'Transmissão',arcade:'Arcade',classico:'Clássico',placar:'Placar'};
 export const SECTORS=[['gk','GK'],['df','DF'],['mf','MF'],['fw','FW']];
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -104,17 +105,19 @@ export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getAr
 }
 
 // Separate from the native layout card: selecting a draft never changes applied ROM options.
-export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,getFlag,getPlayers,onSelectTeam,onStatus}){
+export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,getFlag,getPlayers,onSelectTeam,onStatus,mountNative=null}){
  const make=(tag,content)=>{const e=document.createElement(tag);if(content)e.textContent=content;return e;};
  const card=make('details');card.className='card design-card';card.open=true;
- card.append(make('summary','Tela 05 · Novos layouts e cores (prévia)'));
+ card.append(make('summary','Layout e prévia da seleção de equipes'));
  const body=make('div');body.className='card-body';card.append(body);root.append(card);
  const field=(parent,label,e)=>{const l=make('label',label);l.append(e);parent.append(l);return e;};
  const select=(parent,label,opts)=>{const e=make('select');for(const [v,t] of Object.entries(opts)){const o=make('option',t);o.value=v;e.append(o);}return field(parent,label,e);};
  const button=(parent,label,action)=>{const b=make('button',label);b.type='button';b.onclick=action;parent.append(b);return b;};
  const check=(parent,label)=>{const e=make('input');e.type='checkbox';return field(parent,label,e);};
- const layout=select(body,'Layout',SELECTION_DESIGN_LAYOUTS);
- const nativeNotice=make('p','Os quatro layouts nativos e todas as opções de aplicação continuam disponíveis no painel acima.');nativeNotice.className='hint';body.append(nativeNotice);
+ const nativeChoices={original:'classic',optimized:'optimized',mixed:'mixed','flag-grid':'flag-grid'};
+ const choices=mountNative?{original:SELECTION_COMPOSITIONS.classic,optimized:SELECTION_COMPOSITIONS.optimized,mixed:SELECTION_COMPOSITIONS.mixed,'flag-grid':SELECTION_COMPOSITIONS['flag-grid'],...Object.fromEntries(Object.entries(SELECTION_DESIGN_LAYOUTS).filter(([k])=>k!=='original'))}:SELECTION_DESIGN_LAYOUTS;
+ const layout=select(body,'Layout',choices);
+ const nativeHost=make('div');nativeHost.className='selection-native-card';body.append(nativeHost);const nativeEditor=mountNative?.(nativeHost);
  const grid=make('div');grid.className='design-grid';body.append(grid);
  const controls=make('div'),view=make('div');grid.append(controls,view);
  const theme=select(controls,'Tema',THEMES),inherit=check(controls,'Herdar cores do menu principal');
@@ -164,14 +167,14 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
  function syncPosition(){const p=position();coords.size.max=layer.value==='identity'?112:40;for(const [k,e] of Object.entries(coords))e.value=p[k];align.value=p.align;}
  function move(patch){update({positions:{...current().positions,[layer.value]:{...position(),...patch}}});}
  function refresh(){
-  const d=current(),effective=effectiveDesign(getProject().changes,'05');layout.value=d.layout;grid.hidden=d.layout==='original';custom.hidden=d.layout!=='personalizada';
+  const d=current(),effective=effectiveDesign(getProject().changes,'05'),native=d.layout==='original';const nativeChoice=selectionComposition(selectionLayout(getProject()));layout.value=native&&mountNative?(nativeChoice==='classic'?'original':nativeChoice):d.layout;grid.hidden=native;nativeHost.hidden=!native||!mountNative;custom.hidden=d.layout!=='personalizada';
   theme.value=d.theme;theme.disabled=d.inherit;inherit.checked=d.inherit;identity.value=d.identity;font.value=d.font;size.value=d.size;shadow.checked=d.shadow;fit.value=d.fit;
   for(const [k,e] of Object.entries(colorInputs)){e.value=effective.palette[k];e.parentElement.hidden=(k==='selected'&&d.layout!=='grade-destaque')||(k==='shadow'&&!d.shadow);}
   syncPosition();
   if(imageSrc!==d.image){imageSrc=d.image;image=null;if(d.image){const img=new Image();img.onload=()=>{if(imageSrc===d.image){image=img;draw();}};img.onerror=()=>onStatus('Imagem de fundo inválida. Importe outra.');img.src=d.image;}}
   draw();
  }
- layout.onchange=()=>update({layout:layout.value});theme.onchange=()=>update({theme:theme.value});inherit.onchange=()=>update({inherit:inherit.checked});identity.onchange=()=>update({identity:identity.value});
+ layout.onchange=()=>{const choice=layout.value;if(mountNative&&Object.hasOwn(nativeChoices,choice)){try{writeScreenDesign(getProject().changes,'05',{...current(),layout:'original'});nativeEditor.setChoice(nativeChoices[choice]);refresh();onStatus('Layout nativo selecionado. Implemente na ROM para aplicar.');}catch(e){onStatus(e.message);}}else update({layout:choice});};theme.onchange=()=>update({theme:theme.value});inherit.onchange=()=>update({inherit:inherit.checked});identity.onchange=()=>update({identity:identity.value});
  font.onchange=()=>update({font:font.value});size.oninput=()=>update({size:Number(size.value)});shadow.onchange=()=>update({shadow:shadow.checked});fit.onchange=()=>update({fit:fit.value});
  for(const [k,e] of Object.entries(colorInputs))e.oninput=()=>update({colors:{...current().colors,[k]:e.value}});
  unlocked.onchange=draw;layer.onchange=syncPosition;align.onchange=()=>move({align:align.value});
