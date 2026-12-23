@@ -3,10 +3,11 @@
 export const DESIGN_SCREENS = {
   '01': {title:'Menu principal', layouts:['duas-colunas','lateral','cartoes','classico','placar']},
   '02': {title:'Jogatina',layouts:['lista','lateral','tres-colunas','grade','abas']},
-  '03': {title:'Liga Curta',layouts:['letreiro']},
-  '04': {title:'Número de jogadores',layouts:['duas-colunas','grade','lista','faixa','painel']},
-  '11': {title:'Torneio Curto',layouts:['letreiro']}
+  '04': {title:'Número de jogadores',layouts:['duas-colunas','grade','lista','faixa','painel']}
 };
+// R01 saved drafts are still accepted on load/save, but these non-game screens
+// are no longer exposed or editable. Preserve any existing project data.
+const RETIRED_DESIGNS = {'03':{layouts:['letreiro']},'11':{layouts:['letreiro']}};
 export const DESIGN_PALETTES = {
  estadio:{background:'#092b26',header:'#102e35',panel:'#164840',border:'#5ca797',accent:'#e9cd66',title:'#f2f3dd',text:'#e4f4e9',selected:'#132321',icon:'#8bd6b5',shadow:'#061915'},
  transmissao:{background:'#111d36',header:'#233650',panel:'#263e5e',border:'#6187b1',accent:'#51d6df',title:'#ffffff',text:'#d5e7f9',selected:'#102c40',icon:'#8ac9fe',shadow:'#080e1b'},
@@ -23,6 +24,7 @@ export function effectiveDesign(changes,id){
  return {...d,theme,palette:{...DESIGN_PALETTES[theme],...(inherit?root.colors:{}),...d.colors}};
 }
 export function writeScreenDesign(changes,id,value){
+ if(!Object.hasOwn(DESIGN_SCREENS,id))throw Error('Design de tela não disponível: '+id);
  validateScreenDesigns({...changes.screenDesigns,[id]:value});
  (changes.screenDesigns??={})[id]=value;
 }
@@ -33,7 +35,7 @@ export function validateScreenDesigns(value){
  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
  if(!obj(value))throw Error('Design de telas: objeto inválido.');
  for(const [id,d] of Object.entries(value)){
-  const s=DESIGN_SCREENS[id];if(!s||!obj(d))throw Error('Design de tela desconhecido: '+id);
+  const s=Object.hasOwn(DESIGN_SCREENS,id)?DESIGN_SCREENS[id]:Object.hasOwn(RETIRED_DESIGNS,id)?RETIRED_DESIGNS[id]:null;if(!s||!obj(d))throw Error('Design de tela desconhecido: '+id);
   if(Object.keys(d).some(k=>!Object.hasOwn(DESIGN_DEFAULT,k)))throw Error('Campo de design desconhecido.');
   if(!['original','personalizada',...s.layouts].includes(d.layout)||!Object.hasOwn(DESIGN_PALETTES,d.theme))throw Error('Layout ou tema inválido.');
   if(typeof d.inherit!=='boolean'||typeof d.shadow!=='boolean'||!['contain','cover','stretch'].includes(d.fit)||!['sans-serif','monospace','serif'].includes(d.font)||!Number.isInteger(d.size)||d.size<70||d.size>140)throw Error('Configuração visual inválida.');

@@ -1,5 +1,5 @@
 import {installScreenDesigns} from './screen-designs.mjs';
-import {validateScreenDesigns} from '../src/core/deluxe-screen-designs.mjs';
+import {DESIGN_SCREENS,validateScreenDesigns} from '../src/core/deluxe-screen-designs.mjs';
 import {deluxeTeamAbbreviation,ensureDeluxeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
 import {appendTeamPixelEditors,appendTeamPhotoEditor} from './team-pixels.mjs';
 import {renderSelectionLayoutEditor} from './selection-layout.mjs';
@@ -122,7 +122,7 @@ $('load').onchange=async()=>{
  const current=file,romProject=await createDeluxeProject(current);if(p.base?.sha256!==romProject.base.sha256||p.base?.id!==romProject.base.id)throw Error('A ROM aberta não corresponde à ROM-base registrada no projeto.');if(token!==opening||file!==current)return;project=p;const warning=render();status('Projeto Deluxe reaberto.'+(warning?' '+warning:''));
  }catch(error){if(token===opening)status(error.message);}finally{$('load').value='';}
 };
-$('export').onclick=async()=>{try{const result=await buildDeluxeProject(file,project);download(result.rom,'Deluxe-editado.'+(project.base.headerSize?'smc':'sfc'),'application/octet-stream');status('ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(project.changes.structure?' Estrutura experimental: '+project.changes.structure.teams.length+' equipes; valide no emulador.':'')+(project.changes.titleComposer&&!project.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(Object.values(project.changes.screenDesigns??{}).some(d=>d.layout!=='original')?' Os novos layouts são rascunhos de design e não foram aplicados à ROM.':''));}catch(error){status(error.message);}};
+$('export').onclick=async()=>{try{const result=await buildDeluxeProject(file,project);download(result.rom,'Deluxe-editado.'+(project.base.headerSize?'smc':'sfc'),'application/octet-stream');status('ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(project.changes.structure?' Estrutura experimental: '+project.changes.structure.teams.length+' equipes; valide no emulador.':'')+(project.changes.titleComposer&&!project.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(Object.keys(DESIGN_SCREENS).some(id=>project.changes.screenDesigns?.[id]&&project.changes.screenDesigns[id].layout!=='original')?' Os novos layouts são rascunhos de design e não foram aplicados à ROM.':''));}catch(error){status(error.message);}};
 
 function updateChange(section,key,value,original){
  const entries=project.changes[section]??={};

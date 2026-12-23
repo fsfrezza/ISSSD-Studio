@@ -2,7 +2,7 @@
 
 Base: branch `feature/deluxe-modular-editor` do repositório
 `fsfrezza/ISSSD-Studio`, commit `062399ed4f4e24e16149f4e2998c57ca4978f98f`.
-Versão local independente, sem publicação no GitHub.
+Versão experimental na branch `feature/deluxe-screen-layouts-r01`, sem merge.
 
 ## Como executar no Windows
 
@@ -17,9 +17,11 @@ Versão local independente, sem publicação no GitHub.
 
 - Menu principal (01): cartão Layout e cores abaixo dos campos existentes.
 - Jogatina (02): cartão Layout e cores abaixo dos campos existentes.
-- Liga Curta (03): nova página de abertura.
 - Número de jogadores (04): nova página, contextos Liga Curta 1–6 e Torneio Curto 1–8.
-- Torneio Curto (11): nova página de abertura usando o mesmo renderizador da Liga Curta.
+
+Liga Curta e Torneio Curto permanecem opções de Jogatina, sem páginas próprias.
+Campeonato e Megacopa serão tratados em etapa posterior. Rascunhos 03/11 de
+projetos R01 antigos são preservados como dados inativos, sem prévia ou edição.
 
 Cada tela tem temas Estádio, Transmissão, Arcade, Clássico e Placar, cores
 personalizáveis, opção de herdar cores do menu, fonte/tamanho/sombra da prévia,
@@ -37,9 +39,8 @@ compatíveis, mas versões anteriores do Editor podem rejeitar o novo campo.
   composições inspiradas nas propostas; não reproduzem cada mock pixel por pixel.
 - A seleção Original de 01/02 reaproveita o renderizador existente e preserva
   cores nativas. Os campos de design se aplicam aos modelos alternativos.
-- Original de 03, 04 e 11 é uma representação esquemática, com título em português.
-  O letreiro original dentro da ROM e a tradução nativa de número de jogadores
-  ainda não foram implementados. O campo ROM antigo tem capacidade menor que
+- Original de 04 é uma representação esquemática, com título em português.
+  A tradução nativa de número de jogadores ainda não foi implementada. O campo ROM antigo tem capacidade menor que
   a frase NUMERO DE JOGADORES: precisa de análise de fonte e espaço/relocação.
 - A tela 05 mantém os recursos da branch atual, sem os novos minimalistas.
 - Nenhum novo layout, arte importada, cor ou posição é gravado na ROM.
@@ -51,7 +52,7 @@ compatíveis, mas versões anteriores do Editor podem rejeitar o novo campo.
 ## Testes
 
 `node --test tests/deluxe-screen-designs.test.mjs`
-4 testes novos passaram. A suíte `npm run test:deluxe` teve 84 sucessos,
+Na entrega inicial, 4 testes novos passaram. A suíte `npm run test:deluxe` teve 84 sucessos,
 88 saltos (incluindo testes dependentes de ROM) e 2 falhas, ambas reproduzidas
 no commit base; referem-se aos mocks DOM dos testes de uniformes que não
 implementam document.createTextNode. Nenhuma nova falha na suíte existente.

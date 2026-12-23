@@ -4,14 +4,14 @@ import {deluxeScreenModel,deluxeScreenScene} from '../src/core/deluxe-screen-sce
 import {deluxeMainMenuScene} from '../src/core/deluxe-main-menu-scene.mjs';
 import {splitRom} from '../src/core/deluxe-project.mjs';
 
-const names={'original':'Original','personalizada':'Personalizada','duas-colunas':'Duas colunas',lateral:'Painel lateral',cartoes:'Cartões',classico:'Composição clássica',placar:'Placar',lista:'Lista vertical','tres-colunas':'Três colunas',grade:'Grade',abas:'Abas com detalhe',letreiro:'Letreiro',faixa:'Faixa horizontal',painel:'Painel de seleção'};
+const names={'original':'Original','personalizada':'Personalizada','duas-colunas':'Duas colunas',lateral:'Painel lateral',cartoes:'Cartões',classico:'Composição clássica',placar:'Placar',lista:'Lista vertical','tres-colunas':'Três colunas',grade:'Grade',abas:'Abas com detalhe',faixa:'Faixa horizontal',painel:'Painel de seleção'};
 const themeNames={estadio:'Estádio',transmissao:'Transmissão',arcade:'Arcade',classico:'Clássico',placar:'Placar'};
 export function designModel(id,project,selected=0,context='league'){
  const c=project?.changes??{},footer='A: '+(c.buttonLabels?.confirm??'CONFIRMA')+'    B: '+(c.buttonLabels?.cancel??'CANCELA');
  if(id==='01')return {title:'MENU PRINCIPAL',footer,items:PLUS_MAIN_MENU_IDS.map(key=>(c.mainMenu?.texts?.[key]??PLUS_MAIN_MENU_ORIGINAL[key]).replace(/\n/g,' ')),selected};
  if(id==='02'){const {values:v}=deluxeScreenModel('open-game',project,selected);return {title:'JOGATINA',footer,items:[v.friendly,v.league,v.tournament],description:[v.friendlyHelp,v.leagueHelp,v.tournamentHelp][selected],selected};}
  if(id==='04'){const count=playerCountLimit(context);return {title:'NÚMERO DE JOGADORES',footer,items:Array.from({length:count},(_,i)=>String(i+1)),selected:Math.min(selected,count-1)};}
- return {title:id==='03'?'LIGA CURTA':'TORNEIO CURTO',items:[],selected:0};
+ throw Error('Design de tela não disponível: '+id);
 }
 function textLayers(model){
  const out=[{id:'title',text:model.title,x:128,y:23,size:15,align:'center'}];
@@ -33,14 +33,6 @@ export function renderDesign(ctx,id,model,d,image){
  else if(d.theme==='transmissao'){for(let i=0;i<224;i+=12){ctx.fillStyle=p.header;ctx.globalAlpha=.22;ctx.fillRect(0,i,256,2);}ctx.globalAlpha=1;}
  else if(d.theme==='arcade'){ctx.fillStyle=p.border;ctx.globalAlpha=.2;for(let x=0;x<256;x+=16)for(let y=0;y<224;y+=16)ctx.fillRect(x,y,2,2);ctx.globalAlpha=1;}
  else if(d.theme==='placar'){ctx.fillStyle=p.header;for(let y=0;y<224;y+=5)ctx.fillRect(0,y,256,1);}
- if(!model.items.length){
-  if(d.theme==='estadio'){box(13,76,230,72,p.header,p.accent);ctx.fillStyle=p.icon;ctx.fillRect(22,82,212,2);ctx.fillRect(22,140,212,2);}
-  else if(d.theme==='transmissao'){box(0,78,256,68,p.header,p.border);ctx.fillStyle=p.accent;ctx.fillRect(0,78,256,5);ctx.fillRect(0,141,256,5);}
-  else if(d.theme==='arcade'){box(10,64,236,96,p.shadow,p.accent);box(17,71,222,82,p.header,p.border);}
-  else if(d.theme==='classico'){box(24,77,208,70,p.panel,p.icon);ctx.strokeStyle=p.accent;ctx.strokeRect(28,81,200,62);}
-  else{box(8,85,240,54,p.header,p.border);ctx.fillStyle=p.accent;ctx.fillRect(8,85,240,3);ctx.fillRect(8,136,240,3);}
-  label({...layers[0],y:112,size:25},207);return drawn;
- }
  box(8,8,240,30,p.header);label(layers[0],231);
  const items=layers.filter(l=>l.id.startsWith('item')),n=items.length,maxH=model.description?103:147;
  let cols=1,rows=n;
@@ -105,7 +97,7 @@ export function installScreenDesigns({getProject,getFile,onStatus}){
    layout.value=d.layout;theme.value=d.theme;inherit.checked=d.inherit;fonts.value=d.font;size.value=d.size;shadow.checked=d.shadow;fit.value=d.fit;custom.hidden=d.layout!=='personalizada';const effective=effectiveDesign(p.changes,id);for(const [k,e]of Object.entries(colorInputs))e.value=effective.palette[k];const native=d.layout==='original'&&['01','02'].includes(id);for(const e of [theme,inherit,fonts,size,shadow,resetColors,...Object.values(colorInputs)])e.disabled=native;
    const prev=Number(selected.value)||0;model=designModel(id,p,0,context?.value);selected.replaceChildren();model.items.forEach((t,i)=>{const o=make('option',t);o.value=i;selected.append(o);});selected.value=String(Math.min(prev,Math.max(0,model.items.length-1)));selected.parentElement.hidden=!model.items.length;
    model=designModel(id,p,Number(selected.value)||0,context?.value);const previous=layer.value;layer.replaceChildren();for(const l of textLayers(model)){const o=make('option',l.text);o.value=l.id;layer.append(o);}if([...layer.options].some(o=>o.value===previous))layer.value=previous;syncPosition();
-   notice.textContent=d.layout==='original'?(['01','02'].includes(id)?'Original: usa o renderizador já existente. Para alterar as cores, escolha outro layout.':'Original preservado na ROM. Letreiro/seleção representados apenas de forma esquemática nesta etapa.'):'Design experimental: cores, posições e imagem serão salvas no projeto; ainda não são gravadas na ROM.';
+   notice.textContent=d.layout==='original'?(['01','02'].includes(id)?'Original: usa o renderizador já existente. Para alterar as cores, escolha outro layout.':'Original preservado na ROM. Seleção representada apenas de forma esquemática nesta etapa.'):'Design experimental: cores, posições e imagem serão salvas no projeto; ainda não são gravadas na ROM.';
    if(imageSrc!==d.image){imageSrc=d.image;image=null;if(d.image){const img=new Image();img.onload=()=>{if(imageSrc===d.image){image=img;draw();}};img.src=d.image;}}draw();
   }
   layout.onchange=()=>update({layout:layout.value});theme.onchange=()=>update({theme:theme.value});inherit.onchange=()=>update({inherit:inherit.checked});fonts.onchange=()=>update({font:fonts.value});size.oninput=()=>update({size:Number(size.value)});shadow.onchange=()=>update({shadow:shadow.checked});fit.onchange=()=>update({fit:fit.value});

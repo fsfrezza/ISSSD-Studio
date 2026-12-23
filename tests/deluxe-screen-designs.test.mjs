@@ -13,15 +13,14 @@ test('compatibilidade e armazenamento independente de tema, layout e cores',()=>
  resetScreenDesign(copy,'01');resetScreenDesign(copy,'02');assert.equal(JSON.stringify(copy),before);
 });
 test('personalizada preserva imagem, posições e alinhamento e rejeita campos inválidos',()=>{
- const changes={};const d={...screenDesign(changes,'03'),layout:'personalizada',image:'data:image/png;base64,AAAA',positions:{title:{x:131,y:98,size:21,align:'center'}}};
- writeScreenDesign(changes,'03',d);assert.deepEqual(JSON.parse(JSON.stringify(changes)).screenDesigns['03'],d);
- for(const patch of [{layout:'bogus'},{colors:{text:'red'}},{positions:{title:{x:-1,y:0,size:10,align:'left'}}},{image:'https://example.com/a.png'}])assert.throws(()=>writeScreenDesign(changes,'03',{...d,...patch}));
+ const changes={};const d={...screenDesign(changes,'04'),layout:'personalizada',image:'data:image/png;base64,AAAA',positions:{title:{x:131,y:98,size:21,align:'center'}}};
+ writeScreenDesign(changes,'04',d);assert.deepEqual(JSON.parse(JSON.stringify(changes)).screenDesigns['04'],d);
+ for(const patch of [{layout:'bogus'},{colors:{text:'red'}},{positions:{title:{x:-1,y:0,size:10,align:'left'}}},{image:'https://example.com/a.png'}])assert.throws(()=>writeScreenDesign(changes,'04',{...d,...patch}));
 });
 test('modelos reutilizam textos reais e mantêm limites e títulos em português',()=>{
  const project={changes:{menuTexts:{'game-type-native':{league:'LIGA CURTA',leagueHelp:'Liga personalizada'}}}};
  assert.equal(designModel('02',project,1).items[1],'LIGA CURTA');assert.equal(designModel('02',project,1).description,'Liga personalizada');
  assert.equal(designModel('01',project).items.length,8);
- assert.equal(designModel('03',project).title,'LIGA CURTA');assert.equal(designModel('11',project).title,'TORNEIO CURTO');
  assert.equal(designModel('04',project,7,'league').title,'NÚMERO DE JOGADORES');assert.equal(designModel('04',project,7,'league').selected,5);
  assert.equal(playerCountLimit('tournament'),8);assert.equal(designModel('04',project,7,'tournament').items.length,8);
 });
@@ -32,4 +31,11 @@ test('todos os layouts e temas emitem composição com texto e sem exceções',(
   const layers=renderDesign(ctx,id,designModel(id,{changes},0,'tournament'),effectiveDesign(changes,id),null);
   assert.ok(layers.some(l=>l.id==='title'));
  }
+});
+
+test('rascunhos de telas removidas continuam válidos, mas não podem ser editados nem exibidos',()=>{
+ const legacy={screenDesigns:{'03':{...screenDesign({},'03'),layout:'letreiro'},'11':{...screenDesign({},'11'),layout:'personalizada'}}};
+ const before=JSON.stringify(legacy);validateScreenDesigns(legacy.screenDesigns);assert.deepEqual(Object.keys(DESIGN_SCREENS),['01','02','04']);
+ for(const id of ['03','11']){assert.throws(()=>designModel(id,{changes:legacy}));assert.throws(()=>writeScreenDesign(legacy,id,screenDesign(legacy,id)));}
+ assert.equal(JSON.stringify(legacy),before);
 });
