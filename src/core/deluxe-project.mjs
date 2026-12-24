@@ -17,6 +17,7 @@ import {applyDeluxeTactics} from './deluxe-tactics.mjs';
 import {applyDeluxeTeamPhotos,ensureDeluxeTeamPhotos} from './deluxe-team-photos.mjs';
 import {validateTeamPhotoDrafts} from './deluxe-team-photo-drafts.mjs';
 import {stageDeluxeCrestDirectory} from './deluxe-crest-directory.mjs';
+import {applyDeluxeGradeScene} from './deluxe-grade-runtime.mjs';
 import {applyDeluxeFormationPhotos} from './deluxe-team-photo-runtime.mjs';
 import {applyDeluxeOpeningMedia} from './deluxe-opening-media.mjs';
 import {applyDeluxePrematchLabels,applyDeluxePrematchCursors} from './deluxe-prematch-labels.mjs';
@@ -69,7 +70,7 @@ function keys(value,allowed,label){
   object(value,label);
   for(const key of Object.keys(value))if(!allowed.includes(key))throw new Error(label+': campo não suportado '+key);
 }
-export async function buildDeluxeProject(file,project){
+export async function buildDeluxeProject(file,project,options){
   const base=await identifyDeluxe(file);
   keys(project,['schema','version','base','changes'],'projeto');
   if(project.schema!==DELUXE_SCHEMA||project.version!==1||project.base?.sha256!==base.sha256||project.base?.id!==base.id)throw new Error('Projeto não pertence à base Deluxe original');
@@ -128,10 +129,11 @@ export async function buildDeluxeProject(file,project){
   applyDeluxeMatchHeaders(out,changes);
   applyDeluxeButtonLabels(out,rom,changes.buttonLabels);
   applyDeluxeStadiumUnits(out,rom,changes.stadiumUnits);
-  const formationDrafts=selectionFormationDrafts(rom,project);
+  const gradeActive=changes.selectionLayoutApplied?.gridLabels===true&&(changes.screenDesigns?.['05']?.layout??'grade-destaque')==='grade-destaque';
+  const formationDrafts=gradeActive?null:selectionFormationDrafts(rom,changes.selectionLayoutApplied?.gridLabels?{...project,changes:{...changes,selectionLayoutApplied:undefined}}:project);
   applyDeluxeGroupVisibility(out,rom,project);
   out=applyDeluxeMatchAnnouncements(out,rom,changes.matchAnnouncements);
-  out=applyDeluxeFormationPhotos(out,rom,project,formationDrafts);
+  if(!gradeActive)out=applyDeluxeFormationPhotos(out,rom,project,formationDrafts);
   applyDeluxeStatisticsSides(out,changes);
   applyDeluxeIntroFlags(out,rom,project);
   // Allocate media after all other expansion assets so their banks remain intact.
@@ -144,6 +146,7 @@ export async function buildDeluxeProject(file,project){
     crestDirectory=stageDeluxeCrestDirectory(out,project,{begin:0x2d8000});
     out=crestDirectory.rom;
   }
+  if(gradeActive)out=applyDeluxeGradeScene(out,rom,playerBase,project,options);
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){
     // For the supported 2 MB power-of-two ROM the checksum quartet contributes

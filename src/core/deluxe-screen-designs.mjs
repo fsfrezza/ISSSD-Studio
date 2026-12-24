@@ -1,6 +1,6 @@
 import {DESIGN_FONT_VALUES} from './deluxe-design-fonts.mjs';
-// Versioned visual designs. The grade selection runtime consumes part of
-// the effective palette; all other unimplemented visual choices remain drafts.
+// Versioned visual designs. The grade selection runtime consumes the complete
+// composition and effective palette; all other unimplemented visual choices remain drafts.
 export const DESIGN_SCREENS = {
   '01': {title:'Menu principal', layouts:['duas-colunas','lista']},
   '02': {title:'Jogatina',layouts:['lista','lateral','tres-colunas']},

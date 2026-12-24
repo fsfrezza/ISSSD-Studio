@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {encodeGradeFrame,GRADE_TILE_SLOTS} from '../src/core/deluxe-grade-scene.mjs';
+import {effectiveDesign,screenDesign} from '../src/core/deluxe-screen-designs.mjs';
+
+test('grade scene converts custom colors into valid SNES 4bpp tiles and palette',()=>{
+ const changes={screenDesigns:{'05':{...screenDesign({},'05'),layout:'grade-destaque',colors:{background:'#ff0000',text:'#00ff00'}}}};
+ const design=effectiveDesign(changes,'05'),rgba=new Uint8ClampedArray(256*224*4);
+ for(let y=0;y<224;y++)for(let x=0;x<256;x++){const i=(y*256+x)*4;rgba.set(x<8&&y<8?[0,255,0,255]:[255,0,0,255],i);}
+ const f=encodeGradeFrame({rgba,sources:[],design});
+ assert.equal(f.tilemap.length,2048);assert.equal(f.palette.length,256);assert.equal(f.blocks.length,6);assert.ok(f.count<=GRADE_TILE_SLOTS.length);
+ const pixel=(tx,ty)=>{const pos=(ty*32+tx)*2,entry=f.tilemap[pos]|f.tilemap[pos+1]<<8,slot=GRADE_TILE_SLOTS.indexOf(entry&1023),tile=f.blocks[slot>>6].subarray((slot%64)*32);const ix=[0,1,16,17].reduce((n,k,p)=>n|((tile[k]>>7&1)<<p),0);const a=((entry>>10&7)*16+ix)*2;return f.palette[a]|f.palette[a+1]<<8;};
+ assert.equal(pixel(0,0),0x03e0);assert.equal(pixel(1,0),0x001f);
+});

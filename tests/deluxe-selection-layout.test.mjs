@@ -145,6 +145,8 @@ test('grade experimental integra o patch real e preserva o estado dos ajustes in
   const before=Object.keys(SCREEN_ADJUSTMENTS).map(k=>screenAdjustmentEnabled(p.changes,k));
   const {migrateScreenAdjustments}=await import('../src/core/deluxe-screen-adjustments.mjs');migrateScreenAdjustments(p.changes);
   const pristine=await buildDeluxeProject(rom,p);p.changes.selectionLayoutApplied=layout;
+  const previousDesign=structuredClone(p.changes.screenDesigns);
+  const {screenDesign,writeScreenDesign}=await import('../src/core/deluxe-screen-designs.mjs');writeScreenDesign(p.changes,'05',{...screenDesign(p.changes,'05'),layout:'grade-destaque'});
   assert.deepEqual(Object.keys(SCREEN_ADJUSTMENTS).map(k=>screenAdjustmentEnabled(p.changes,k)),before);
   const grid=selectionGridRecords(rom,p),count=p.changes.structure?.teams.length??36;
   assert.equal(grid.flat().length,count);
@@ -155,8 +157,10 @@ test('grade experimental integra o patch real e preserva o estado dos ajustes in
    assert.ok(pixels.slice(24*32).includes(white));
   }
   const out=await buildDeluxeProject(rom,p);
-  assert.equal(out.rom.length,0x400000);assert.equal(out.rom[0x2afa0],0x5c);assert.equal(out.rom[0x2af59],0x22);assert.equal(out.rom[0x3078d],0x22);assert.notDeepEqual(out.rom.slice(0x2acc9,0x2accd),rom.slice(0x2acc9,0x2accd));
+  assert.equal(out.rom.length,0x400000);assert.equal(out.rom[0x15f],0x22);assert.notDeepEqual(out.rom.slice(0x15f,0x163),rom.slice(0x15f,0x163));
+  assert.deepEqual(out.rom.slice(0x2afa0,0x2afa4),pristine.rom.slice(0x2afa0,0x2afa4));
   assert.equal(out.rom.reduce((sum,b)=>(sum+b)&65535,0),out.rom[0x7fde]|out.rom[0x7fdf]<<8);
+  if(previousDesign===undefined)delete p.changes.screenDesigns;else p.changes.screenDesigns=previousDesign;
   if(previous===undefined)delete p.changes.selectionLayoutApplied;else p.changes.selectionLayoutApplied=previous;
   assert.deepEqual((await buildDeluxeProject(rom,p)).rom,pristine.rom);
  }

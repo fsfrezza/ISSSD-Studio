@@ -6,6 +6,7 @@ import {DESIGN_SCREENS,validateScreenDesigns,isExperimentalScreenLayout} from '.
 import {automaticTeamAbbreviation,explicitTeamAbbreviation,setTeamAbbreviation,ensureDeluxeTeamAbbreviations,preserveNativeTeamAbbreviations,validateNativeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
 import {appendTeamPixelEditors,appendTeamPhotoEditor} from './team-pixels.mjs';
 import {renderSelectionLayoutEditor} from './selection-layout.mjs';
+import {selectionGradeArtwork} from '../src/core/deluxe-selection-runtime.mjs';
 import {installSelectionDesignEditor} from './selection-designs.mjs';
 import {renderOverview,adjacentTeam} from './overview.mjs';
 import {installRosterTools} from './roster-tools.mjs';
@@ -35,7 +36,8 @@ import {addDeluxeStructureGroup,prepareDeluxeStructure,validateDeluxeStructure} 
 import {readDeluxeGroups,DELUXE_GROUP_LABELS,moveDeluxeGroupTeam} from '../src/core/deluxe-groups.mjs';
 import {DELUXE_TEAMS,PLAYER_SKILLS,PLAYER_POSITIONS,readDeluxePlayer,planDeluxeJerseySwap,applyDeluxePlayers} from '../src/core/deluxe-players.mjs';
 import {TITLE_LAYERS,titleBackgroundPixels,importTitleBackground,titleCompositePixels,transformTitleLayer} from '../src/core/deluxe-title-background.mjs';
-import {createDeluxeProject,buildDeluxeProject,DELUXE_SCHEMA,splitRom} from '../src/core/deluxe-project.mjs';
+import {createDeluxeProject,buildDeluxeProject as buildProjectCore,DELUXE_SCHEMA,splitRom} from '../src/core/deluxe-project.mjs';
+const buildDeluxeProject=(file,project)=>buildProjectCore(file,project,{canvasFactory:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;}});
 import {PLUS_STRATEGY_TEXTS,readPlusStrategyText,encodePlusStrategyText} from '../src/core/plus-strategy-text.mjs';
 import {NATIVE_SCREEN_TEXT_FIELDS,CURSOR_HELP_FIELDS,readStadiums,readNativeField,readCursorHelp,encodeNativeField} from '../src/core/deluxe-native-fields.mjs';
 import {readDeluxeStadiumData} from '../src/core/deluxe-stadium-data.mjs';
@@ -131,7 +133,7 @@ $('load').onchange=async()=>{
 };
 const fileActions=installProjectFileActions({
  saveButton:$('save'),exportButton:$('export'),downloadLink:$('projectDownloadLink'),feedback:$('fileActionFeedback'),getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,prepareProject:ensureDeluxeTeamAbbreviations,onStatus:status,
- describeResult:(result,p)=>'ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(p.changes.structure?' Estrutura experimental: '+p.changes.structure.teams.length+' equipes; valide no emulador.':'')+(p.changes.titleComposer&&!p.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(p.changes.selectionLayoutApplied?.gridLabels?' Grade horizontal, siglas e paleta parcial aplicadas; fonte e geometria restante ainda nativas.':'')+(Object.keys(DESIGN_SCREENS).some(id=>p.changes.screenDesigns?.[id]&&isExperimentalScreenLayout(id,p.changes.screenDesigns[id].layout)&&!(id==='05'&&p.changes.screenDesigns[id].layout==='grade-destaque'&&p.changes.selectionLayoutApplied?.gridLabels&&p.changes.selectionLayoutApplied.designIdentity===(p.changes.screenDesigns[id].identity??'auto')))?' Existem outros layouts de prévia não aplicados à ROM.':'')
+ describeResult:(result,p)=>'ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(p.changes.structure?' Estrutura experimental: '+p.changes.structure.teams.length+' equipes; valide no emulador.':'')+(p.changes.titleComposer&&!p.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(p.changes.selectionLayoutApplied?.gridLabels&&p.changes.screenDesigns?.['05']?.layout==='grade-destaque'?' Grade completa aplicada; valide no emulador.':'')+(Object.keys(DESIGN_SCREENS).some(id=>p.changes.screenDesigns?.[id]&&isExperimentalScreenLayout(id,p.changes.screenDesigns[id].layout)&&!(id==='05'&&p.changes.screenDesigns[id].layout==='grade-destaque'&&p.changes.selectionLayoutApplied?.gridLabels))?' Existem outros layouts de prévia não aplicados à ROM.':'')
 });
 
 
@@ -482,6 +484,7 @@ function renderSelectionScreen(){
  }
  installSelectionDesignEditor(previewHost,{
      getProject:()=>project,groups,teamSlot:team,getFlag,
+     getGradeArtwork:(slot,d)=>getArtwork(selectionGradeArtwork(base,{...project,changes:{...project.changes,selectionLayoutApplied:{...project.changes.selectionLayoutApplied,designIdentity:d.identity}}},slot)),
      getPlayers:slot=>Array.from({length:20},(_,i)=>readDeluxePlayer(playerBase(),slot,i,project.changes.players)),
      onSelectTeam,onStatus:status,onApplyGrade:applySelectionLayout,
      mountNative:nativeHost=>renderSelectionLayoutEditor(nativeHost,{
