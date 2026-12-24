@@ -158,6 +158,11 @@ test('grade experimental integra o patch real e preserva o estado dos ajustes in
   }
   const out=await buildDeluxeProject(rom,p);
   assert.equal(out.rom.length,0x400000);assert.equal(out.rom[0x15f],0x22);assert.notDeepEqual(out.rom.slice(0x15f,0x163),rom.slice(0x15f,0x163));
+  // Both the ordinary and the nested NMI paths must use the same guarded PPU sync.
+  assert.deepEqual(out.rom.slice(0xff,0x102),out.rom.slice(0x14e,0x151));
+  assert.deepEqual(out.rom.slice(0x102,0x105),out.rom.slice(0x15c,0x15f));
+  assert.notDeepEqual(out.rom.slice(0xff,0x102),rom.slice(0xff,0x102));
+  assert.equal(out.rom[0x7fd8],5);
   assert.deepEqual(out.rom.slice(0x2afa0,0x2afa4),pristine.rom.slice(0x2afa0,0x2afa4));
   assert.equal(out.rom.reduce((sum,b)=>(sum+b)&65535,0),out.rom[0x7fde]|out.rom[0x7fdf]<<8);
   if(previousDesign===undefined)delete p.changes.screenDesigns;else p.changes.screenDesigns=previousDesign;

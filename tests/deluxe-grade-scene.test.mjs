@@ -12,3 +12,28 @@ test('grade scene converts custom colors into valid SNES 4bpp tiles and palette'
  const pixel=(tx,ty)=>{const pos=(ty*32+tx)*2,entry=f.tilemap[pos]|f.tilemap[pos+1]<<8,slot=GRADE_TILE_SLOTS.indexOf(entry&1023),tile=f.blocks[slot>>6].subarray((slot%64)*32);const ix=[0,1,16,17].reduce((n,k,p)=>n|((tile[k]>>7&1)<<p),0);const a=((entry>>10&7)*16+ix)*2;return f.palette[a]|f.palette[a+1]<<8;};
  assert.equal(pixel(0,0),0x03e0);assert.equal(pixel(1,0),0x001f);
 });
+
+test('double page atlas preserves pixels and reserves only the new SRAM tail',async()=>{
+ const {prepareGradePages,GRADE_PAGES,GRADE_SRAM_SIZE,GRADE_NAVIGATION_TASKS}=await import('../src/core/deluxe-grade-runtime.mjs');
+ const design=effectiveDesign({screenDesigns:{'05':{...screenDesign({},'05'),layout:'grade-destaque'}}},'05');
+ const make=flip=>{const rgba=new Uint8ClampedArray(256*224*4);for(let y=0;y<224;y++)for(let x=0;x<256;x++){const a=(y*256+x)*4;rgba.set((flip?7-x%8:x%8)<y%8?[255,255,255,255]:[0,0,0,255],a);}return encodeGradeFrame({rgba,sources:[],design});};
+ const frames=[make(false),make(true)],prepared=prepareGradePages(frames);
+ assert.ok(prepared.common>0);
+ function decode(tilemap,palette,getTile){
+  const pixels=[];
+  for(let y=0;y<224;y++)for(let x=0;x<256;x++){
+   const n=((y>>3)*32+(x>>3))*2,v=tilemap[n]|tilemap[n+1]<<8,til=getTile(v&1023),tx=(x&7)^((v&0x4000)?7:0),ty=(y&7)^((v&0x8000)?7:0);
+   const ix=[0,1,16,17].reduce((sum,k,p)=>sum|((til[ty*2+k]>>(7-tx)&1)<<p),0),addr=((v>>10&7)*16+ix)*2;
+   pixels.push(palette[addr]|palette[addr+1]<<8);
+  }
+  return pixels;
+ }
+ for(const [i,f] of frames.entries()){
+  const p=prepared.frames[i];assert.deepEqual(decode(p.map,p.palette,n=>p.bytes.subarray(n*32,n*32+32)),decode(f.tilemap,f.palette,n=>{const slot=GRADE_TILE_SLOTS.indexOf(n);return f.blocks[slot>>6].subarray((slot&63)*32,(slot&63)*32+32);}));
+ }
+ assert.deepEqual(prepared.frames[0].bytes.slice(0,prepared.common*32),prepared.frames[1].bytes.slice(0,prepared.common*32));
+ assert.equal(1024*2**GRADE_SRAM_SIZE,32768);
+ assert.deepEqual(GRADE_PAGES.map(p=>[p.backup,p.backup+0x3000]),[[8192,20480],[20480,32768]]);
+ assert.ok([0xacc4,0xae30,0xad13,0xad1c,0xabe1,0xadf1,0x86dd].every(t=>GRADE_NAVIGATION_TASKS.includes(t)));
+ assert.ok(!GRADE_NAVIGATION_TASKS.includes(0xadb0));
+});
