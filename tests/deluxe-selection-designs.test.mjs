@@ -65,11 +65,15 @@ test('painel de seleção: troca layout, navega e confirma, salva cores e restau
  }
  const saved=globalThis.document;globalThis.document={createElement:tag=>new El(tag)};
  try{
-  const root=new El('div'),project={changes:{selectionLayout:{mode:'optimized',secondaryFlag:false}}};let selected,nativeMode;
-  installSelectionDesignEditor(root,{getProject:()=>project,groups,teamSlot:0,getFlag:()=>({width:32,height:24}),getPlayers:()=>[],onSelectTeam:s=>{selected=s},onStatus:()=>{},mountNative:host=>({setChoice:choice=>{nativeMode=choice;project.changes.selectionLayout=choice==='classic'?{mode:'classic',secondaryFlag:false}:{mode:'optimized',secondaryFlag:false};}})});
+  const root=new El('div'),project={changes:{selectionLayout:{mode:'optimized',secondaryFlag:false}}};let selected,nativeMode,gradeApplied;
+  installSelectionDesignEditor(root,{getProject:()=>project,groups,teamSlot:0,getFlag:()=>({width:32,height:24}),getPlayers:()=>[],onSelectTeam:s=>{selected=s},onStatus:()=>{},onApplyGrade:async v=>{gradeApplied=v;project.changes.selectionLayoutApplied=v;},mountNative:host=>({setChoice:choice=>{nativeMode=choice;project.changes.selectionLayout=choice==='classic'?{mode:'classic',secondaryFlag:false}:{mode:'optimized',secondaryFlag:false};}})});
   const all=el=>[el,...el.children.flatMap(all)],findButton=t=>all(root).find(e=>e.tag==='button'&&e.textContent===t),findField=t=>all(root).find(e=>e.tag==='label'&&e.textContent===t).children[0];
   const layout=findField('Layout');assert.equal(layout.value,'optimized');assert.equal(layout.children.length,8);layout.value='original';layout.onchange();assert.equal(nativeMode,'classic');layout.value='optimized';layout.onchange();assert.equal(nativeMode,'optimized');layout.value='minimal-horizontal';layout.onchange();
   assert.equal(project.changes.screenDesigns['05'].layout,'minimal-horizontal');
+  const apply=findButton('Implementar na ROM (experimental)');assert.equal(apply.hidden,true);
+  layout.value='grade-destaque';layout.onchange();assert.equal(apply.hidden,false);await apply.onclick();assert.equal(gradeApplied.gridLabels,true);assert.equal(gradeApplied.mode,'mixed');
+  layout.value='minimal-horizontal';layout.onchange();assert.equal(apply.hidden,true);
+  assert.equal(project.changes.selectionLayoutApplied.gridLabels,true);
   const font=findField('Fonte');assert.equal(font.children.length,3);font.value='Century Gothic';font.onchange();assert.equal(project.changes.screenDesigns['05'].font,'Century Gothic');
   findButton('→ Próxima equipe').onclick();findButton('A · Confirmar equipe').onclick();assert.equal(selected,1);
   findButton('R · Próximo grupo').onclick();findButton('A · Confirmar equipe').onclick();assert.equal(selected,4);

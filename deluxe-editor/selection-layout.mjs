@@ -51,7 +51,7 @@ export function renderSelectionLayoutEditor(root,{project,onChange,onApply,teamN
  const describe=()=>{
    const layout=current();
    const flagAboveCrest=usesFlagAboveCrest(layout);
-   const pending=selectionComposition(applied)!==picker.value||
+   const pending=applied?.gridLabels===true||selectionComposition(applied)!==picker.value||
      (flagAboveCrest&&(applied?.nativeArtwork===true)!==layout.nativeArtwork);
    status.textContent=pending?'Prévia selecionada. Clique em Implementar na ROM para usar esta opção na próxima exportação.':'Layout '+SELECTION_COMPOSITIONS[picker.value]+' definido no projeto. Salve ou gere a ROM.';
  };

@@ -17,13 +17,15 @@ export const MIXED_SCREEN_OPTIONS=Object.freeze({
  extraTimeLabels:'Rótulos 1P e 2P na prorrogação',
  introFlags:'Bandeiras ampliadas na apresentação',
 });
-export const mixedScreenEnabled=(layout,key)=>usesFlagAboveCrest(layout)&&layout[key]!==false;
+export const mixedScreenEnabled=(layout,key)=>usesFlagAboveCrest(layout)&&!layout.gridLabels&&layout[key]!==false;
 
 export function validateAppliedSelection(value){
  if(value===undefined)return;
  if(!value||!['classic','optimized','mixed'].includes(value.mode)||typeof value.secondaryFlag!=='boolean'||
    (value.flagAboveCrest!==undefined&&typeof value.flagAboveCrest!=='boolean')||
    (value.nativeArtwork!==undefined&&typeof value.nativeArtwork!=='boolean')||
+   (value.gridLabels!==undefined&&(value.gridLabels!==true||!usesFlagAboveCrest(value)))||
+   (value.designIdentity!==undefined&&(!value.gridLabels||!['auto','flag','crest'].includes(value.designIdentity)))||
    Object.keys(MIXED_SCREEN_OPTIONS).some(key=>value[key]!==undefined&&typeof value[key]!=='boolean'))throw Error('Layout de seleção aplicado inválido.');
 }
 
@@ -31,6 +33,15 @@ export const usesFlagAboveCrest=layout=>layout?.mode==='mixed'&&layout.flagAbove
 
 export function selectionNativeArtwork(layout,id,kind){
  return usesFlagAboveCrest(layout)&&layout.nativeArtwork===true?deluxeNationalArtwork(id,kind):null;
+}
+
+export function selectionGradeArtwork(base,project,slot){
+ const {changes}=project,layout=changes.selectionLayoutApplied;
+ const {plusId}=deluxeTeamIdentity(slot,changes.structure);
+ const entry=changes.identityAssets?.enabled===false?null:identityEntry(changes,plusId);
+ const crest=entry?.crest,requested=layout.designIdentity??'auto';
+ const choice=identityPreviewChoice({useCrest:entry?.useCrest,useFlag:entry?.useFlag,hasCrest:!!crest,requested:requested==='auto'?selectionArtworkChoice(changes,plusId):requested});
+ return choice==='crest'&&crest?crest:deluxeTeamFlag(base,project,slot);
 }
 
 export function selectionGridCrest(changes,id,layout){
@@ -128,6 +139,7 @@ export function selectionFormationDrafts(base,project){
   const choice=flagAboveCrest?'flag':selectionArtworkChoice(changes,plusId);
   if(choice==='none')continue;
   if(flagAboveCrest){
+   if(layout.gridLabels){drafts[plusId]=selectionFlagPoster(selectionGradeArtwork(base,project,slot));continue;}
    const flag=selectionNativeArtwork(layout,plusId,'flag')??deluxeTeamFlag(base,project,slot);
    drafts[plusId]=selectionFlagPoster(flag);
    continue;

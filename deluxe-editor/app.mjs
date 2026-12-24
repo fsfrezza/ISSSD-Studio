@@ -471,21 +471,23 @@ function renderSelectionScreen(){
   try{originalPhoto=getArtwork(deluxeTeamPicture(base,originalProject,team));}catch{}
   classicReference={name:DELUXE_TEAMS[team],groupTeams:originalGroup?.teams??[],photoCanvas:originalPhoto,getFlag:slot=>{try{return getArtwork(deluxeTeamFlag(base,originalProject,slot));}catch{return null;}}};
  }
+ async function applySelectionLayout(layout){
+  const original=project,rom=file,signature=JSON.stringify(project.changes),next=structuredClone(project);
+  migrateScreenAdjustments(next.changes);next.changes.selectionLayoutApplied=layout;
+  await buildDeluxeProject(rom,next);
+  if(project!==original||file!==rom||JSON.stringify(project.changes)!==signature)throw Error('O projeto mudou durante a verificação. Aplique novamente.');
+  project.changes.screenAdjustments=next.changes.screenAdjustments;
+  project.changes.selectionLayoutApplied=layout;
+ }
  installSelectionDesignEditor(previewHost,{
      getProject:()=>project,groups,teamSlot:team,getFlag,
      getPlayers:slot=>Array.from({length:20},(_,i)=>readDeluxePlayer(playerBase(),slot,i,project.changes.players)),
-     onSelectTeam,onStatus:status,
+     onSelectTeam,onStatus:status,onApplyGrade:applySelectionLayout,
      mountNative:nativeHost=>renderSelectionLayoutEditor(nativeHost,{
        embedded:true,classicReference,project,teamName:teamNames()[team],teamId:visualTeamId(project,team),teamSlot:team,groupTeams,getFlag,
        flagCanvas:getFlag(team),flagArtwork,photoCanvas,onSelectTeam,
        onChange:next=>{project.changes.selectionLayout=next.changes.selectionLayout;},
-       onApply:async layout=>{
-         const original=project,rom=file,signature=JSON.stringify(project.changes),next=structuredClone(project);
-         next.changes.selectionLayoutApplied=layout;
-         await buildDeluxeProject(rom,next);
-         if(project!==original||file!==rom||JSON.stringify(project.changes)!==signature)throw Error('O projeto mudou durante a verificação. Aplique novamente.');
-         project.changes.selectionLayoutApplied=layout;
-       }
+       onApply:applySelectionLayout
      })
    });
 }

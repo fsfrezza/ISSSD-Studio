@@ -1,5 +1,6 @@
+import {DELUXE_COMPACT_FONT as FONT} from './deluxe-compact-font.mjs';
 import {encodeCrest4bpp} from './deluxe-crest-4bpp.mjs';
-import {selectionGridCrest,usesFlagAboveCrest} from './deluxe-selection-runtime.mjs';
+import {selectionGridCrest,usesFlagAboveCrest,selectionGradeArtwork} from './deluxe-selection-runtime.mjs';
 import {deluxeGroupView,deluxeTeamIdentity} from './deluxe-team-identity.mjs';
 import {deluxeTeamFlag} from './deluxe-team-preview.mjs';
 
@@ -29,13 +30,29 @@ export function normalizeSelectionCrest(crest){
  return {...crest,width:32,height:32,pixels};
 }
 
+// 32×32 selection sprite with space reserved for a legible three-letter label.
+export function labelledSelectionArtwork(source,abbreviation){
+ const colors=[...source.colors],white=colors.indexOf(0x7fff,1);
+ const labelIndex=white<0?colors.push(0x7fff)-1:white;
+ const pixels=Array(1024).fill(0);
+ let l=source.width,r=-1,t=source.height,b=-1;
+ for(let y=0;y<source.height;y++)for(let x=0;x<source.width;x++)if(source.pixels[y*source.width+x]){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
+ if(r>=l){const sw=r-l+1,sh=b-t+1,ratio=Math.min(24/sw,20/sh),w=Math.max(1,Math.round(sw*ratio)),h=Math.max(1,Math.round(sh*ratio));
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)pixels[(1+((20-h)>>1)+y)*32+((32-w)>>1)+x]=source.pixels[(t+Math.floor((y+.5)*sh/h))*source.width+l+Math.floor((x+.5)*sw/w)];
+ }
+ const glyphs=[...abbreviation].map(c=>FONT[c]??FONT.X),width=glyphs.reduce((n,g)=>n+g[0].length,0)+glyphs.length-1;
+ let x=(32-width)>>1;
+ for(const glyph of glyphs){for(let y=0;y<7;y++)for(let dx=0;dx<glyph[y].length;dx++)if(glyph[y][dx]==='1')pixels[(24+y)*32+x+dx]=labelIndex;x+=glyph[0].length+1;}
+ return {width:32,height:32,pixels,colors,labelIndex};
+}
+
 function gridRecord(crest,position){
  const palette=Array(16).fill(EMPTY);
  const slots=Array.from({length:position===5?15:11},(_,i)=>i+1).filter(i=>!shared[position].includes(i));
  const counts=Array(crest.colors.length).fill(0);
  for(const index of crest.pixels)counts[index]++;
  const used=counts.map((count,index)=>({count,index})).filter(({count,index})=>count&&index);
- used.sort((a,b)=>b.count-a.count||a.index-b.index);
+ used.sort((a,b)=>(b.index===crest.labelIndex)-(a.index===crest.labelIndex)||b.count-a.count||a.index-b.index);
  const indices=Array(crest.colors.length).fill(0);
  const available=used.slice(0,slots.length);
  for(const [i,{index}] of available.entries()){
@@ -62,18 +79,18 @@ function nativeFlag(base,project,slot,position){
 }
 
 export function selectionGridRecords(base,project){
- const {changes}=project,count=changes.structure?.teams.length??36;
+ const {changes}=project,count=changes.structure?.teams.length??36,grade=changes.selectionLayoutApplied?.gridLabels===true;
  const artworks=Array.from({length:count},(_,slot)=>{
   const {plusId}=deluxeTeamIdentity(slot,changes.structure);
-  return selectionGridCrest(changes,plusId,changes.selectionLayoutApplied);
+  return grade?selectionGradeArtwork(base,project,slot):selectionGridCrest(changes,plusId,changes.selectionLayoutApplied);
  });
  if(!artworks.some(Boolean))return [];
  const records=artworks.map(()=>Array(6));
  for(const {teams} of deluxeGroupView(base,project)){
-  teams.forEach(({projectSlot:slot},position)=>{
+  teams.forEach(({projectSlot:slot,abbreviation},position)=>{
    if(records[slot][position])return;
    const crest=artworks[slot];
-   records[slot][position]=crest?gridRecord(usesFlagAboveCrest(changes.selectionLayoutApplied)?normalizeSelectionCrest(crest):crest,position):nativeFlag(base,project,slot,position);
+   records[slot][position]=grade?gridRecord(labelledSelectionArtwork(crest,abbreviation),position):crest?gridRecord(usesFlagAboveCrest(changes.selectionLayoutApplied)?normalizeSelectionCrest(crest):crest,position):nativeFlag(base,project,slot,position);
   });
  }
  return records;

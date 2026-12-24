@@ -108,7 +108,7 @@ export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getAr
 }
 
 // Separate from the native layout card: selecting a draft never changes applied ROM options.
-export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,getFlag,getPlayers,onSelectTeam,onStatus,mountNative=null}){
+export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,getFlag,getPlayers,onSelectTeam,onStatus,mountNative=null,onApplyGrade=null}){
  const make=(tag,content)=>{const e=document.createElement(tag);if(content)e.textContent=content;return e;};
  const card=make('details');card.className='card design-card';card.open=true;
  card.append(make('summary','Layout e prévia da seleção de equipes'));
@@ -149,7 +149,13 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
  const live=make('p');live.setAttribute('aria-live','polite');view.append(live);
  view.append(make('small','Setas: equipe · L/R ou Page Up/Down: grupo · A/Enter: confirmar · B/Esc: cancelar.'));
  view.append(make('small','Estatísticas estimadas a partir dos atributos do elenco, em escala de 0 a 100. Não são a fórmula nativa da ROM.'));
- view.append(make('p','Rascunho salvo no projeto; os novos layouts ainda não são gravados na ROM.'));
+ const romNote=make('p');view.append(romNote);
+ const applyGrade=button(view,'Implementar na ROM (experimental)',async()=>{
+  if(!onApplyGrade||current().layout!=='grade-destaque')return;
+  const d=current();applyGrade.disabled=true;onStatus('Verificando a grade com siglas na ROM…');
+  try{await onApplyGrade({mode:'mixed',secondaryFlag:false,flagAboveCrest:true,nativeArtwork:false,gridLabels:true,designIdentity:d.identity});onStatus('Grade com siglas aplicada ao projeto. Gere a ROM para testar.');refresh();}
+  catch(e){onStatus(e.message);}finally{applyGrade.disabled=false;}
+ });
  button(body,'Restaurar design nativo',()=>{resetScreenDesign(getProject().changes,'05');refresh();onStatus('Design experimental da seleção removido; opções nativas preservadas.');});
  let slot=teamSlot,hits=[],drag=null,image=null,imageSrc=null;
  const current=()=>screenDesign(getProject().changes,'05');
@@ -171,6 +177,8 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
  function move(patch){update({positions:{...current().positions,[layer.value]:{...position(),...patch}}});}
  function refresh(){
   const d=current(),effective=effectiveDesign(getProject().changes,'05'),native=d.layout==='original';const nativeChoice=selectionComposition(selectionLayout(getProject()));layout.value=native&&mountNative?(nativeChoice==='classic'?'original':nativeChoice):d.layout;grid.hidden=native;nativeHost.hidden=!native||!mountNative;custom.hidden=d.layout!=='personalizada';
+  const grade=d.layout==='grade-destaque'&&!!onApplyGrade,applied=getProject().changes.selectionLayoutApplied,gradeApplied=grade&&applied?.gridLabels===true&&(applied.designIdentity??'auto')===d.identity;
+  applyGrade.hidden=!grade;romNote.textContent=grade?(gradeApplied?'Grade com siglas aplicada. ':'')+'ROM experimental: mantém a grade 3 × 2, cursor, estatísticas e controles nativos. Cores, fontes e geometria da prévia ainda não são gravadas.':'Rascunho salvo no projeto; este layout ainda não é gravado na ROM.';
   theme.value=d.theme;theme.disabled=d.inherit;inherit.checked=d.inherit;identity.value=d.identity;font.value=d.font;size.value=d.size;shadow.checked=d.shadow;fit.value=d.fit;
   for(const [k,e] of Object.entries(colorInputs)){e.value=effective.palette[k];e.parentElement.hidden=(k==='selected'&&d.layout!=='grade-destaque')||(k==='shadow'&&!d.shadow);}
   syncPosition();
