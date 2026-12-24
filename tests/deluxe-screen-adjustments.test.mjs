@@ -50,14 +50,18 @@ test('screenOptions da versão local é migrado com estados aplicados e pendente
  assert.deepEqual(old.screenAdjustments.introFlags,{enabled:true,draft:true});
  const once=structuredClone(old);migrateScreenAdjustments(old,{strictLegacy:true});assert.deepEqual(old,once);
  const split={screenOptions:{applied:{prematchCursors:true},draft:{prematchCursors:false}}};migrateScreenAdjustments(split,{strictLegacy:true});assert.deepEqual(split.screenAdjustments.prematchCursors,{enabled:true,draft:false});
+ const separate={screenOptions:{prematchCursors:false,handicapHeader:true},screenOptionsApplied:{prematchCursors:true,handicapHeader:false}};
+ migrateScreenAdjustments(separate,{strictLegacy:true});assert.deepEqual(separate.screenAdjustments.prematchCursors,{enabled:true,draft:false});assert.deepEqual(separate.screenAdjustments.handicapHeader,{enabled:false,draft:true});assert.equal(separate.screenOptions,undefined);assert.equal(separate.screenOptionsApplied,undefined);
+ const partlyMigrated={screenAdjustments:{prematchCursors:{enabled:false,draft:false}},screenOptionsApplied:{prematchCursors:true}};migrateScreenAdjustments(partlyMigrated,{strictLegacy:true});assert.deepEqual(partlyMigrated.screenAdjustments.prematchCursors,{enabled:true,draft:false});
  const invalid={screenOptions:{unknownOption:true}};migrateScreenAdjustments(invalid);assert.deepEqual(invalid.screenOptions,{unknownOption:true});assert.throws(()=>migrateScreenAdjustments(invalid,{strictLegacy:true}),/unknownOption/);
 });
 
 test('ROM real aceita screenOptions legado e produz o mesmo binário que o formato oficial', {skip:!process.env.ISSSD_DELUXE_ROM},async()=>{
  const {createDeluxeProject,buildDeluxeProject}=await import('../src/core/deluxe-project.mjs');
  const rom=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM)),legacy=await createDeluxeProject(rom);
- legacy.changes.screenOptions={prematchCursors:{applied:true,draft:false},handicapHeader:false,statisticsLayout:false,teamAbbreviations:false,extraTimeLabels:false,introFlags:false};
+ legacy.changes.screenOptions={prematchCursors:false,handicapHeader:false,statisticsLayout:false,teamAbbreviations:false,extraTimeLabels:false,introFlags:false};
+ legacy.changes.screenOptionsApplied={...legacy.changes.screenOptions,prematchCursors:true};
  const canonical=structuredClone(legacy);migrateScreenAdjustments(canonical.changes,{strictLegacy:true});
  const fromLegacy=await buildDeluxeProject(rom,legacy),fromCanonical=await buildDeluxeProject(rom,canonical);
- assert.deepEqual(fromLegacy.rom,fromCanonical.rom);assert.ok(legacy.changes.screenOptions);
+ assert.deepEqual(fromLegacy.rom,fromCanonical.rom);assert.ok(legacy.changes.screenOptions);assert.ok(legacy.changes.screenOptionsApplied);assert.deepEqual(canonical.changes.screenAdjustments.prematchCursors,{enabled:true,draft:false});
 });

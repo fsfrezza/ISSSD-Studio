@@ -477,7 +477,7 @@ function renderSelectionScreen(){
   await buildDeluxeProject(rom,next);
   if(project!==original||file!==rom||JSON.stringify(project.changes)!==signature)throw Error('O projeto mudou durante a verificação. Aplique novamente.');
   project.changes.screenAdjustments=next.changes.screenAdjustments;
-  if(!Object.hasOwn(next.changes,'screenOptions'))delete project.changes.screenOptions;
+  for(const key of ['screenOptions','screenOptionsApplied'])if(!Object.hasOwn(next.changes,key))delete project.changes[key];
   project.changes.selectionLayoutApplied=layout;
  }
  installSelectionDesignEditor(previewHost,{
