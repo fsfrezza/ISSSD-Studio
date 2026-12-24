@@ -116,6 +116,18 @@ test('grade com siglas reserva uma faixa inferior sem colidir com o símbolo',as
  assert.ok(a.pixels.slice(24*32).some(v=>v===a.labelIndex));assert.equal(a.colors[a.labelIndex],0x7fff);
 });
 
+test('grade horizontal mantém seis cartões e cursor dentro da moldura',async()=>{
+ const {gradeSelectionPosition}=await import('../src/core/deluxe-team-photo-runtime.mjs');
+ for(let i=0;i<6;i++){
+  const {x,y,dx,dy}=gradeSelectionPosition(i);
+  assert.equal(x,32+i*32);assert.equal(y,150);
+  assert.equal([59,115,171][i%3]+dx,x+3);
+  assert.equal((i<3?150:182)+dy,y+6);
+  assert.ok(x>=32&&x+32<=224);
+ }
+ assert.throws(()=>gradeSelectionPosition(6));
+});
+
 test('grade experimental integra o patch real e preserva o estado dos ajustes independentes', {skip:!process.env.ISSSD_DELUXE_ROM},async()=>{
  const fs=await import('node:fs');
  const {createDeluxeProject,buildDeluxeProject}=await import('../src/core/deluxe-project.mjs');
@@ -143,7 +155,7 @@ test('grade experimental integra o patch real e preserva o estado dos ajustes in
    assert.ok(pixels.slice(24*32).includes(white));
   }
   const out=await buildDeluxeProject(rom,p);
-  assert.equal(out.rom.length,0x400000);assert.equal(out.rom[0x2afa0],0x5c);assert.equal(out.rom[0x2af59],0x22);assert.equal(out.rom[0x3078d],0x22);
+  assert.equal(out.rom.length,0x400000);assert.equal(out.rom[0x2afa0],0x5c);assert.equal(out.rom[0x2af59],0x22);assert.equal(out.rom[0x3078d],0x22);assert.notDeepEqual(out.rom.slice(0x2acc9,0x2accd),rom.slice(0x2acc9,0x2accd));
   assert.equal(out.rom.reduce((sum,b)=>(sum+b)&65535,0),out.rom[0x7fde]|out.rom[0x7fdf]<<8);
   if(previous===undefined)delete p.changes.selectionLayoutApplied;else p.changes.selectionLayoutApplied=previous;
   assert.deepEqual((await buildDeluxeProject(rom,p)).rom,pristine.rom);

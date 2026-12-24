@@ -1,3 +1,4 @@
+import {effectiveDesign} from './deluxe-screen-designs.mjs';
 import {GRID_OBJ_PALETTES,selectionGridRecords} from './deluxe-selection-grid.mjs';
 import {scaleSelectionPoster,usesFlagAboveCrest} from './deluxe-selection-runtime.mjs';
 import {validateTeamPhotoDrafts,TEAM_PHOTO_WIDTH,TEAM_PHOTO_HEIGHT} from './deluxe-team-photo-drafts.mjs';
@@ -6,6 +7,12 @@ import {konamiLzDecompress} from './konami-lz.mjs';
 
 const w=n=>[n&255,n>>8&255],l=n=>[...w(n),n>>16&255],cpu=p=>0x800000|((p>>15)<<16)|0x8000|(p&32767),pc=c=>((c>>16&127)*32768)+(c&32767);
 const PHOTO_VRAM=0x7400,PHOTO_BYTES=4096,PHOTO_OBJECT=0x5800;
+// Keep all six 32px grid cards inside the native group frame, between L/R.
+export function gradeSelectionPosition(i){
+ if(!Number.isInteger(i)||i<0||i>5)throw new RangeError('Índice de equipe inválido.');
+ const x=32+i*32,y=150;
+ return {x,y,dx:x+3-[59,115,171][i%3],dy:y+6-(i<3?150:182)};
+}
 // A vblank can drain and reset the DMA queue while the asset loader is
 // still filling it. Mask NMI only while publishing each batch and restore
 // the game's own NMITIMEN shadow. The accumulator is 16-bit at both sites.
@@ -30,6 +37,8 @@ export function applyDeluxeFormationPhotos(input,base,project,drafts=project.cha
  const ids=validateTeamPhotoDrafts(drafts);if(!ids.length)return input;
  const layout=project.changes.selectionLayoutApplied;
  const splitArtwork=usesFlagAboveCrest(layout);
+ const grade=layout?.gridLabels===true;
+ const gradeColors=grade?effectiveDesign(project.changes,'05').palette:null;
  const photoBytes=splitArtwork?0x1180:PHOTO_BYTES;
  const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
  // Allocate after every other subsystem, with each DMA entirely in one LoROM bank.
@@ -187,6 +196,7 @@ export function applyDeluxeFormationPhotos(input,base,project,drafts=project.cha
   out.set([0x22,...l(cpu(alloc(flag.finish())))],hook);
  }
  const code=new Code();
+ let gradeCursorFrames=null;
  // The native caller has already stored the selected team*2 in DP $26.
  code.put(0xa5,0x26,0x0a,0xaa,0xbf,...l(tableAt+2)).branch(0xf0,'native');
  // Custom: skip native photo DMA and palette script. Preserve caller DP/DB.
@@ -207,6 +217,27 @@ export function applyDeluxeFormationPhotos(input,base,project,drafts=project.cha
  code.put(0x85,0,0xbf,...l(tableAt),0xa2,...w(photoBytes),0xa0,...w(PHOTO_VRAM),0x22,...l(0x808e37),0xfa);
  // Read the palette directly after tile data, into the native OBJ palette #6.
  code.put(0xbf,...l(tableAt),0x18,0x69,...w(photoBytes),0x85,0,0xbf,...l(tableAt+2),0x85,2,0xa0,0,0).label('pal').put(0xb7,0,0xbb,0x9f,...l(0x7e2dc0),0x9f,...l(0x7e2fc0),0xc8,0xc8,0xc0,32,0).branch(0x90,'pal').put(0x22,...l(0x80a310));
+ if(gradeColors){
+  const bgr=hex=>{const n=parseInt(hex.slice(1),16);return Math.round((n>>16&255)*31/255)|(Math.round((n>>8&255)*31/255)<<5)|(Math.round((n&255)*31/255)<<10);};
+  const palette=new Map();
+  for(let i=1;i<16;i++)palette.set(0x2c20+i*2,gradeColors.background);
+  for(const [address,key] of [[0x2cfc,'border'],[0x2cfe,'panel'],[0x2ccc,'header'],[0x2cce,'header'],[0x2c12,'accent'],[0x2ca2,'gk'],[0x2ca4,'gk'],[0x2ca6,'df'],[0x2ca8,'df'],[0x2caa,'mf'],[0x2cac,'mf'],[0x2cae,'fw'],[0x2cb0,'fw'],[0x2cb2,'panel'],[0x2cb4,'panel'],[0x2cb6,'panel']])palette.set(address,gradeColors[key]);
+  // The second selector (CPU/2P) reloads the native theme on entry.
+  // Reapply only when the selector's animation has replaced the background.
+  const themeCode=new Code();
+  themeCode.put(0x08,0x48,0xda,0x5a,0x0b,0xa9,0,0,0x5b);
+  for(const [address,color] of palette)themeCode.put(0xaf,...l(0x7e0000+address),0xc9,...w(bgr(color))).branch(0xd0,'themeApply');
+  themeCode.branch(0x80,'themeDone').label('themeApply');
+  for(const [address,color] of palette){
+   const bytes=[0xa9,...w(bgr(color)),0x8f,...l(0x7e0000+address)];
+   themeCode.put(...bytes);code.put(...bytes);
+  }
+  themeCode.put(0x22,...l(0x80a310)).label('themeDone').put(0x2b,0x7a,0xfa,0x68,0x28,0x5c,...l(0x858151));
+  const hook=0x2acc9,expected=[0x22,0x51,0x81,0x85];
+  if(expected.some((v,i)=>base[hook+i]!==v||out[hook+i]!==v))throw Error('Seleção: atualização de tema incompatível.');
+  out.set([0x22,...l(cpu(alloc(themeCode.finish())))],hook);
+  code.put(0x22,...l(0x80a310));
+ }
  // Copy the four interleaved native OAM tables to the unused selection-only
  // region just after the decompressed native formation record at $57dc.
  code.put(0x8b);for(let i=0;i<4;i++)code.put(0xa9,...w(objectBytes-1),0xa2,...w(objectAt+i*objectBytes),0xa0,...w(PHOTO_OBJECT+i*0x2000),0x54,0x7e,objectAt>>16);code.put(0xab);
@@ -216,7 +247,7 @@ export function applyDeluxeFormationPhotos(input,base,project,drafts=project.cha
    code.put(0x8b);
    for(let i=0;i<4;i++)code.put(0xa9,7,0,0xa2,...w(sprites+i*8),0xa0,...w(pointer+i*0x2000),0x54,0x7e,sprites>>16);
    code.put(0xab);
-   const x=[56,112,168][position%3],y=position<3?144:176;
+   const {x,y}=grade?gradeSelectionPosition(position):{x:[56,112,168][position%3],y:position<3?144:176};
    const descriptor=[pointer,paletteSlot*0x200,0xb000,0,x,0,y,0,0,0x29,0,0,0,0,0,0];
    for(const [i,value] of descriptor.entries())code.put(0xa9,...w(value),0x8f,...l(0x7e0000+formationObjects[position]+i*2));
   }
@@ -233,6 +264,10 @@ export function applyDeluxeFormationPhotos(input,base,project,drafts=project.cha
    0x0200|h,0x0200|h,0x8200|h,0x8200|h,0x0200|v,0x0200|v,0x4200|v,0x4200|v];
   const frameBytes=cursorX.length*2;
   const cursor=cpu(alloc(Uint8Array.from([cursorX.map((_,i)=>i?0:cursorX.length),cursorX,cursorY,tiles].flat().flatMap(w))));
+  if(grade)gradeCursorFrames=Array.from({length:6},(_,i)=>{
+   const {dx,dy}=gradeSelectionPosition(i);
+   return cpu(alloc(Uint8Array.from([cursorX.map(x=>x+dx),cursorY.map(y=>y+dy)].flat().flatMap(w))));
+  });
   for(const pointer of [0x47be,0x47da,0x47f6]){
    code.put(0x8b);
    for(let i=0;i<4;i++)code.put(0xa9,...w(frameBytes-1),0xa2,...w(cursor+i*frameBytes),
@@ -241,7 +276,22 @@ export function applyDeluxeFormationPhotos(input,base,project,drafts=project.cha
   }
  }
  const desc=[PHOTO_OBJECT,0x0c00,0xb000,0,24,0,40,0,0,0x29,0,0,0,0,0,0];for(let i=0;i<desc.length;i++)code.put(0xa9,...w(desc[i]),0x8f,...l(0x7e12c0+i*2));
- code.put(0x2b,...(splitArtwork?resumeNmi:[]),0xa5,0x26,0xaa,0x5c,...l(0x85b14d));
+ code.put(0x2b);
+ // Apply the offsets to cursor sprite frames, not to the native logical
+ // coordinates; right/left already traverse all six positions in order.
+ if(gradeCursorFrames){
+  for(const [i,frame] of gradeCursorFrames.entries()){
+   const next='cursorPosition'+i;
+   code.put(0xa5,0x44,0xc9,...w(i)).branch(0xd0,next);
+   for(const pointer of [0x47be,0x47da,0x47f6]){
+    code.put(0x8b,0xa9,23,0,0xa2,...w(frame),0xa0,...w(pointer+0x2000),0x54,0x7e,frame>>16,
+     0xa9,23,0,0xa2,...w(frame+24),0xa0,...w(pointer+0x4000),0x54,0x7e,frame>>16,0xab);
+   }
+   code.branch(0x80,'cursorPositionDone').label(next);
+  }
+  code.label('cursorPositionDone');
+ }
+ code.put(...(splitArtwork?resumeNmi:[]),0xa5,0x26,0xaa,0x5c,...l(0x85b14d));
  // Switching back to a native team restores the static tiles before the
  // original routine reloads the team-dependent body strips.
  code.label('native').put(0x0b,0xa9,0,0,0x5b,0xa9,restoreAt>>16,0,0x85,0,0xa9,...w(restoreAt),0xa2,...w(PHOTO_BYTES),0xa0,...w(PHOTO_VRAM),0x22,...l(0x808e37),0x2b).put(0xa5,0x26,0xaa,0x5c,...l(0x85afa4));

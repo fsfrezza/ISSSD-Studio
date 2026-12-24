@@ -74,7 +74,7 @@ test('painel de seleção: troca layout, navega e confirma, salva cores e restau
   layout.value='grade-destaque';layout.onchange();assert.equal(apply.hidden,false);
   const feedback=all(root).find(e=>e.className==='selection-apply-feedback');assert.match(feedback.textContent,/Ainda não aplicada/);
   gradeFailure=true;let running=apply.onclick();assert.equal(apply.disabled,true);assert.match(feedback.textContent,/Aguarde/);await running;assert.match(feedback.textContent,/screenOptions: teste/);assert.equal(feedback['data-kind'],'error');assert.equal(apply.disabled,false);
-  gradeFailure=false;await apply.onclick();assert.equal(gradeApplied.gridLabels,true);assert.equal(gradeApplied.mode,'mixed');assert.equal(feedback['data-kind'],'success');assert.match(feedback.textContent,/implementada no projeto/);assert.equal(apply.textContent,'Reaplicar na ROM');
+  gradeFailure=false;await apply.onclick();assert.equal(gradeApplied.gridLabels,true);assert.equal(gradeApplied.mode,'mixed');assert.equal(feedback['data-kind'],'success');assert.match(feedback.textContent,/implementação experimental preparada no projeto/);assert.equal(apply.textContent,'Reaplicar na ROM');
   layout.value='minimal-horizontal';layout.onchange();assert.equal(apply.hidden,true);
   assert.equal(project.changes.selectionLayoutApplied.gridLabels,true);
   const font=findField('Fonte');assert.equal(font.children.length,3);font.value='Century Gothic';font.onchange();assert.equal(project.changes.screenDesigns['05'].font,'Century Gothic');

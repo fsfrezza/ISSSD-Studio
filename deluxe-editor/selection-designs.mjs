@@ -161,7 +161,7 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
    // Give the browser a chance to paint the progress message before building.
    await new Promise(resolve=>setTimeout(resolve,0));
    await onApplyGrade({mode:'mixed',secondaryFlag:false,flagAboveCrest:true,nativeArtwork:false,gridLabels:true,designIdentity:d.identity});
-   onStatus('Grade com siglas aplicada ao projeto. Gere a ROM para testar.');
+   onStatus('Grade horizontal, siglas e paleta experimental preparadas. Gere a ROM para testar; fonte e demais elementos continuam nativos.');
   }catch(e){gradeError='Não foi possível implementar na ROM: '+e.message;onStatus(gradeError);}
   finally{applyingGrade=false;layout.disabled=false;identity.disabled=false;refresh();}
  });view.append(gradeFeedback);
@@ -188,8 +188,8 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
   const d=current(),effective=effectiveDesign(getProject().changes,'05'),native=d.layout==='original';const nativeChoice=selectionComposition(selectionLayout(getProject()));layout.value=native&&mountNative?(nativeChoice==='classic'?'original':nativeChoice):d.layout;grid.hidden=native;nativeHost.hidden=!native||!mountNative;custom.hidden=d.layout!=='personalizada';
   const grade=d.layout==='grade-destaque'&&!!onApplyGrade,applied=getProject().changes.selectionLayoutApplied,gradeApplied=grade&&applied?.gridLabels===true&&(applied.designIdentity??'auto')===d.identity;
   applyGrade.hidden=!grade;gradeFeedback.hidden=!grade;applyGrade.disabled=applyingGrade;applyGrade.textContent=applyingGrade?'Verificando ROM…':gradeApplied&&!gradeError?'Reaplicar na ROM':'Implementar na ROM (experimental)';
-  if(!applyingGrade)gradeMessage(gradeError?'error':gradeApplied?'success':'pending',gradeError??(gradeApplied?'✓ Grade com siglas implementada no projeto. Clique em Gerar ROM para baixar e testar.':'Ainda não aplicada à ROM. Clique em Implementar na ROM.'));
-  romNote.textContent=grade?(gradeApplied?'Grade com siglas aplicada. ':'')+'ROM experimental: mantém a grade 3 × 2, cursor, estatísticas e controles nativos. Cores, fontes e geometria da prévia ainda não são gravadas.':'Rascunho salvo no projeto; este layout ainda não é gravado na ROM.';
+  if(!applyingGrade)gradeMessage(gradeError?'error':gradeApplied?'success':'pending',gradeError??(gradeApplied?'✓ Grade horizontal e paleta parcial: implementação experimental preparada no projeto. Clique em Gerar ROM para testar.':'Ainda não aplicada à ROM. Clique em Implementar na ROM.'));
+  romNote.textContent=grade?(gradeApplied?'Grade horizontal com siglas preparada. ':'')+'ROM experimental: seis equipes em uma linha, cursor e identidade acompanhando a seleção; cores de fundo, contorno e barras parcialmente convertidas. A fonte, os textos, o painel superior e o rodapé ainda usam a geometria nativa. A prévia é o design-alvo, não a imagem real da ROM.':'Rascunho salvo no projeto; este layout ainda não é gravado na ROM.';
   theme.value=d.theme;theme.disabled=d.inherit;inherit.checked=d.inherit;identity.value=d.identity;font.value=d.font;size.value=d.size;shadow.checked=d.shadow;fit.value=d.fit;
   for(const [k,e] of Object.entries(colorInputs)){e.value=effective.palette[k];e.parentElement.hidden=(k==='selected'&&d.layout!=='grade-destaque')||(k==='shadow'&&!d.shadow);}
   syncPosition();
