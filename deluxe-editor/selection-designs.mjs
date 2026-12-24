@@ -150,12 +150,21 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
  view.append(make('small','Setas: equipe · L/R ou Page Up/Down: grupo · A/Enter: confirmar · B/Esc: cancelar.'));
  view.append(make('small','Estatísticas estimadas a partir dos atributos do elenco, em escala de 0 a 100. Não são a fórmula nativa da ROM.'));
  const romNote=make('p');view.append(romNote);
+ const gradeFeedback=make('p');gradeFeedback.className='selection-apply-feedback';gradeFeedback.setAttribute('role','status');gradeFeedback.setAttribute('aria-live','polite');
+ let applyingGrade=false,gradeError=null;
+ function gradeMessage(kind,message){gradeFeedback.setAttribute('data-kind',kind);gradeFeedback.textContent=message;}
  const applyGrade=button(view,'Implementar na ROM (experimental)',async()=>{
-  if(!onApplyGrade||current().layout!=='grade-destaque')return;
-  const d=current();applyGrade.disabled=true;onStatus('Verificando a grade com siglas na ROM…');
-  try{await onApplyGrade({mode:'mixed',secondaryFlag:false,flagAboveCrest:true,nativeArtwork:false,gridLabels:true,designIdentity:d.identity});onStatus('Grade com siglas aplicada ao projeto. Gere a ROM para testar.');refresh();}
-  catch(e){onStatus(e.message);}finally{applyGrade.disabled=false;}
- });
+  if(applyingGrade||!onApplyGrade||current().layout!=='grade-destaque')return;
+  const d=current();applyingGrade=true;gradeError=null;applyGrade.disabled=true;layout.disabled=true;identity.disabled=true;applyGrade.textContent='Verificando ROM…';
+  gradeMessage('progress','Verificando a grade com siglas e gerando uma ROM de teste em memória. Aguarde…');onStatus(gradeFeedback.textContent);
+  try{
+   // Give the browser a chance to paint the progress message before building.
+   await new Promise(resolve=>setTimeout(resolve,0));
+   await onApplyGrade({mode:'mixed',secondaryFlag:false,flagAboveCrest:true,nativeArtwork:false,gridLabels:true,designIdentity:d.identity});
+   onStatus('Grade com siglas aplicada ao projeto. Gere a ROM para testar.');
+  }catch(e){gradeError='Não foi possível implementar na ROM: '+e.message;onStatus(gradeError);}
+  finally{applyingGrade=false;layout.disabled=false;identity.disabled=false;refresh();}
+ });view.append(gradeFeedback);
  button(body,'Restaurar design nativo',()=>{resetScreenDesign(getProject().changes,'05');refresh();onStatus('Design experimental da seleção removido; opções nativas preservadas.');});
  let slot=teamSlot,hits=[],drag=null,image=null,imageSrc=null;
  const current=()=>screenDesign(getProject().changes,'05');
@@ -178,14 +187,16 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
  function refresh(){
   const d=current(),effective=effectiveDesign(getProject().changes,'05'),native=d.layout==='original';const nativeChoice=selectionComposition(selectionLayout(getProject()));layout.value=native&&mountNative?(nativeChoice==='classic'?'original':nativeChoice):d.layout;grid.hidden=native;nativeHost.hidden=!native||!mountNative;custom.hidden=d.layout!=='personalizada';
   const grade=d.layout==='grade-destaque'&&!!onApplyGrade,applied=getProject().changes.selectionLayoutApplied,gradeApplied=grade&&applied?.gridLabels===true&&(applied.designIdentity??'auto')===d.identity;
-  applyGrade.hidden=!grade;romNote.textContent=grade?(gradeApplied?'Grade com siglas aplicada. ':'')+'ROM experimental: mantém a grade 3 × 2, cursor, estatísticas e controles nativos. Cores, fontes e geometria da prévia ainda não são gravadas.':'Rascunho salvo no projeto; este layout ainda não é gravado na ROM.';
+  applyGrade.hidden=!grade;gradeFeedback.hidden=!grade;applyGrade.disabled=applyingGrade;applyGrade.textContent=applyingGrade?'Verificando ROM…':gradeApplied&&!gradeError?'Reaplicar na ROM':'Implementar na ROM (experimental)';
+  if(!applyingGrade)gradeMessage(gradeError?'error':gradeApplied?'success':'pending',gradeError??(gradeApplied?'✓ Grade com siglas implementada no projeto. Clique em Gerar ROM para baixar e testar.':'Ainda não aplicada à ROM. Clique em Implementar na ROM.'));
+  romNote.textContent=grade?(gradeApplied?'Grade com siglas aplicada. ':'')+'ROM experimental: mantém a grade 3 × 2, cursor, estatísticas e controles nativos. Cores, fontes e geometria da prévia ainda não são gravadas.':'Rascunho salvo no projeto; este layout ainda não é gravado na ROM.';
   theme.value=d.theme;theme.disabled=d.inherit;inherit.checked=d.inherit;identity.value=d.identity;font.value=d.font;size.value=d.size;shadow.checked=d.shadow;fit.value=d.fit;
   for(const [k,e] of Object.entries(colorInputs)){e.value=effective.palette[k];e.parentElement.hidden=(k==='selected'&&d.layout!=='grade-destaque')||(k==='shadow'&&!d.shadow);}
   syncPosition();
   if(imageSrc!==d.image){imageSrc=d.image;image=null;if(d.image){const img=new Image();img.onload=()=>{if(imageSrc===d.image){image=img;draw();}};img.onerror=()=>onStatus('Imagem de fundo inválida. Importe outra.');img.src=d.image;}}
   draw();
  }
- layout.onchange=()=>{const choice=layout.value;if(mountNative&&Object.hasOwn(nativeChoices,choice)){try{writeScreenDesign(getProject().changes,'05',{...current(),layout:'original'});nativeEditor.setChoice(nativeChoices[choice]);refresh();onStatus('Layout nativo selecionado. Implemente na ROM para aplicar.');}catch(e){onStatus(e.message);}}else update({layout:choice});};theme.onchange=()=>update({theme:theme.value});inherit.onchange=()=>update({inherit:inherit.checked});identity.onchange=()=>update({identity:identity.value});
+ layout.onchange=()=>{gradeError=null;const choice=layout.value;if(mountNative&&Object.hasOwn(nativeChoices,choice)){try{writeScreenDesign(getProject().changes,'05',{...current(),layout:'original'});nativeEditor.setChoice(nativeChoices[choice]);refresh();onStatus('Layout nativo selecionado. Implemente na ROM para aplicar.');}catch(e){onStatus(e.message);}}else update({layout:choice});};theme.onchange=()=>update({theme:theme.value});inherit.onchange=()=>update({inherit:inherit.checked});identity.onchange=()=>{gradeError=null;update({identity:identity.value});};
  font.onchange=()=>update({font:font.value});size.oninput=()=>update({size:Number(size.value)});shadow.onchange=()=>update({shadow:shadow.checked});fit.onchange=()=>update({fit:fit.value});
  for(const [k,e] of Object.entries(colorInputs))e.oninput=()=>update({colors:{...current().colors,[k]:e.value}});
  unlocked.onchange=draw;layer.onchange=syncPosition;align.onchange=()=>move({align:align.value});

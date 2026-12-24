@@ -131,7 +131,7 @@ $('load').onchange=async()=>{
 };
 const fileActions=installProjectFileActions({
  saveButton:$('save'),exportButton:$('export'),downloadLink:$('projectDownloadLink'),feedback:$('fileActionFeedback'),getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,prepareProject:ensureDeluxeTeamAbbreviations,onStatus:status,
- describeResult:(result,p)=>'ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(p.changes.structure?' Estrutura experimental: '+p.changes.structure.teams.length+' equipes; valide no emulador.':'')+(p.changes.titleComposer&&!p.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(Object.keys(DESIGN_SCREENS).some(id=>p.changes.screenDesigns?.[id]&&isExperimentalScreenLayout(id,p.changes.screenDesigns[id].layout))?' Os novos layouts são rascunhos de design e não foram aplicados à ROM.':'')
+ describeResult:(result,p)=>'ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(p.changes.structure?' Estrutura experimental: '+p.changes.structure.teams.length+' equipes; valide no emulador.':'')+(p.changes.titleComposer&&!p.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(p.changes.selectionLayoutApplied?.gridLabels?' Grade com siglas aplicada; teste no emulador.':'')+(Object.keys(DESIGN_SCREENS).some(id=>p.changes.screenDesigns?.[id]&&isExperimentalScreenLayout(id,p.changes.screenDesigns[id].layout)&&!(id==='05'&&p.changes.screenDesigns[id].layout==='grade-destaque'&&p.changes.selectionLayoutApplied?.gridLabels&&p.changes.selectionLayoutApplied.designIdentity===(p.changes.screenDesigns[id].identity??'auto')))?' Existem outros layouts de prévia não aplicados à ROM.':'')
 });
 
 
@@ -473,10 +473,11 @@ function renderSelectionScreen(){
  }
  async function applySelectionLayout(layout){
   const original=project,rom=file,signature=JSON.stringify(project.changes),next=structuredClone(project);
-  migrateScreenAdjustments(next.changes);next.changes.selectionLayoutApplied=layout;
+  migrateScreenAdjustments(next.changes,{strictLegacy:true});next.changes.selectionLayoutApplied=layout;
   await buildDeluxeProject(rom,next);
   if(project!==original||file!==rom||JSON.stringify(project.changes)!==signature)throw Error('O projeto mudou durante a verificação. Aplique novamente.');
   project.changes.screenAdjustments=next.changes.screenAdjustments;
+  if(!Object.hasOwn(next.changes,'screenOptions'))delete project.changes.screenOptions;
   project.changes.selectionLayoutApplied=layout;
  }
  installSelectionDesignEditor(previewHost,{

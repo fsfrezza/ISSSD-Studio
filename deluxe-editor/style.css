@@ -201,3 +201,9 @@
 .unified-design-grid{grid-template-columns:1fr;margin-bottom:12px}
 .unified-design-grid>div{gap:8px}
 .unified-design-controls .design-grid label{margin-bottom:0}
+
+.selection-apply-feedback{border:1px solid #cfd8e6;border-radius:7px;padding:10px 12px;overflow-wrap:anywhere;font-weight:600;font-size:13px;line-height:1.45}
+.selection-apply-feedback[data-kind=progress]{background:#edf3fc;border-color:#93b4ff;color:#1d4ed8}
+.selection-apply-feedback[data-kind=success]{background:#ecfdf5;border-color:#86d6af;color:#166534}
+.selection-apply-feedback[data-kind=error]{background:#fff1f2;border-color:#f3a4ab;color:#991b1b}
+.selection-apply-feedback[data-kind=pending]{background:#fff9e7;border-color:#e8d399;color:#70510a}
