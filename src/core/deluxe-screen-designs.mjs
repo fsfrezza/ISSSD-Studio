@@ -26,7 +26,8 @@ const LAYOUT_MIGRATION = {'01':{lateral:'lista',cartoes:'duas-colunas',classico:
 function supportedLayout(id,layout){const m=LAYOUT_MIGRATION[id];return m&&Object.hasOwn(m,layout)?m[layout]:layout;}
 export const MENU_NATIVE_LAYOUTS=['original','optimized'];
 export function isExperimentalScreenLayout(id,layout){return layout!=='original'&&!(['01','02'].includes(id)&&layout==='optimized');}
-export function screenDesign(changes,id){const nativeDefault=id==='01'&&changes?.mainMenu||id==='02'&&(changes?.menuTexts?.['game-type-native']||changes?.buttonLabels)?'optimized':'original';const d={...DESIGN_DEFAULT,layout:nativeDefault,...changes?.screenDesigns?.[id]};return {...d,...(id==='05'?{identity:'auto',...changes?.screenDesigns?.[id]}:{}),layout:supportedLayout(id,d.layout)};}
+export const GRADE_COMPOSITIONS=Object.freeze({'crest-flag':'Escudo no destaque · bandeiras na grade','flag-flag':'Bandeira no destaque · bandeiras na grade','flag-crest':'Bandeira no destaque · escudos na grade','crest-crest':'Escudo no destaque · escudos na grade'});
+export function screenDesign(changes,id){const nativeDefault=id==='01'&&changes?.mainMenu||id==='02'&&(changes?.menuTexts?.['game-type-native']||changes?.buttonLabels)?'optimized':'original';const d={...DESIGN_DEFAULT,layout:nativeDefault,...changes?.screenDesigns?.[id]};return {...d,...(id==='05'?{identity:'auto',...changes?.screenDesigns?.[id],...(d.layout==='grade-destaque'?{gradeComposition:changes?.screenDesigns?.[id]?.gradeComposition??'crest-flag'}:{})}:{}),layout:supportedLayout(id,d.layout)};}
 export function effectiveDesign(changes,id){
  const d=screenDesign(changes,id), root=screenDesign(changes,'01'), inherit=id!=='01'&&d.inherit;
  const theme=inherit?root.theme:d.theme;
@@ -45,7 +46,8 @@ export function validateScreenDesigns(value){
  if(!obj(value))throw Error('Design de telas: objeto inválido.');
  for(const [id,d] of Object.entries(value)){
   const s=Object.hasOwn(DESIGN_SCREENS,id)?DESIGN_SCREENS[id]:Object.hasOwn(RETIRED_DESIGNS,id)?RETIRED_DESIGNS[id]:null;if(!s||!obj(d))throw Error('Design de tela desconhecido: '+id);
-  if(Object.keys(d).some(k=>!Object.hasOwn(DESIGN_DEFAULT,k)&&!(id==='05'&&k==='identity')))throw Error('Campo de design desconhecido.');
+  if(Object.keys(d).some(k=>!Object.hasOwn(DESIGN_DEFAULT,k)&&!(id==='05'&&['identity','gradeComposition'].includes(k))))throw Error('Campo de design desconhecido.');
+  if(id==='05'&&d.gradeComposition!==undefined&&!Object.hasOwn(GRADE_COMPOSITIONS,d.gradeComposition))throw Error('Composição da grade inválida.');
   if(id==='05'&&d.identity!==undefined&&!['auto','flag','crest'].includes(d.identity))throw Error('Identidade de equipe inválida.');
   if(!['original','personalizada',...(['01','02'].includes(id)?['optimized']:[]),...s.layouts].includes(supportedLayout(id,d.layout))||!Object.hasOwn(DESIGN_PALETTES,d.theme))throw Error('Layout ou tema inválido.');
   if(typeof d.inherit!=='boolean'||typeof d.shadow!=='boolean'||!['contain','cover','stretch'].includes(d.fit)||!DESIGN_FONT_VALUES.includes(d.font)||!Number.isInteger(d.size)||d.size<70||d.size>140)throw Error('Configuração visual inválida.');

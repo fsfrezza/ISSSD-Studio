@@ -6,7 +6,7 @@ import {DESIGN_SCREENS,validateScreenDesigns,isExperimentalScreenLayout} from '.
 import {automaticTeamAbbreviation,explicitTeamAbbreviation,setTeamAbbreviation,ensureDeluxeTeamAbbreviations,preserveNativeTeamAbbreviations,validateNativeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
 import {appendTeamPixelEditors,appendTeamPhotoEditor} from './team-pixels.mjs';
 import {renderSelectionLayoutEditor} from './selection-layout.mjs';
-import {selectionGradeArtwork} from '../src/core/deluxe-selection-runtime.mjs';
+import {gradeAreaArtwork} from '../src/core/deluxe-selection-runtime.mjs';
 import {installSelectionDesignEditor} from './selection-designs.mjs';
 import {renderOverview,adjacentTeam} from './overview.mjs';
 import {installRosterTools} from './roster-tools.mjs';
@@ -484,7 +484,7 @@ function renderSelectionScreen(){
  }
  installSelectionDesignEditor(previewHost,{
      getProject:()=>project,groups,teamSlot:team,getFlag,
-     getGradeArtwork:(slot,d)=>getArtwork(selectionGradeArtwork(base,{...project,changes:{...project.changes,selectionLayoutApplied:{...project.changes.selectionLayoutApplied,designIdentity:d.identity}}},slot)),
+     getGradeArtwork:(slot,d,area)=>getArtwork(gradeAreaArtwork(base,project,slot,d.gradeComposition??'crest-flag',area)),
      getPlayers:slot=>Array.from({length:20},(_,i)=>readDeluxePlayer(playerBase(),slot,i,project.changes.players)),
      onSelectTeam,onStatus:status,onApplyGrade:applySelectionLayout,
      mountNative:nativeHost=>renderSelectionLayoutEditor(nativeHost,{

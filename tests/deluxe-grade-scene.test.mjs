@@ -79,3 +79,24 @@ test('grade explicit flag overrides crest-only preference without editing the te
  p.changes.selectionLayoutApplied.designIdentity='crest';
  assert.equal(selectionGradeArtwork(rom,p,slot),crest);
 });
+
+test('grade composition separates the two areas and preserves custom HD assets',{skip:!process.env.ISSSD_DELUXE_ROM},async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {createDeluxeProject}=await import('../src/core/deluxe-project.mjs');
+ const {gradeAreaArtwork,gradeCrestArtwork}=await import('../src/core/deluxe-selection-runtime.mjs');
+ const {deluxeTeamIdentity}=await import('../src/core/deluxe-team-identity.mjs');
+ const {encodeIdentityRgba,validateIdentityAssets}=await import('../src/core/deluxe-identity-assets.mjs');
+ const rom=new Uint8Array(readFileSync(process.env.ISSSD_DELUXE_ROM)),p=await createDeluxeProject(rom),slot=0,id=deluxeTeamIdentity(slot,p.changes.structure).plusId;
+ const asset=(w,h)=>encodeIdentityRgba(Uint8Array.from({length:w*h*4},(_,i)=>i%4===3?255:i%4===0?255:0),w,h);
+ const gradeCrest=asset(64,64),gradeFlag=asset(72,48);
+ p.changes.identityAssets={enabled:true,teams:{[id]:{useCrest:false,useFlag:true,gradeCrest,gradeFlag}}};
+ validateIdentityAssets(p.changes.identityAssets);
+ assert.equal(gradeAreaArtwork(rom,p,slot,'crest-flag','highlight'),gradeCrest);
+ assert.equal(gradeAreaArtwork(rom,p,slot,'crest-flag','grid'),gradeFlag);
+ assert.equal(gradeAreaArtwork(rom,p,slot,'flag-crest','highlight'),gradeFlag);
+ assert.equal(gradeAreaArtwork(rom,p,slot,'flag-crest','grid'),gradeCrest);
+ assert.equal(gradeCrestArtwork({},0).width,32);
+ assert.equal(gradeCrestArtwork({},59),null);
+ assert.equal(screenDesign({screenDesigns:{'05':{layout:'grade-destaque',identity:'flag'}}},'05').gradeComposition,'crest-flag');
+ assert.throws(()=>validateIdentityAssets({teams:{[id]:{gradeCrest:{...gradeCrest,width:63}}}}));
+});

@@ -3,7 +3,7 @@
 import {renderSelectionDesign,teamSectorRatings} from './deluxe-grade-renderer.mjs';
 import {effectiveDesign} from './deluxe-screen-designs.mjs';
 import {deluxeGroupView} from './deluxe-team-identity.mjs';
-import {selectionGradeArtwork} from './deluxe-selection-runtime.mjs';
+import {gradeAreaArtwork} from './deluxe-selection-runtime.mjs';
 import {readDeluxePlayer} from './deluxe-players.mjs';
 import {PLUS_MAIN_MENU_GLYPHS as GLYPHS} from './plus-main-menu-renderer.mjs';
 
@@ -43,23 +43,24 @@ function makeArtwork(source,createCanvas){
 export function gradeFramePixels(base,playerBase,project,group,team,{canvasFactory}={}){
  const createCanvas=canvasFactory??null;
  const d={...effectiveDesign(project.changes,'05'),layout:'grade-destaque'};
- const applied={...project,changes:{...project.changes,selectionLayoutApplied:{...project.changes.selectionLayoutApplied,designIdentity:d.identity??'auto'}}};
- const sources=group.teams.map(t=>selectionGradeArtwork(base,applied,t.projectSlot));
- const idx=group.teams.indexOf(team);
+ const composition=d.gradeComposition??'crest-flag';
+ const sources=group.teams.map(t=>gradeAreaArtwork(base,project,t.projectSlot,composition,'grid'));
+ const mainSource=gradeAreaArtwork(base,project,team.projectSlot,composition,'highlight');
  const ctx=createCanvas?createCanvas(W,H).getContext('2d'):rasterCanvas();
  ctx.imageSmoothingEnabled=false;
  const artwork=sources.map(s=>makeArtwork(s,createCanvas));
  const ratings=teamSectorRatings(Array.from({length:20},(_,i)=>readDeluxePlayer(playerBase,team.projectSlot,i,project.changes.players)));
- renderSelectionDesign(ctx,{group,team,ratings,footer:'A: CONFIRMAR  B: CANCELAR'},d,{artwork:artwork[idx],getArtwork:t=>artwork[group.teams.indexOf(t)],createTextCanvas:createCanvas});
- return {rgba:ctx.getImageData(0,0,W,H).data,sources,design:d};
+ renderSelectionDesign(ctx,{group,team,ratings,footer:'A: CONFIRMAR  B: CANCELAR'},d,{artwork:makeArtwork(mainSource,createCanvas),getArtwork:t=>artwork[group.teams.indexOf(t)],createTextCanvas:createCanvas});
+ return {rgba:ctx.getImageData(0,0,W,H).data,sources,mainSource,design:d};
 }
-export function encodeGradeFrame({rgba,sources,design}){
+export function encodeGradeFrame({rgba,sources,mainSource,design}){
  const common=unique(PALETTE_KEYS.map(k=>hex555(design.palette[k])));
  // Reserve index zero for the backdrop, and at least a few art colours in each
  // of the six identity palettes. Each 8×8 tile chooses its best palette.
  const palettes=[common.slice(0,15)];
- for(const s of sources){const counts=new Map();for(const i of s.pixels)if(i){const c=s.colors[i];counts.set(c,(counts.get(c)??0)+1);}
+ for(const s of sources.slice(0,mainSource?6:7)){const counts=new Map();for(const i of s.pixels)if(i){const c=s.colors[i];counts.set(c,(counts.get(c)??0)+1);}
   palettes.push(unique([...['background','header','panel','border','accent','text','selected'].map(k=>hex555(design.palette[k])),...[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0])]).slice(0,15));}
+ if(mainSource){const counts=new Map();for(const i of mainSource.pixels)if(i){const c=mainSource.colors[i];counts.set(c,(counts.get(c)??0)+1);}palettes.push(unique([hex555(design.palette.background),...[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0])]).slice(0,15));}
  while(palettes.length<8)palettes.push(common.slice(0,15));
  const paletteWords=palettes.flatMap(p=>[common[0],...p,...Array(15-p.length).fill(common[0])]);
  const nearest=palettes.map(p=>{const memo=new Map();return v=>{if(!memo.has(v)){let best=0,err=Infinity;p.forEach((c,i)=>{const e=dist(c,v);if(e<err){best=i;err=e;}});memo.set(v,[best+1,err]);}return memo.get(v);};});

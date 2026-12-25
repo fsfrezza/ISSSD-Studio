@@ -112,10 +112,10 @@ export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getAr
  label('group',model.group.name,grade?{size:14}:{},184,p.title);label('title',model.team.name,grade?{size:17}:{},220,p.title);
  const layout=d.layout;
  if(layout==='grade-destaque'){
-  picture('identity',artwork,{x:55,y:92,size:76});SECTORS.forEach(([k,t],i)=>stat(k,t,model.ratings[k],{x:174,y:71+i*14,width:110,size:12}));
+  picture('identity',artwork,{x:55,y:91,size:artwork&&artwork.width===artwork.height?64:76});SECTORS.forEach(([k,t],i)=>stat(k,t,model.ratings[k],{x:174,y:71+i*14,width:110,size:12}));
   const n=model.group.teams.length,w=Math.min(40,240/n),x0=(256-n*w)/2;
   model.group.teams.forEach((t,i)=>{const x=x0+i*w;rect(x,128,w-1,52,t.projectSlot===model.team.projectSlot?p.accent:p.panel,p.border);
-   const art=getArtwork(t);if(art&&art.width>0&&art.height>0){const r=Math.min(24/art.width,24/art.height);ctx.drawImage(art,Math.round(x+(w-art.width*r)/2),Math.round(132+(24-art.height*r)/2),Math.round(art.width*r),Math.round(art.height*r));}
+   const art=getArtwork(t);if(art&&art.width>0&&art.height>0){const square=art.width===art.height,limit=square?16:24,r=Math.min(limit/art.width,limit/art.height);const ax=Math.round(x+(w-art.width*r)/2);ctx.drawImage(art,ax,Math.round(132+(24-art.height*r)/2),Math.round(art.width*r),Math.round(art.height*r));}
    ctx.font=fontSpec(clamp(Math.round(12*d.size/100),7,14));ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=t.projectSlot===model.team.projectSlot?p.selected:p.text;fillText(deluxeTeamAbbreviation(t),x+w/2,166,w-5);register('team-'+i,x+1,127,w-2,53,t.projectSlot);
   });
  }else if(layout==='minimal-horizontal'){

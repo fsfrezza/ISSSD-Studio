@@ -1,3 +1,4 @@
+import {GRADE_COMPOSITIONS} from './deluxe-screen-designs.mjs';
 import {deluxeNationalArtwork} from './deluxe-national-artwork.mjs';
 import {identityEntry,identityPreviewChoice,identitySettings} from './deluxe-identity-assets.mjs';
 import {deluxeTeamFlag} from './deluxe-team-preview.mjs';
@@ -46,6 +47,26 @@ export function selectionGradeArtwork(base,project,slot){
  if(requested==='crest'&&crest)return crest;
  const choice=identityPreviewChoice({useCrest:entry?.useCrest,useFlag:entry?.useFlag,hasCrest:!!crest,requested:requested==='auto'?selectionArtworkChoice(changes,plusId):requested});
  return choice==='crest'&&crest?crest:deluxeTeamFlag(base,project,slot);
+}
+
+// Uniform grade artwork: the area, not a team preference, determines its
+// type. A missing crest uses an original neutral shield instead of a flag.
+export function gradeCrestArtwork(changes,id){
+ const entry=changes.identityAssets?.enabled===false?null:identityEntry(changes,id);
+ return entry?.gradeCrest??entry?.crest??deluxeNationalArtwork(id,'crest')??null;
+}
+function neutralGradeShield(){
+ const width=32,height=32,pixels=Array(width*height).fill(0);
+ for(let y=3;y<29;y++){const inset=y<16?0:Math.floor((y-16)/2);for(let x=5+inset;x<27-inset;x++){const border=y===3||y===28||x===5+inset||x===26-inset;pixels[y*width+x]=border?1:2;}}
+ return {width,height,colors:[0,0x56b5,0x294a],pixels};
+}
+export function gradeAreaArtwork(base,project,slot,composition='crest-flag',area='highlight'){
+ if(!Object.hasOwn(GRADE_COMPOSITIONS,composition))throw Error('Composição da grade inválida');
+ const {changes}=project,{plusId}=deluxeTeamIdentity(slot,changes.structure);
+ const kind=composition.split('-')[area==='grid'?1:0];
+ if(kind==='crest')return gradeCrestArtwork(changes,plusId)??neutralGradeShield();
+ const entry=changes.identityAssets?.enabled===false?null:identityEntry(changes,plusId);
+ return entry?.gradeFlag??deluxeTeamFlag(base,project,slot);
 }
 
 export function selectionGridCrest(changes,id,layout){
