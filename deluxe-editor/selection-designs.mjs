@@ -115,6 +115,8 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
   applyGrade.hidden=!grade;gradeFeedback.hidden=!grade;applyGrade.disabled=applyingGrade;applyGrade.textContent=applyingGrade?'Verificando ROM…':gradeApplied&&!gradeError?'Reaplicar na ROM':'Implementar na ROM (experimental)';
   if(!applyingGrade)gradeMessage(gradeError?'error':gradeApplied?'success':'pending',gradeError??(gradeApplied?'✓ Grade completa: implementação experimental preparada no projeto. Clique em Gerar ROM para testar.':'Ainda não aplicada à ROM. Clique em Implementar na ROM.'));
   romNote.textContent=grade?(gradeApplied?'Grade horizontal com siglas preparada. ':'')+'ROM experimental: composição completa, identidade, navegação, textos, fonte instalada e cores convertidos para a resolução e paletas do SNES. Valide no emulador.':'Rascunho salvo no projeto; este layout ainda não é gravado na ROM.';
+  const gradeIdentity=d.layout==='grade-destaque';
+  for(const option of identity.children){if(option.value==='flag')option.textContent=gradeIdentity?'Bandeira (nesta tela)':'Bandeira (ou escudo disponível)';if(option.value==='crest')option.textContent=gradeIdentity?'Escudo (se disponível)':'Escudo (ou bandeira disponível)';}
   theme.value=d.theme;theme.disabled=d.inherit;inherit.checked=d.inherit;identity.value=d.identity;font.value=d.font;size.value=d.size;shadow.checked=d.shadow;fit.value=d.fit;
   for(const [k,e] of Object.entries(colorInputs)){e.value=effective.palette[k];e.parentElement.hidden=(k==='selected'&&d.layout!=='grade-destaque')||(k==='shadow'&&!d.shadow);}
   syncPosition();

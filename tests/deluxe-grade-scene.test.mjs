@@ -46,3 +46,36 @@ test('native text coverage produces solid pixels with exact design color',()=>{
  assert.equal(snapGradeTextMask(image,'#a1b2c3'),image);
  assert.deepEqual([...image.data],[161,178,195,0,161,178,195,0,161,178,195,255,161,178,195,255,161,178,195,255]);
 });
+
+test('small statistics use stable integer-pixel glyphs and aligned digits',async()=>{
+ const {drawGradeDataText}=await import('../src/core/deluxe-grade-renderer.mjs');
+ for(const size of [8,12,14]){
+  const pixels=[],ctx={fillRect:(...args)=>pixels.push(args)};
+  assert.equal(drawGradeDataText(ctx,'59',234,72,{size,align:'right',color:'#ffffff'}),true);
+  assert.ok(pixels.every(([x,y,w,h])=>Number.isInteger(x)&&Number.isInteger(y)&&w===1&&h===1));
+  assert.ok(pixels.every(([x])=>x>=223&&x<234));
+  assert.ok(pixels.some(([x])=>x===233));
+  assert.equal(ctx.fillStyle,'#ffffff');
+  assert.equal(drawGradeDataText(ctx,'GK',120,72,{size,color:'#abcdef'}),true);
+ }
+});
+
+test('grade explicit flag overrides crest-only preference without editing the team',{skip:!process.env.ISSSD_DELUXE_ROM},async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {selectionGradeArtwork}=await import('../src/core/deluxe-selection-runtime.mjs');
+ const {deluxeTeamFlag}=await import('../src/core/deluxe-team-preview.mjs');
+ const {createDeluxeProject}=await import('../src/core/deluxe-project.mjs');
+ const {deluxeTeamIdentity}=await import('../src/core/deluxe-team-identity.mjs');
+ const rom=new Uint8Array(readFileSync(process.env.ISSSD_DELUXE_ROM));
+ const p=await createDeluxeProject(rom),slot=0,id=deluxeTeamIdentity(slot,p.changes.structure).plusId;
+ const crest={width:32,height:32,colors:[0,31],pixels:Array(1024).fill(1)};
+ p.changes.identityAssets={enabled:true,teams:{[id]:{useFlag:false,useCrest:true,crest}}};
+ p.changes.selectionLayoutApplied={mode:'mixed',secondaryFlag:false,flagAboveCrest:true,gridLabels:true,designIdentity:'auto'};
+ assert.equal(selectionGradeArtwork(rom,p,slot),crest);
+ const saved=JSON.stringify(p.changes.identityAssets);
+ p.changes.selectionLayoutApplied.designIdentity='flag';
+ assert.deepEqual(selectionGradeArtwork(rom,p,slot),deluxeTeamFlag(rom,p,slot));
+ assert.equal(JSON.stringify(p.changes.identityAssets),saved);
+ p.changes.selectionLayoutApplied.designIdentity='crest';
+ assert.equal(selectionGradeArtwork(rom,p,slot),crest);
+});

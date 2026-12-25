@@ -46,6 +46,31 @@ function crispGradeText(ctx,createCanvas){
   ctx.drawImage(mask,x0,y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);
  };
 }
+// Native-size data glyphs: deliberately drawn on a 5 × 9 grid instead of
+// thresholding tiny outline-font glyphs. Every stroke is an integer pixel.
+const DATA_GLYPHS=Object.freeze({
+ '0':[14,17,17,17,17,17,17,17,14],'1':[4,12,4,4,4,4,4,4,14],
+ '2':[14,17,1,1,2,4,8,16,31],'3':[30,1,1,1,14,1,1,1,30],
+ '4':[2,6,10,10,18,31,2,2,2],'5':[31,16,16,16,30,1,1,1,30],
+ '6':[14,16,16,16,30,17,17,17,14],'7':[31,1,2,2,4,4,8,8,8],
+ '8':[14,17,17,17,14,17,17,17,14],'9':[14,17,17,17,15,1,1,1,14],
+ G:[14,17,16,16,19,17,17,17,14],K:[17,18,20,24,16,24,20,18,17],
+ D:[30,17,17,17,17,17,17,17,30],F:[31,16,16,16,30,16,16,16,16],
+ M:[17,27,21,21,17,17,17,17,17],W:[17,17,17,17,17,21,21,27,17],
+ '—':[0,0,0,0,31,0,0,0,0],
+});
+export function drawGradeDataText(ctx,value,x,y,{size=12,align='left',color}={}){
+ const glyphs=[...String(value)].map(c=>DATA_GLYPHS[c]);
+ if(!glyphs.length||glyphs.some(g=>!g))return false;
+ const h=size<=10?7:size>=14?11:9;
+ // Only duplicate vertical stem rows for the larger font; horizontal
+ // strokes stay single-pixel and the counters stay open at every size.
+ const rows=h===7?[0,1,3,4,5,7,8]:h===11?[0,1,1,2,3,4,5,6,7,7,8]:[0,1,2,3,4,5,6,7,8];
+ const width=glyphs.length*6-1,left=Math.round(x-(align==='right'?width:align==='center'?width/2:0)),top=Math.round(y-h/2);
+ ctx.fillStyle=color;
+ glyphs.forEach((g,i)=>rows.forEach((r,j)=>{for(let k=0;k<5;k++)if(g[r]&(16>>k))ctx.fillRect(left+i*6+k,top+j,1,1);}));
+ return true;
+}
 export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getArtwork=()=>null,createTextCanvas=null}={}){
  const p=d.palette,custom=d.layout==='personalizada',grade=d.layout==='grade-destaque',hits=[];
  const fillText=grade?crispGradeText(ctx,createTextCanvas):ctx.fillText.bind(ctx);
@@ -68,8 +93,8 @@ export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getAr
  }
  function stat(key,name,value,over={}){
   const q=pos(key,over),w=over.width??120,h=clamp(Math.round(q.size*d.size/100),6,14),x=q.x-(q.align==='center'?w/2:q.align==='right'?w:0),y=q.y;
-  ctx.font='bold '+h+'px '+designFontFamily(d.font);ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle=p.text;fillText(name,x,y,25);
-  rect(x+25,y-4,w-48,8,p.panel,p.border);if(value!==null&&value!==undefined)rect(x+26,y-3,Math.round((w-50)*clamp(value,0,100)/100),6,p[key]);ctx.textAlign='right';ctx.fillStyle=p.text;fillText(value==null?'—':String(value),x+w,y,23);register(key,x,y-h/2,w,h+2);
+  ctx.font='bold '+h+'px '+designFontFamily(d.font);ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle=p.text;if(!grade||!drawGradeDataText(ctx,name,x,y,{size:h,align:'left',color:p.text}))fillText(name,x,y,25);
+  rect(x+25,y-4,w-48,8,p.panel,p.border);if(value!==null&&value!==undefined)rect(x+26,y-3,Math.round((w-50)*clamp(value,0,100)/100),6,p[key]);ctx.textAlign='right';ctx.fillStyle=p.text;const number=value==null?'—':String(value);if(!grade||!drawGradeDataText(ctx,number,x+w,y,{size:h,align:'right',color:p.text}))fillText(number,x+w,y,23);register(key,x,y-h/2,w,h+2);
  }
  function control(key,txt,x,y,w,h){
   rect(x,y,w,h,p.header,p.border);ctx.font='bold 11px '+designFontFamily(d.font);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=p.icon;

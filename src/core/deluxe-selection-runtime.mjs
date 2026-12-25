@@ -39,7 +39,11 @@ export function selectionGradeArtwork(base,project,slot){
  const {changes}=project,layout=changes.selectionLayoutApplied;
  const {plusId}=deluxeTeamIdentity(slot,changes.structure);
  const entry=changes.identityAssets?.enabled===false?null:identityEntry(changes,plusId);
- const crest=entry?.crest,requested=layout.designIdentity??'auto';
+ const crest=entry?.crest,requested=layout?.designIdentity??'auto';
+ // An explicit screen-level choice overrides team-wide display permissions
+ // for this screen only. Auto continues to honor the stored preferences.
+ if(requested==='flag')return deluxeTeamFlag(base,project,slot);
+ if(requested==='crest'&&crest)return crest;
  const choice=identityPreviewChoice({useCrest:entry?.useCrest,useFlag:entry?.useFlag,hasCrest:!!crest,requested:requested==='auto'?selectionArtworkChoice(changes,plusId):requested});
  return choice==='crest'&&crest?crest:deluxeTeamFlag(base,project,slot);
 }
