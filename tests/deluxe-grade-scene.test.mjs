@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {encodeGradeFrame,GRADE_TILE_SLOTS} from '../src/core/deluxe-grade-scene.mjs';
+import {snapGradeTextMask} from '../src/core/deluxe-grade-renderer.mjs';
 import {effectiveDesign,screenDesign} from '../src/core/deluxe-screen-designs.mjs';
 
 test('grade scene converts custom colors into valid SNES 4bpp tiles and palette',()=>{
@@ -14,7 +15,7 @@ test('grade scene converts custom colors into valid SNES 4bpp tiles and palette'
 });
 
 test('double page atlas preserves pixels and reserves only the new SRAM tail',async()=>{
- const {prepareGradePages,GRADE_PAGES,GRADE_SRAM_SIZE,GRADE_NAVIGATION_TASKS}=await import('../src/core/deluxe-grade-runtime.mjs');
+ const {prepareGradePages,GRADE_PAGES,GRADE_SRAM_SIZE,GRADE_NAVIGATION_TASKS,GRADE_ENTRY_TASK}=await import('../src/core/deluxe-grade-runtime.mjs');
  const design=effectiveDesign({screenDesigns:{'05':{...screenDesign({},'05'),layout:'grade-destaque'}}},'05');
  const make=flip=>{const rgba=new Uint8ClampedArray(256*224*4);for(let y=0;y<224;y++)for(let x=0;x<256;x++){const a=(y*256+x)*4;rgba.set((flip?7-x%8:x%8)<y%8?[255,255,255,255]:[0,0,0,255],a);}return encodeGradeFrame({rgba,sources:[],design});};
  const frames=[make(false),make(true)],prepared=prepareGradePages(frames);
@@ -36,4 +37,12 @@ test('double page atlas preserves pixels and reserves only the new SRAM tail',as
  assert.deepEqual(GRADE_PAGES.map(p=>[p.backup,p.backup+0x3000]),[[8192,20480],[20480,32768]]);
  assert.ok([0xacc4,0xae30,0xad13,0xad1c,0xabe1,0xadf1,0x86dd].every(t=>GRADE_NAVIGATION_TASKS.includes(t)));
  assert.ok(!GRADE_NAVIGATION_TASKS.includes(0xadb0));
+ assert.equal(GRADE_ENTRY_TASK,0xacbc);
+ assert.ok(GRADE_NAVIGATION_TASKS.includes(GRADE_ENTRY_TASK));
+});
+
+test('native text coverage produces solid pixels with exact design color',()=>{
+ const image={data:new Uint8ClampedArray([0,0,0,0,255,255,255,111,255,255,255,112,255,255,255,200,255,255,255,255])};
+ assert.equal(snapGradeTextMask(image,'#a1b2c3'),image);
+ assert.deepEqual([...image.data],[161,178,195,0,161,178,195,0,161,178,195,255,161,178,195,255,161,178,195,255]);
 });

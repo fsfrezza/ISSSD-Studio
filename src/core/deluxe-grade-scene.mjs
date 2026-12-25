@@ -50,7 +50,7 @@ export function gradeFramePixels(base,playerBase,project,group,team,{canvasFacto
  ctx.imageSmoothingEnabled=false;
  const artwork=sources.map(s=>makeArtwork(s,createCanvas));
  const ratings=teamSectorRatings(Array.from({length:20},(_,i)=>readDeluxePlayer(playerBase,team.projectSlot,i,project.changes.players)));
- renderSelectionDesign(ctx,{group,team,ratings,footer:'A: CONFIRMAR  B: CANCELAR'},d,{artwork:artwork[idx],getArtwork:t=>artwork[group.teams.indexOf(t)]});
+ renderSelectionDesign(ctx,{group,team,ratings,footer:'A: CONFIRMAR  B: CANCELAR'},d,{artwork:artwork[idx],getArtwork:t=>artwork[group.teams.indexOf(t)],createTextCanvas:createCanvas});
  return {rgba:ctx.getImageData(0,0,W,H).data,sources,design:d};
 }
 export function encodeGradeFrame({rgba,sources,design}){

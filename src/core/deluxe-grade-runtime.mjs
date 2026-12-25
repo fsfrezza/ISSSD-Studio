@@ -6,6 +6,8 @@ class Code{constructor(){this.b=[];this.labels={};this.refs=[];}put(...b){this.b
 // The first 8 KiB (password save and gameplay rule state) are never touched.
 export const GRADE_PAGES=Object.freeze([{tiles:0x2000,map:0x1800,backup:0x2000},{tiles:0x5000,map:0x1c00,backup:0x5000}]);
 export const GRADE_SRAM_SIZE=5; // 32 KiB, 24 KiB of temporary graphics after existing 8 KiB.
+// Last native setup task, before it starts the visible fade-in.
+export const GRADE_ENTRY_TASK=0xacbc;
 export const GRADE_NAVIGATION_TASKS=Object.freeze([0xacc4,0xae30,0xad13,0xad1c,0xabe1,0xabfb,0xac04,0xac0d,0xacaa,0xacb3,0xacbc,0xad8d,0xadeb,0xadf1,0x86dd]);
 const active=0x7e1f16,ptr=0x7e1f12,bank=0x7e1f14,shown=0x7e1f10,page=0x7e1f18,target=0x7e1f1a,offset=0x7e1f1c,limit=0x7e1f1e,stop=0x7e1f20,dest=0x7e1f22,magic=0x5347;
 const startRecord=12;
@@ -79,7 +81,7 @@ export function applyDeluxeGradeScene(input,base,playerBase,project,options){
  c.put(0x22,...l(0xa4b741),0x08,0xc2,0x30,0x48,0xda,0x5a,0x8b,0x0b,0xa9,0,0,0x5b,0x4b,0xab);
  lda(active);cmp(magic);c.branch(0xf0,'already');
  lda(0x7e153a);cmp(0x85);c.branch(0xd0,'end');
- lda(0x7e1538);cmp(0xacc4);c.branch(0xd0,'end');
+ lda(0x7e1538);cmp(GRADE_ENTRY_TASK);c.branch(0xf0,'enter');cmp(0xacc4);c.branch(0xd0,'end');c.label('enter');
  lda(0x7e1526);cmp(frames.length*2);c.branch(0xb0,'end');
  // First entry may occur during the native fade. No original graphic is
  // discarded: save the two static native ranges before touching either.

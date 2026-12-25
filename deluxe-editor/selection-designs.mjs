@@ -103,7 +103,7 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
   let group=g.find(v=>v.teams.some(t=>t.projectSlot===slot));if(!group){group=g[0];slot=group?.teams[0].projectSlot??null;}
   if(!group){ctx.clearRect(0,0,256,224);hits=[];live.textContent='Nenhum grupo disponível.';return;}
   const team=group.teams.find(t=>t.projectSlot===slot);let ratings;try{ratings=teamSectorRatings(getPlayers(slot));}catch{ratings={gk:null,df:null,mf:null,fw:null};}
-  hits=renderSelectionDesign(ctx,{group,team,ratings,footer:'A: CONFIRMAR  B: CANCELAR'},d,{image,artwork:artwork(team,d),getArtwork:t=>artwork(t,d)});
+  hits=renderSelectionDesign(ctx,{group,team,ratings,footer:'A: CONFIRMAR  B: CANCELAR'},d,{image,artwork:artwork(team,d),getArtwork:t=>artwork(t,d),createTextCanvas:(w,h)=>{const c=make('canvas');c.width=w;c.height=h;return c;}});
   live.textContent=group.name+' · '+team.name+' ('+(group.teams.indexOf(team)+1)+'/'+group.teams.length+')';
  }
  function position(){return {...SELECTION_LAYERS[layer.value],...current().positions[layer.value]};}
