@@ -1,0 +1,662 @@
+[
+  {
+    "plusId": 0,
+    "team": "ITÁLIA",
+    "file": "00-italia.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/italy-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 1,
+    "team": "HOLANDA",
+    "file": "01-holanda.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/netherlands-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 2,
+    "team": "INGLATERRA",
+    "file": "02-inglaterra.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/england-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 3,
+    "team": "NORUEGA",
+    "file": "03-noruega.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/norway-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 4,
+    "team": "ESPANHA",
+    "file": "04-espanha.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/spain-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 5,
+    "team": "IRLANDA",
+    "file": "05-irlanda.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/Ireland-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 6,
+    "team": "PORTUGAL",
+    "file": "06-portugal.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/portugal-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 7,
+    "team": "DINAMARCA",
+    "file": "07-dinamarca.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/Denmark-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 8,
+    "team": "ALEMANHA",
+    "file": "08-alemanha.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/germany-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 9,
+    "team": "FRANÇA",
+    "file": "09-franca.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/france-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 10,
+    "team": "BÉLGICA",
+    "file": "10-belgica.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/belgium-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 11,
+    "team": "SUÉCIA",
+    "file": "11-suecia.png",
+    "source": "MiquelUoDT/FWC2026-escudos/Sweden.png",
+    "sourceDimensions": [
+      1500,
+      1500
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 12,
+    "team": "ROMÊNIA",
+    "file": "12-romenia.png",
+    "source": "src/core/deluxe-national-artwork.mjs",
+    "sourceDimensions": [
+      32,
+      32
+    ],
+    "quality": "legacy 32x32"
+  },
+  {
+    "plusId": 13,
+    "team": "BULGÁRIA",
+    "file": "13-bulgaria.png",
+    "source": "src/core/deluxe-national-artwork.mjs",
+    "sourceDimensions": [
+      32,
+      32
+    ],
+    "quality": "legacy 32x32"
+  },
+  {
+    "plusId": 14,
+    "team": "RÚSSIA",
+    "file": "14-russia.png",
+    "source": "src/core/deluxe-national-artwork.mjs",
+    "sourceDimensions": [
+      32,
+      32
+    ],
+    "quality": "legacy 32x32"
+  },
+  {
+    "plusId": 15,
+    "team": "SUÍÇA",
+    "file": "15-suica.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/switzerland-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 16,
+    "team": "GRÉCIA",
+    "file": "16-grecia.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/Greece-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 17,
+    "team": "CROÁCIA",
+    "file": "17-croacia.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/croatia-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 18,
+    "team": "ÁUSTRIA",
+    "file": "18-austria.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/austria-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 19,
+    "team": "PAÍS DE GALES",
+    "file": "19-pais-de-gales.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/wales-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 20,
+    "team": "ESCÓCIA",
+    "file": "20-escocia.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/scotland-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 21,
+    "team": "TURQUIA",
+    "file": "21-turquia.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/turkey-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 22,
+    "team": "REPÚBLICA TCHECA",
+    "file": "22-republica-tcheca.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/Czech-Republic-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 23,
+    "team": "POLÔNIA",
+    "file": "23-polonia.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/Poland-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 24,
+    "team": "JAPÃO",
+    "file": "24-japao.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/japan-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 25,
+    "team": "COREIA DO SUL",
+    "file": "25-coreia-do-sul.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/south-korea-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 26,
+    "team": "ARÁBIA SAUDITA",
+    "file": "26-arabia-saudita.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/saudi-arabia-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 27,
+    "team": "NIGÉRIA",
+    "file": "27-nigeria.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/Nigeria-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 28,
+    "team": "CAMARÕES",
+    "file": "28-camaroes.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/cameroon-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 29,
+    "team": "MARROCOS",
+    "file": "29-marrocos.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/morocco-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 30,
+    "team": "BRASIL",
+    "file": "30-brasil.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/brazil-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 31,
+    "team": "ARGENTINA",
+    "file": "31-argentina.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/argentina-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 32,
+    "team": "COLÔMBIA",
+    "file": "32-colombia.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/colombia-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 33,
+    "team": "MÉXICO",
+    "file": "33-mexico.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/mexico-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 34,
+    "team": "E.U.A.",
+    "file": "34-e-u-a.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/usmnt-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 35,
+    "team": "URUGUAI",
+    "file": "35-uruguai.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/uruguay-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 36,
+    "team": "VENEZUELA",
+    "file": "36-venezuela.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/Venezuela-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 37,
+    "team": "EQUADOR",
+    "file": "37-equador.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/ecuador-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 38,
+    "team": "CHILE",
+    "file": "38-chile.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/chile-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 39,
+    "team": "BOLÍVIA",
+    "file": "39-bolivia.png",
+    "source": "src/core/deluxe-national-artwork.mjs",
+    "sourceDimensions": [
+      32,
+      32
+    ],
+    "quality": "legacy 32x32"
+  },
+  {
+    "plusId": 40,
+    "team": "PARAGUAI",
+    "file": "40-paraguai.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/paraguay-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 41,
+    "team": "PERU",
+    "file": "41-peru.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/Peru-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 42,
+    "team": "CHINA",
+    "file": "42-china.png",
+    "source": "src/core/deluxe-national-artwork.mjs",
+    "sourceDimensions": [
+      32,
+      32
+    ],
+    "quality": "legacy 32x32"
+  },
+  {
+    "plusId": 43,
+    "team": "IRÃ",
+    "file": "43-ira.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/iran-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 44,
+    "team": "UZBEQUISTÃO",
+    "file": "44-uzbequistao.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/uzbekistan-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 45,
+    "team": "ZÂMBIA",
+    "file": "45-zambia.png",
+    "source": "src/core/deluxe-national-artwork.mjs",
+    "sourceDimensions": [
+      32,
+      32
+    ],
+    "quality": "legacy 32x32"
+  },
+  {
+    "plusId": 46,
+    "team": "GANA",
+    "file": "46-gana.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/ghana-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 47,
+    "team": "ÁFRICA DO SUL",
+    "file": "47-africa-do-sul.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/south-africa-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 48,
+    "team": "CANADÁ",
+    "file": "48-canada.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/canada-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 49,
+    "team": "HONDURAS",
+    "file": "49-honduras.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/Honduras-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 50,
+    "team": "COSTA RICA",
+    "file": "50-costa-rica.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/Costa-Rica-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 51,
+    "team": "AUSTRÁLIA",
+    "file": "51-australia.png",
+    "source": "Sachawd/wc26-assets/national-team-logos/australia-national-team.png",
+    "sourceDimensions": [
+      800,
+      800
+    ],
+    "quality": "high-resolution"
+  },
+  {
+    "plusId": 52,
+    "team": "IUGOSLÁVIA",
+    "file": "52-iugoslavia.png",
+    "source": "src/core/deluxe-national-artwork.mjs",
+    "sourceDimensions": [
+      32,
+      32
+    ],
+    "quality": "legacy 32x32"
+  },
+  {
+    "plusId": 53,
+    "team": "IRLANDA DO NORTE",
+    "file": "53-irlanda-do-norte.png",
+    "source": "src/core/deluxe-national-artwork.mjs",
+    "sourceDimensions": [
+      32,
+      32
+    ],
+    "quality": "legacy 32x32"
+  },
+  {
+    "plusId": 54,
+    "team": "ADIPOSOS",
+    "file": "54-adiposos.png",
+    "source": "ADIPOSOS.png",
+    "sourceDimensions": [
+      24,
+      16
+    ],
+    "quality": "original GG 24x16"
+  },
+  {
+    "plusId": 55,
+    "team": "BUGIGANGAS",
+    "file": "55-bugigangas.png",
+    "source": "BUGIGANGAS.png",
+    "sourceDimensions": [
+      24,
+      16
+    ],
+    "quality": "original GG 24x16"
+  },
+  {
+    "plusId": 56,
+    "team": "ENCEFALICOS",
+    "file": "56-encefalicos.png",
+    "source": "ENCEFALICOS.png",
+    "sourceDimensions": [
+      24,
+      16
+    ],
+    "quality": "original GG 24x16"
+  },
+  {
+    "plusId": 57,
+    "team": "MACUCOS",
+    "file": "57-macucos.png",
+    "source": "MACUCOS.png",
+    "sourceDimensions": [
+      24,
+      16
+    ],
+    "quality": "original GG 24x16"
+  },
+  {
+    "plusId": 58,
+    "team": "TELURICOS",
+    "file": "58-teluricos.png",
+    "source": "TELURICOS.png",
+    "sourceDimensions": [
+      24,
+      16
+    ],
+    "quality": "original GG 24x16"
+  },
+  {
+    "plusId": 59,
+    "team": "VAPOROSOS",
+    "file": "59-vaporosos.png",
+    "source": "VAPOROSOS.png",
+    "sourceDimensions": [
+      24,
+      16
+    ],
+    "quality": "original GG 24x16"
+  }
+]

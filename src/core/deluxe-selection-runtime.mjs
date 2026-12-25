@@ -1,4 +1,5 @@
 import {GRADE_COMPOSITIONS} from './deluxe-screen-designs.mjs';
+import {deluxeGradeCrest,gradeCrestTeamName} from './deluxe-grade-crests.mjs';
 import {deluxeNationalArtwork} from './deluxe-national-artwork.mjs';
 import {identityEntry,identityPreviewChoice,identitySettings} from './deluxe-identity-assets.mjs';
 import {deluxeTeamFlag} from './deluxe-team-preview.mjs';
@@ -53,7 +54,12 @@ export function selectionGradeArtwork(base,project,slot){
 // type. A missing crest uses an original neutral shield instead of a flag.
 export function gradeCrestArtwork(changes,id){
  const entry=changes.identityAssets?.enabled===false?null:identityEntry(changes,id);
- return entry?.gradeCrest??entry?.crest??deluxeNationalArtwork(id,'crest')??null;
+ const team=changes.structure?.teams?.find(t=>t.plusId===Number(id));
+ const normalized=name=>String(name??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toUpperCase().trim();
+ // A custom Grade crest always wins. A renamed club with its own legacy
+ // crest retains its identity; standard national teams use the new HD art.
+ const renamed=team&&normalized(team.name)!==normalized(gradeCrestTeamName(id));
+ return entry?.gradeCrest??(renamed?entry?.crest:null)??deluxeGradeCrest(id)??entry?.crest??deluxeNationalArtwork(id,'crest')??null;
 }
 function neutralGradeShield(){
  const width=32,height=32,pixels=Array(width*height).fill(0);

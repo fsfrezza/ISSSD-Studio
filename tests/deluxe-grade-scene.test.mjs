@@ -95,8 +95,21 @@ test('grade composition separates the two areas and preserves custom HD assets',
  assert.equal(gradeAreaArtwork(rom,p,slot,'crest-flag','grid'),gradeFlag);
  assert.equal(gradeAreaArtwork(rom,p,slot,'flag-crest','highlight'),gradeFlag);
  assert.equal(gradeAreaArtwork(rom,p,slot,'flag-crest','grid'),gradeCrest);
- assert.equal(gradeCrestArtwork({},0).width,32);
- assert.equal(gradeCrestArtwork({},59),null);
+ assert.equal(gradeCrestArtwork({},0).width,64);
+ assert.equal(gradeCrestArtwork({},59).width,64);
  assert.equal(screenDesign({screenDesigns:{'05':{layout:'grade-destaque',identity:'flag'}}},'05').gradeComposition,'crest-flag');
  assert.throws(()=>validateIdentityAssets({teams:{[id]:{gradeCrest:{...gradeCrest,width:63}}}}));
+});
+
+test('all 60 grade crest masters have matching 64px indexed artwork',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {deluxeGradeCrest,gradeCrestMasterName}=await import('../src/core/deluxe-grade-crests.mjs');
+ const {validateIdentityAssets}=await import('../src/core/deluxe-identity-assets.mjs');
+ for(let id=0;id<60;id++){
+  const name=gradeCrestMasterName(id),png=readFileSync(new URL('../deluxe-editor/assets/crests-128/'+name,import.meta.url)),art=deluxeGradeCrest(id);
+  assert.equal(png.readUInt32BE(16),128);assert.equal(png.readUInt32BE(20),128);
+  assert.equal(art.width,64);assert.equal(art.height,64);assert.equal(art.pixels.length,4096);
+  assert.ok(art.pixels.some(x=>x>0));assert.ok(art.pixels.some(x=>x===0));
+  validateIdentityAssets({teams:{[id]:{gradeCrest:art,gradeCrestMaster:'data:image/png;base64,'+png.toString('base64')}}});
+ }
 });
