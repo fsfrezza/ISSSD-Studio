@@ -105,3 +105,18 @@ test('rodapé A/B tem espaçamento fixo em todos os layouts alternativos da sele
   assert.ok(a&&b);assert.equal(a.y,b.y);assert.ok(b.x-a.x-a.w>=28);const footer=hits.find(h=>h.key==='footer');assert.equal(footer.x+footer.w/2,128);
  }
 });
+
+test('grade compact statistics stay clear of team row and normal font retains selected family',()=>{
+ const texts=[],ctx={fillRect(){},strokeRect(){},beginPath(){},arc(){},stroke(){},drawImage(){},fillText(t,x,y,w){texts.push({t,x,y,w,font:this.font});},measureText(t){return {width:t.length*5}}};
+ const group=groups[0],team=group.teams[0];
+ for(const size of [70,100,140]){
+  const d=effectiveDesign({screenDesigns:{'05':{...screenDesign({},'05'),layout:'grade-destaque',font:'Century Gothic',size,shadow:false}}},'05');
+  const hits=renderSelectionDesign(ctx,{team,group,ratings:{gk:50,df:63,mf:67,fw:70},footer:'A: CONFIRMAR  B: CANCELAR'},d,{artwork:{width:24,height:16}});
+  const stats=['gk','df','mf','fw'].map(k=>hits.find(h=>h.key===k));
+  assert.deepEqual(stats.map(h=>h.y+(h.h-2)/2),[71,85,99,113]);
+  assert.ok(stats.at(-1).y+stats.at(-1).h<=123);
+  assert.ok(hits.find(h=>h.key==='identity').y+hits.find(h=>h.key==='identity').h<123);
+ }
+ assert.ok(texts.some(t=>t.t==='Equipe 0'&&t.font.startsWith('normal ')&&t.font.includes('Century Gothic')));
+ assert.ok(texts.some(t=>t.t==='A: CONFIRMAR'&&t.font.startsWith('normal ')));
+});
