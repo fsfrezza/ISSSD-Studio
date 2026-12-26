@@ -66,13 +66,26 @@ function neutralGradeShield(){
  for(let y=3;y<29;y++){const inset=y<16?0:Math.floor((y-16)/2);for(let x=5+inset;x<27-inset;x++){const border=y===3||y===28||x===5+inset||x===26-inset;pixels[y*width+x]=border?1:2;}}
  return {width,height,colors:[0,0x56b5,0x294a],pixels};
 }
+// A grade uses the independent country artwork, not the native 4-color
+// palette of the in-game/legacy flag. Explicit imports and club identities
+// retain their artwork. The original project palette is an optional global source.
+const gradeCountryName=name=>String(name??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const gradeCountryAliases={1:['PAISESBAIXOS','NETHERLANDS'],22:['TCHEQUIA','REPUBLICACHECA'],25:['COREIA','SOUTH KOREA'],34:['EUA','USA','ESTADOSUNIDOS','UNITEDSTATES'],43:['IRAN'],47:['SOUTHAFRICA']};
+export function gradeReferenceFlag(changes,id){
+ if(id<0||id>=54)return null;
+ const team=changes.structure?.teams?.find(t=>t.plusId===Number(id));
+ if(team&&![gradeCrestTeamName(id),...(gradeCountryAliases[id]??[])].map(gradeCountryName).includes(gradeCountryName(team.name)))return null;
+ const a=deluxeNationalArtwork(id,'flag');if(!a)return null;
+ const width=72,height=48,pixels=Array.from({length:width*height},(_,i)=>a.pixels[Math.min(a.height-1,Math.floor((Math.floor(i/width)+.5)*a.height/height))*a.width+Math.min(a.width-1,Math.floor((i%width+.5)*a.width/width))]);
+ return {width,height,pixels,colors:a.colors};
+}
 export function gradeAreaArtwork(base,project,slot,composition='crest-flag',area='highlight'){
  if(!Object.hasOwn(GRADE_COMPOSITIONS,composition))throw Error('Composição da grade inválida');
  const {changes}=project,{plusId}=deluxeTeamIdentity(slot,changes.structure);
  const kind=composition.split('-')[area==='grid'?1:0];
  if(kind==='crest')return gradeCrestArtwork(changes,plusId)??neutralGradeShield();
  const entry=changes.identityAssets?.enabled===false?null:identityEntry(changes,plusId);
- return entry?.gradeFlag??deluxeTeamFlag(base,project,slot);
+ return entry?.gradeFlag??(changes.screenDesigns?.['05']?.gradeFlagSource==='project'?null:gradeReferenceFlag(changes,plusId))??deluxeTeamFlag(base,project,slot);
 }
 
 export function selectionGridCrest(changes,id,layout){

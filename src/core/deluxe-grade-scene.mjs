@@ -3,6 +3,7 @@
 import {renderSelectionDesign,teamSectorRatings} from './deluxe-grade-renderer.mjs';
 import {effectiveDesign} from './deluxe-screen-designs.mjs';
 import {deluxeGroupView} from './deluxe-team-identity.mjs';
+import {gradeDisplayArtwork} from './deluxe-grade-artwork.mjs';
 import {gradeAreaArtwork} from './deluxe-selection-runtime.mjs';
 import {readDeluxePlayer} from './deluxe-players.mjs';
 import {PLUS_MAIN_MENU_GLYPHS as GLYPHS} from './plus-main-menu-renderer.mjs';
@@ -44,8 +45,9 @@ export function gradeFramePixels(base,playerBase,project,group,team,{canvasFacto
  const createCanvas=canvasFactory??null;
  const d={...effectiveDesign(project.changes,'05'),layout:'grade-destaque'};
  const composition=d.gradeComposition??'crest-flag';
- const sources=group.teams.map(t=>gradeAreaArtwork(base,project,t.projectSlot,composition,'grid'));
- const mainSource=gradeAreaArtwork(base,project,team.projectSlot,composition,'highlight');
+ const [mainKind,gridKind]=composition.split('-');
+ const sources=group.teams.map(t=>gradeDisplayArtwork(gradeAreaArtwork(base,project,t.projectSlot,composition,'grid'),gridKind,'grid',d.palette,t.projectSlot===team.projectSlot));
+ const mainSource=gradeDisplayArtwork(gradeAreaArtwork(base,project,team.projectSlot,composition,'highlight'),mainKind,'highlight',d.palette);
  const ctx=createCanvas?createCanvas(W,H).getContext('2d'):rasterCanvas();
  ctx.imageSmoothingEnabled=false;
  const artwork=sources.map(s=>makeArtwork(s,createCanvas));
@@ -55,12 +57,27 @@ export function gradeFramePixels(base,playerBase,project,group,team,{canvasFacto
 }
 export function encodeGradeFrame({rgba,sources,mainSource,design}){
  const common=unique(PALETTE_KEYS.map(k=>hex555(design.palette[k])));
- // Reserve index zero for the backdrop, and at least a few art colours in each
- // of the six identity palettes. Each 8×8 tile chooses its best palette.
+ // Tile palettes are independent of the native flag palette. Keep the exact
+ // main flag colors wherever possible; merge the least noticeable near-duplicate
+ // colors instead of evicting a less frequent but distinctive color.
  const palettes=[common.slice(0,15)];
- for(const s of sources.slice(0,mainSource?6:7)){const counts=new Map();for(const i of s.pixels)if(i){const c=s.colors[i];counts.set(c,(counts.get(c)??0)+1);}
-  palettes.push(unique([...['background','header','panel','border','accent','text','selected'].map(k=>hex555(design.palette[k])),...[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0])]).slice(0,15));}
- if(mainSource){const counts=new Map();for(const i of mainSource.pixels)if(i){const c=mainSource.colors[i];counts.set(c,(counts.get(c)??0)+1);}palettes.push(unique([hex555(design.palette.background),...[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0])]).slice(0,15));}
+ function artPalette(source,keys){
+  const fixed=unique(keys.map(k=>hex555(design.palette[k]))),counts=new Map();
+  for(const i of source.pixels)if(i){const c=source.colors[i];counts.set(c,(counts.get(c)??0)+1);}
+  let colors=unique([...fixed,...counts.keys()]);
+  while(colors.length>15){
+   let drop=-1,loss=Infinity;
+   for(let i=fixed.length;i<colors.length;i++){
+    const a=colors[i],cost=(counts.get(a)??0)*Math.min(...colors.filter((_,j)=>j!==i).map(b=>dist(a,b)));
+    if(cost<loss){loss=cost;drop=i;}
+   }
+   if(drop<0)break;
+   colors.splice(drop,1);
+  }
+  return colors;
+ }
+ for(const source of sources.slice(0,mainSource?6:7))palettes.push(artPalette(source,['background','panel','border','accent']));
+ if(mainSource)palettes.push(artPalette(mainSource,['background']));
  while(palettes.length<8)palettes.push(common.slice(0,15));
  const paletteWords=palettes.flatMap(p=>[common[0],...p,...Array(15-p.length).fill(common[0])]);
  const nearest=palettes.map(p=>{const memo=new Map();return v=>{if(!memo.has(v)){let best=0,err=Infinity;p.forEach((c,i)=>{const e=dist(c,v);if(e<err){best=i;err=e;}});memo.set(v,[best+1,err]);}return memo.get(v);};});

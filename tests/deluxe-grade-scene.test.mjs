@@ -113,3 +113,45 @@ test('all 60 grade crest masters have matching 64px indexed artwork',async()=>{
   validateIdentityAssets({teams:{[id]:{gradeCrest:art,gradeCrestMaster:'data:image/png;base64,'+png.toString('base64')}}});
  }
 });
+
+test('reference flags use stable national colors, custom grade flags and native project option remain available',{skip:!process.env.ISSSD_DELUXE_ROM},async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {createDeluxeProject}=await import('../src/core/deluxe-project.mjs');
+ const {gradeAreaArtwork,gradeReferenceFlag}=await import('../src/core/deluxe-selection-runtime.mjs');
+ const {deluxeTeamFlag}=await import('../src/core/deluxe-team-preview.mjs');
+ const {deluxeTeamIdentity}=await import('../src/core/deluxe-team-identity.mjs');
+ const rom=new Uint8Array(readFileSync(process.env.ISSSD_DELUXE_ROM)),p=await createDeluxeProject(rom);
+ const slot=Array.from({length:54},(_,i)=>i).find(i=>deluxeTeamIdentity(i,p.changes.structure).plusId===33);
+ assert.ok(Number.isInteger(slot));
+ const ref=gradeAreaArtwork(rom,p,slot,'crest-flag','grid');
+ assert.equal(ref.width,72);assert.equal(ref.height,48);
+ const rgb=c=>[c&31,c>>5&31,c>>10&31];
+ const left=rgb(ref.colors[ref.pixels[24*72+8]]),right=rgb(ref.colors[ref.pixels[24*72+63]]);
+ assert.ok(left[1]>left[0]&&left[1]>left[2]);assert.ok(right[0]>right[1]&&right[0]>right[2]);
+ p.changes.screenDesigns={'05':{...screenDesign({},'05'),layout:'grade-destaque',gradeFlagSource:'project'}};
+ assert.deepEqual(gradeAreaArtwork(rom,p,slot,'crest-flag','grid'),deluxeTeamFlag(rom,p,slot));
+ p.changes.identityAssets={teams:{33:{gradeFlag:ref}}};
+ assert.equal(gradeAreaArtwork(rom,p,slot,'crest-flag','grid'),ref);
+ assert.equal(gradeReferenceFlag({structure:{teams:[{plusId:33,name:'CLUBE PERSONALIZADO'}]}},33),null);
+ assert.equal(gradeReferenceFlag({},58),null);
+});
+
+test('adaptive outline is theme-aware, rendering-only and audits every crest at both sizes',async()=>{
+ const {gradeDisplayArtwork}=await import('../src/core/deluxe-grade-artwork.mjs');
+ const {deluxeGradeCrest}=await import('../src/core/deluxe-grade-crests.mjs');
+ const {DESIGN_PALETTES}=await import('../src/core/deluxe-screen-designs.mjs');
+ for(const palette of Object.values(DESIGN_PALETTES))for(let i=0;i<60;i++){
+  const source=deluxeGradeCrest(i),before=JSON.stringify(source);
+  for(const [area,selected,width] of [['highlight',false,64],['grid',false,16],['grid',true,16]]){
+   const r=gradeDisplayArtwork(source,'crest',area,palette,selected);
+   assert.equal(r.width,width);assert.equal(r.height,width);assert.ok(r.colors.length<=16);
+   assert.ok(r.pixels.some(Boolean));assert.ok(r.pixels.every(p=>p>=0&&p<r.colors.length));
+  }
+  assert.equal(JSON.stringify(source),before);
+ }
+ const source={width:64,height:64,colors:[0,0x0842],pixels:Array.from({length:4096},(_,i)=>i%64>10&&i%64<54&&i>>6>10&&i>>6<54?1:0)};
+ const r=gradeDisplayArtwork(source,'crest','highlight',DESIGN_PALETTES.estadio);
+ assert.ok(r.colors.includes(0x7fff));assert.ok(r.pixels.filter(Boolean).length>source.pixels.filter(Boolean).length);
+ const mexico=deluxeGradeCrest(33);
+ assert.ok(mexico.pixels.filter(p=>p&&(mexico.colors[p]&31)>=25&&(mexico.colors[p]>>5&31)>=25&&(mexico.colors[p]>>10&31)>=25).length>100);
+});
