@@ -1,3 +1,5 @@
+import {activeMenuScenes,menuFrames,menuNavigation} from './deluxe-menu-design-frames.mjs';
+import {effectiveDesign} from './deluxe-screen-designs.mjs';
 import {gradeFrames,GRADE_TILE_SLOTS} from './deluxe-grade-scene.mjs';
 const w=n=>[n&255,n>>8&255],l=n=>[...w(n),n>>16&255],cpu=p=>0x800000|((p>>15)<<16)|0x8000|(p&32767);
 class Code{constructor(){this.b=[];this.labels={};this.refs=[];}put(...b){this.b.push(...b);return this;}label(n){this.labels[n]=this.b.length;return this;}branch(op,n){if(op!==0x80)this.put(({0xd0:0xf0,0xf0:0xd0,0x90:0xb0,0xb0:0x90})[op],3);this.put(0x82);this.refs.push([this.b.length,n]);return this.put(0,0);}finish(){for(const[at,n]of this.refs){const d=this.labels[n]-at-2;this.b[at]=d&255;this.b[at+1]=d>>8&255;}return Uint8Array.from(this.b);}}
@@ -10,7 +12,7 @@ export const GRADE_SRAM_SIZE=5; // 32 KiB, 24 KiB of temporary graphics after ex
 export const GRADE_ENTRY_TASK=0xacbc;
 export const GRADE_NAVIGATION_TASKS=Object.freeze([0xacc4,0xae30,0xad13,0xad1c,0xabe1,0xabfb,0xac04,0xac0d,0xacaa,0xacb3,0xacbc,0xad8d,0xadeb,0xadf1,0x86dd]);
 const active=0x7e1f16,ptr=0x7e1f12,bank=0x7e1f14,shown=0x7e1f10,page=0x7e1f18,target=0x7e1f1a,offset=0x7e1f1c,limit=0x7e1f1e,stop=0x7e1f20,dest=0x7e1f22,magic=0x5347;
-const startRecord=12;
+const startRecord=12,owner=0x7e1f24,pending=0x7e1f26;
 // Co-locate tiles shared across teams, so whole contiguous DMA runs can
 // be reused from ROM. Flip-normalization keeps physically identical tiles
 // identical even if their first occurrence in the screen used another flip.
@@ -41,6 +43,9 @@ export function prepareGradePages(frames){
 function allocateScene(input,frames,chunk){
  const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
  const free=[];for(let bank=0x3f0000;bank>=0x200000;bank-=0x8000){if(bank>=0x380000&&bank<0x3a0000)continue;if(out.subarray(bank,bank+0x8000).every(v=>v===255))free.push({start:bank,end:bank+0x8000});}
+ // All other assets have already been written. Reuse only large erased tails
+ // in the dynamic expansion area, retaining a guard after existing records.
+ for(let bank=0x3f0000;bank>=0x2f0000;bank-=0x8000){if(bank>=0x380000&&bank<0x3a0000)continue;if(free.some(f=>f.start===bank))continue;let p=bank+0x8000;while(p>bank&&out[p-1]===255)p--;const start=(p+0x1000+1)&~1;if(bank+0x8000-start>=4096)free.push({start,end:bank+0x8000});}
  function alloc(bytes){const f=free.find(f=>f.end-f.start>=bytes.length);if(!f)throw Error('Grade: espaço de ROM insuficiente para a composição completa.');const at=(f.end-bytes.length)&~1;f.end=at;out.set(bytes,at);return cpu(at);}
  const table=new Uint8Array(128*4),dictionary=new Map();
  const share=bytes=>{const key=Array.from(bytes).join(',');if(!dictionary.has(key))dictionary.set(key,alloc(bytes));return dictionary.get(key);};
@@ -53,8 +58,10 @@ function allocateScene(input,frames,chunk){
  }
  return {out,alloc,tableAt:alloc(table)};
 }
-export function applyDeluxeGradeScene(input,base,playerBase,project,options){
- const prepared=prepareGradePages(gradeFrames(base,playerBase,project,options)),frames=prepared.frames;
+export async function applyDeluxeGradeScene(input,base,playerBase,project,options,gradeActive=true){
+ const menus=activeMenuScenes(project.changes),raw=gradeActive?gradeFrames(base,playerBase,project,options):[];
+ const gradeCount=raw.length;const menu=await menuFrames(project,options);menu.forEach((f,i)=>{raw[i]=f;});
+ const prepared=prepareGradePages(raw),frames=prepared.frames;
  let state,chunk;for(const n of [8,4,2,1]){try{state=allocateScene(input,frames,n);chunk=n;break;}catch(e){if(n===1||!/espaço de ROM/.test(e.message))throw e;}}
  const commonChunks=Math.floor(prepared.common/chunk),commonOffset=startRecord+commonChunks*4,commonWords=commonChunks*chunk*16;
  const {out,alloc,tableAt}=state;const zeroAt=alloc(Uint8Array.of(0,0));
@@ -79,24 +86,53 @@ export function applyDeluxeGradeScene(input,base,playerBase,project,options){
  const backup=(reverse)=>{for(const p of GRADE_PAGES){set(0x002116,p.tiles);if(reverse)lda(0x002139);set(0x004300,reverse?0x3981:0x1801);set(0x004302,p.backup);reg8(0x004304,0x70);set(0x004305,0x3000);dma();}};
  // Keep native task variables, registers, and direct page untouched.
  c.put(0x22,...l(0xa4b741),0x08,0xc2,0x30,0x48,0xda,0x5a,0x8b,0x0b,0xa9,0,0,0x5b,0x4b,0xab);
+ // Only claim the PPU during the setup/fade belonging to an enabled screen.
+ // Shared fade task by itself is not sufficient to identify a screen.
  lda(active);cmp(magic);c.branch(0xf0,'already');
- lda(0x7e153a);cmp(0x85);c.branch(0xd0,'end');
- lda(0x7e1538);cmp(GRADE_ENTRY_TASK);c.branch(0xf0,'enter');cmp(0xacc4);c.branch(0xd0,'end');c.label('enter');
- lda(0x7e1526);cmp(frames.length*2);c.branch(0xb0,'end');
- // First entry may occur during the native fade. No original graphic is
- // discarded: save the two static native ranges before touching either.
+ lda(0x7e153a);cmp(0x85);c.branch(0xd0,'checkSetup');
+ lda(0x7e1538);
+ if(gradeActive){cmp(GRADE_ENTRY_TASK);c.branch(0xf0,'gradeEnter');cmp(0xacc4);c.branch(0xf0,'gradeEnter');}
+ cmp(0x86dd);c.branch(0xd0,'clearPending');lda(pending);
+ for(const m of menus){cmp(m.owner);c.branch(0xf0,'menuEnter');}
+ c.branch(0x80,'end');
+ c.label('checkSetup');
+ for(const m of menus){
+  const skip='setupSkip'+m.owner;
+  lda(0x7e153a);cmp(m.bank);c.branch(0xd0,skip);
+  lda(0x7e1538);cmp(m.entry);c.branch(0xd0,skip);
+  if(m.id==='04'){lda(0x7e1648);c.put(0x29,0,4);cmp(m.context==='tournament'?0x400:0);c.branch(0xd0,skip);}
+  set(pending,m.owner);c.branch(0x80,'end');c.label(skip);
+ }
+ c.label('clearPending');set(pending,0);c.branch(0x80,'end');
+ c.label('gradeEnter');set(owner,5);c.branch(0x80,'enter');
+ c.label('menuEnter');sta(owner);
+ c.label('enter');set(pending,0);
  blank();backup(true);set(active,magic);set(shown,0xffff);set(target,0xffff);set(page,1);
  c.branch(0x80,'idle');
- c.label('already');lda(0x7e153a);cmp(0x85);c.branch(0xd0,'leave');
- lda(0x7e1538);
- for(const t of GRADE_NAVIGATION_TASKS){cmp(t);c.branch(0xf0,'navigate');}
+ c.label('already');
+ lda(0x7e153a);cmp(0x85);c.branch(0xd0,'activeNative');lda(0x7e1538);cmp(0x86dd);c.branch(0xf0,'continue');
+ if(gradeActive){lda(owner);cmp(5);c.branch(0xd0,'leave');lda(0x7e1538);
+ for(const t of GRADE_NAVIGATION_TASKS){cmp(t);c.branch(0xf0,'gradeNavigate');}
+ c.branch(0x80,'leave');c.label('gradeNavigate');cmp(0xacc4);c.branch(0xd0,'continue');c.branch(0x80,'idle');}
  c.branch(0x80,'leave');
- c.label('navigate');
- // Intermediate group/team tasks must never restore the old PPU layout.
- // Wait for a stable selector task before starting another graphical frame.
- cmp(0xacc4);c.branch(0xd0,'continue');
+ c.label('activeNative');
+ for(const m of menus){
+  const skip='activeSkip'+m.owner;
+  lda(owner);cmp(m.owner);c.branch(0xd0,skip);
+  lda(0x7e153a);cmp(m.bank);c.branch(0xd0,'leave');
+  lda(0x7e1538);
+  for(const t of m.tasks){cmp(t);c.branch(0xf0,'idle');}
+  c.branch(0x80,'leave');c.label(skip);
+ }
+ c.branch(0x80,'leave');
  c.label('idle');lda(target);cmp(0xffff);c.branch(0xd0,'continue');
- lda(0x7e1526);cmp(frames.length*2);c.branch(0xb0,'display');c.put(0xcf,...l(shown)).branch(0xf0,'display');
+ lda(owner);
+ if(gradeActive){cmp(5);c.branch(0xf0,'gradeKey');}
+ for(const m of menus){cmp(m.owner);c.branch(0xf0,'key'+m.owner);}
+ c.branch(0x80,'display');
+ c.label('gradeKey');lda(0x7e1526);cmp(gradeCount*2);c.branch(0xb0,'display');c.branch(0x80,'keyReady');
+ for(const m of menus){c.label('key'+m.owner);lda(m.cursor);cmp(m.count);c.branch(0xb0,'display');c.put(0x0a,0x18,0x69,...w(m.offset*2));c.branch(0x80,'keyReady');}
+ c.label('keyReady');c.put(0xcf,...l(shown)).branch(0xf0,'display');
  sta(target);c.put(0x0a,0xaa,0xbf,...l(tableAt+2));sta(bank);c.put(0xbf,...l(tableAt));sta(ptr);
  set(offset,startRecord);lda(shown);cmp(0xffff);c.branch(0xf0,'offsetReady');set(offset,commonOffset);c.label('offsetReady');c.put(0xa9,0x10,0x1f,0x5b,0xa0,8,0,0xb7,2);sta(limit);
  lda(page);cmp(0);c.branch(0xf0,'destB');set(dest,GRADE_PAGES[0].tiles);c.branch(0x80,'destReady');
@@ -127,7 +163,7 @@ export function applyDeluxeGradeScene(input,base,playerBase,project,options){
  c.label('regs');for(const [r,v] of [[0x2105,1],[0x2106,0],[0x212c,1],[0x212d,0],[0x212e,0],[0x212f,0],[0x2130,0],[0x2131,0],[0x210d,0],[0x210d,0],[0x210e,0],[0x210e,0]])reg8(r,v);
  c.branch(0x80,'end');
  c.label('leave');blank();backup(false);for(const p of GRADE_PAGES){set(0x002116,p.map);set(0x004300,0x1809);set(0x004302,zeroAt&65535);reg8(0x004304,zeroAt>>16);set(0x004305,2048);dma();}
- set(active,0);set(shown,0xffff);set(target,0xffff);c.put(0xa9,0,0,0x5b,0x22,...l(0x80a310));reg8(0x00210b,0x22);
+ set(active,0);set(owner,0);set(pending,0);set(shown,0xffff);set(target,0xffff);c.put(0xa9,0,0,0x5b,0x22,...l(0x80a310));reg8(0x00210b,0x22);
  // Keep the native fade/shadow flow and allow the original PPU sync again.
  c.label('end').put(0x2b,0xab,0x7a,0xfa,0x68,0x28,0x6b);
  const hook=0x15f,expected=[0x22,0x41,0xb7,0xa4];
@@ -142,6 +178,21 @@ export function applyDeluxeGradeScene(input,base,playerBase,project,options){
   for(const at of calls){if(base[at]!==0x20||base[at+1]!== (old&255)||base[at+2]!==old>>8||out[at]!==0x20||out[at+1]!== (old&255)||out[at+2]!==old>>8)throw Error('Grade: sincronização de PPU incompatível.');out.set([0x20,...w(0x8000+cave)],at);}
   if(out.subarray(cave,cave+stub.length).some(v=>v!==255))throw Error('Grade: reserva de sincronização ocupada.');
   out.set(stub,cave);cave+=stub.length;
+ }
+ // The native game still owns all confirmation/cancellation and mode setup.
+ // Only directional dispatch is adapted to the geometry shown in the editor.
+ for(const m of menus.filter(m=>m.owner!==4)){
+  const n=new Code(),layout=effectiveDesign(project.changes,m.id).layout;
+  const table=scene=>alloc(Uint8Array.from(menuNavigation(scene,layout).flatMap(w)));
+  const tableAt=table(m),other=m.id==='04'?table(menus.find(x=>x.owner===4)):null;
+  n.put(0x22,...l(m.input),0xe0,...w(m.first*2)).branch(0x90,'done');
+  n.put(0xe0,...w((m.first+4)*2)).branch(0xb0,'done');
+  n.put(0x48,0x8a,0x38,0xe9,...w(m.first*2),0x0a,0x0a,0x0a,0x18,0x6f,...l(m.cursor),0x6f,...l(m.cursor),0xaa);
+  if(other){n.put(0xaf,...l(0x7e1648),0x29,0,4).branch(0xf0,'firstTable');n.put(0xbf,...l(other)).branch(0x80,'store');n.label('firstTable');}
+  n.put(0xbf,...l(tableAt));n.label('store').put(0x8f,...l(m.cursor),0x68,0xa2,...w(m.noop*2));n.label('done').put(0x6b);
+  const at=(m.bank&0x7f)*0x8000+(m.dispatch&0x7fff),expect=[0x22,...l(m.input)];
+  if(expect.some((v,i)=>out[at+i]!==v))throw Error('Entrada incompatível no menu '+m.id);
+  out.set([0x22,...l(alloc(n.finish()))],at);
  }
  return out;
 }

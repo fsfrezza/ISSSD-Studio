@@ -1,6 +1,6 @@
 import {DESIGN_FONT_VALUES} from './deluxe-design-fonts.mjs';
-// Versioned visual designs. The grade selection runtime consumes the complete
-// composition and effective palette; all other unimplemented visual choices remain drafts.
+// Versioned visual designs. The ROM runtime consumes menus 01, 02, 04 and
+// the applied grade layout of selection 05.
 export const DESIGN_SCREENS = {
   '01': {title:'Menu principal', layouts:['duas-colunas','lista']},
   '02': {title:'Jogatina',layouts:['lista','lateral','tres-colunas']},

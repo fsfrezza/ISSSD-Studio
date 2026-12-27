@@ -19,7 +19,7 @@ const dist=(a,b)=>[0,5,10].reduce((s,k)=>s+((a>>k&31)-(b>>k&31))**2,0);
 const words=a=>Uint8Array.from(a.flatMap(n=>[n&255,n>>8&255]));
 const unique=a=>[...new Set(a)];
 
-function rasterCanvas(){
+export function rasterCanvas(){
  const data=new Uint8ClampedArray(W*H*4);
  const c={fillStyle:'#000000',strokeStyle:'#000000',font:'bold 10px sans-serif',textAlign:'left',globalAlpha:1,textBaseline:'middle'};
  const put=(x,y,color)=>{x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||x>=W||y>=H)return;const i=(y*W+x)*4;for(let k=0;k<3;k++)data[i+k]=Math.round(color[k]*c.globalAlpha+data[i+k]*(1-c.globalAlpha));data[i+3]=255;};
@@ -27,7 +27,7 @@ function rasterCanvas(){
  const box=(x,y,w,h,col)=>{for(let yy=Math.round(y);yy<Math.round(y+h);yy++)for(let xx=Math.round(x);xx<Math.round(x+w);xx++)put(xx,yy,col);};
  c.fillRect=(x,y,w,h)=>box(x,y,w,h,color(c.fillStyle));
  c.strokeRect=(x,y,w,h)=>{const col=color(c.strokeStyle);box(x,y,w,1,col);box(x,y+h-1,w,1,col);box(x,y,1,h,col);box(x+w-1,y,1,h,col);};
- c.beginPath=()=>{};let circle;c.arc=(x,y,r)=>{circle=[x,y,r];};c.stroke=()=>{if(!circle)return;for(let i=0;i<360;i++){const a=i*Math.PI/180;put(circle[0]+circle[2]*Math.cos(a),circle[1]+circle[2]*Math.sin(a),color(c.strokeStyle));}};
+ let line,circle;c.beginPath=()=>{line=null;circle=null;};c.moveTo=(x,y)=>{line=[x,y];};c.lineTo=(x,y)=>{if(line)line.push(x,y);};c.arc=(x,y,r)=>{circle=[x,y,r];};c.stroke=()=>{if(line?.length===4){const [x,y,X,Y]=line,n=Math.max(1,Math.abs(X-x),Math.abs(Y-y));for(let i=0;i<=n;i++)put(x+(X-x)*i/n,y+(Y-y)*i/n,color(c.strokeStyle));}if(!circle)return;for(let i=0;i<360;i++){const a=i*Math.PI/180;put(circle[0]+circle[2]*Math.cos(a),circle[1]+circle[2]*Math.sin(a),color(c.strokeStyle));}};
  const size=()=>Math.max(5,Math.round(Number(/(\d+)px/.exec(c.font)?.[1]??10)*.7));
  const glyphs=s=>[...String(s)].map(ch=>({ch,g:GLYPHS[ch.toUpperCase()]??GLYPHS[ch.normalize('NFD')[0].toUpperCase()]??(ch==='/'?[4,4,8,16,32,64,64]:ch===':'?[0,16,16,0,16,16,0]:ch==='◀'?[4,12,28,60,28,12,4]:ch==='▶'?[64,96,112,120,112,96,64]:GLYPHS['-'])}));
  c.measureText=s=>({width:glyphs(s).length*Math.max(3,Math.round(size()*.8))});
@@ -56,7 +56,7 @@ export function gradeFramePixels(base,playerBase,project,group,team,{canvasFacto
  return {rgba:ctx.getImageData(0,0,W,H).data,sources,mainSource,design:d};
 }
 export function encodeGradeFrame({rgba,sources,mainSource,design}){
- const common=unique(PALETTE_KEYS.map(k=>hex555(design.palette[k])));
+ const common=unique(PALETTE_KEYS.filter(k=>design.palette[k]).map(k=>hex555(design.palette[k])));
  // Tile palettes are independent of the native flag palette. Keep the exact
  // main flag colors wherever possible; merge the least noticeable near-duplicate
  // colors instead of evicting a less frequent but distinctive color.
@@ -78,6 +78,23 @@ export function encodeGradeFrame({rgba,sources,mainSource,design}){
  }
  for(const source of sources.slice(0,mainSource?6:7))palettes.push(artPalette(source,['background','panel','border','accent']));
  if(mainSource)palettes.push(artPalette(mainSource,['background']));
+ // A custom image needs additional colors, not just the UI theme. Build
+ // regional palettes from the composed image, preserving the key text colors.
+ if(design.layout==='personalizada'&&design.image){
+  const fixed=unique(['background','title','text','accent','shadow','selected'].map(k=>hex555(design.palette[k])));
+  for(let band=0;band<7;band++){
+   const freq=new Map();for(let y=band*32;y<Math.min(H,(band+1)*32);y++)for(let x=0;x<W;x++){
+    const i=(y*W+x)*4,v=rgb555(rgba[i],rgba[i+1],rgba[i+2]);if(!fixed.includes(v))freq.set(v,(freq.get(v)??0)+1);
+   }
+   let bins=[[...freq.keys()]].filter(b=>b.length);
+   while(bins.length<15-fixed.length){
+    let best=-1,axis=0,score=-1;
+    bins.forEach((b,i)=>{if(b.length<2)return;for(const k of [0,5,10]){const lo=Math.min(...b.map(v=>v>>k&31)),hi=Math.max(...b.map(v=>v>>k&31));const n=(hi-lo)*Math.sqrt(b.length);if(n>score){best=i;axis=k;score=n;}}});
+    if(best<0)break;const b=bins.splice(best,1)[0].sort((a,b)=>(a>>axis&31)-(b>>axis&31));const mid=Math.ceil(b.length/2);bins.push(b.slice(0,mid),b.slice(mid));
+   }
+   palettes.push(unique([...fixed,...bins.map(b=>b.reduce((a,v)=>freq.get(v)>freq.get(a)?v:a,b[0]))]));
+  }
+ }
  while(palettes.length<8)palettes.push(common.slice(0,15));
  const paletteWords=palettes.flatMap(p=>[common[0],...p,...Array(15-p.length).fill(common[0])]);
  const nearest=palettes.map(p=>{const memo=new Map();return v=>{if(!memo.has(v)){let best=0,err=Infinity;p.forEach((c,i)=>{const e=dist(c,v);if(e<err){best=i;err=e;}});memo.set(v,[best+1,err]);}return memo.get(v);};});

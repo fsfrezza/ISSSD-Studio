@@ -1,3 +1,4 @@
+import {activeMenuScenes} from './deluxe-menu-design-frames.mjs';
 import {migrateScreenAdjustments,screenAdjustmentEnabled} from './deluxe-screen-adjustments.mjs';
 import {ensureDeluxeTeamAbbreviations} from './deluxe-team-abbreviation.mjs';
 import {validateScreenDesigns} from './deluxe-screen-designs.mjs';
@@ -146,7 +147,7 @@ export async function buildDeluxeProject(file,project,options){
     crestDirectory=stageDeluxeCrestDirectory(out,project,{begin:0x2d8000});
     out=crestDirectory.rom;
   }
-  if(gradeActive)out=applyDeluxeGradeScene(out,rom,playerBase,project,options);
+  if(gradeActive||activeMenuScenes(changes).length)out=await applyDeluxeGradeScene(out,rom,playerBase,project,options,gradeActive);
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){
     // For the supported 2 MB power-of-two ROM the checksum quartet contributes
@@ -157,5 +158,5 @@ export async function buildDeluxeProject(file,project,options){
   }
   const output=new Uint8Array(header.length+out.length);
   output.set(header);output.set(out,header.length);
-  return {rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
+  return {appliedMenuScreens:[...new Set(activeMenuScenes(changes).map(s=>s.id))],rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
 }
