@@ -1,10 +1,13 @@
 import {drawPreviewButtonFooter} from './deluxe-preview-button-footer.mjs';
 import {designFontFamily} from './deluxe-design-fonts.mjs';
 import {matchDesignModel,drawMatchDesign} from './deluxe-match-screen-designs.mjs';
-import {playerCountLimit,MATCH_DESIGN_SCREENS} from './deluxe-screen-designs.mjs';
+import {drawConditionFaces} from './deluxe-condition-preview.mjs';
+import {matchHudModel,drawMatchHud,drawScoreboardField,drawHudIdentity} from './deluxe-match-hud-designs.mjs';
+import {playerCountLimit,MATCH_DESIGN_SCREENS,MATCH_HUD_DESIGNS,isMatchDesign} from './deluxe-screen-designs.mjs';
 import {PLUS_MAIN_MENU_IDS,PLUS_MAIN_MENU_ORIGINAL} from './deluxe-main-menu.mjs';
 import {deluxeScreenModel} from './deluxe-screen-scenes.mjs';
 export function designModel(id,project,selected=0,context='league',sim={}){
+ if(MATCH_HUD_DESIGNS.includes(id))return matchHudModel(id,project,selected,sim);
  if(Object.hasOwn(MATCH_DESIGN_SCREENS,id))return matchDesignModel(id,project,selected,sim);
  const c=project?.changes??{},footer='A: '+(c.buttonLabels?.confirm??'CONFIRMA')+'    B: '+(c.buttonLabels?.cancel??'CANCELA');
  if(id==='01')return {title:'MENU PRINCIPAL',footer,items:PLUS_MAIN_MENU_IDS.map(key=>(c.mainMenu?.texts?.[key]??PLUS_MAIN_MENU_ORIGINAL[key]).replace(/\n/g,' ')),selected};
@@ -31,7 +34,7 @@ export function designColumns(id,layout,count){
 }
 export function nextDesignSelection(id,layout,count,index,key){
  if(!count||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key))return index;
- if(Object.hasOwn(MATCH_DESIGN_SCREENS,id))return (index+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+count)%count;
+ if(isMatchDesign(id))return (index+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+count)%count;
  if(layout==='personalizada')return (index+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+count)%count;
  const columns=designColumns(id,layout,count),rows=Math.ceil(count/columns),row=Math.floor(index/columns),col=index%columns;
  if(key==='ArrowLeft'||key==='ArrowRight'){
@@ -48,6 +51,7 @@ export function renderDesign(ctx,id,model,d,image){
  const box=(x,y,w,h,fill=p.panel,stroke=p.border)=>{ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);ctx.strokeStyle=stroke;ctx.strokeRect(x+.5,y+.5,w-1,h-1);};
  function label(layer,max=240,maxH=Infinity){
   const q=custom?{...layer,...d.positions[layer.id]}:layer;
+  if(q.condition!==undefined){const bounds=drawConditionFaces(ctx,q.x,q.y,Math.min(max,custom?Math.max(35,q.size*5):65),Math.min(maxH,custom?q.size+4:14),q.condition,model.animationPhase??0,p.accent);drawn.push({...q,...bounds});return;}
   let size=Math.round(q.size*d.size/100),lines;
   const color=q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text;
   if(q.id==='footer'){const r=drawPreviewButtonFooter(ctx,q.text,{...q,size,maxWidth:max,font:d.font,shadow:d.shadow,color,shadowColor:p.shadow});if(r){drawn.push({...q,...r});return;}}
@@ -59,12 +63,13 @@ export function renderDesign(ctx,id,model,d,image){
   const width=Math.min(max,Math.max(...lines.map(t=>ctx.measureText(t).width),8));drawn.push({...q,left:q.align==='center'?q.x-width/2:q.align==='right'?q.x-width:q.x,top:y-size/2,width,height:lines.length*(size+2)-2});
  }
  ctx.fillStyle=p.background;ctx.fillRect(0,0,256,224);
- if(custom){if(image){const w=image.width,h=image.height,r=d.fit==='cover'?Math.max(256/w,224/h):Math.min(256/w,224/h);ctx.drawImage(image,d.fit==='stretch'?0:(256-w*r)/2,d.fit==='stretch'?0:(224-h*r)/2,d.fit==='stretch'?256:w*r,d.fit==='stretch'?224:h*r);}if(model.stadiumImage){ctx.imageSmoothingEnabled=false;ctx.drawImage(model.stadiumImage,96,id==='09'?89:62,64,id==='09'?24:48);}layers.forEach(l=>label(l));return drawn;}
+ if(custom){if(id==='scoreboard'&&!image)drawScoreboardField(ctx);if(image){const w=image.width,h=image.height,r=d.fit==='cover'?Math.max(256/w,224/h):Math.min(256/w,224/h);ctx.drawImage(image,d.fit==='stretch'?0:(256-w*r)/2,d.fit==='stretch'?0:(224-h*r)/2,d.fit==='stretch'?256:w*r,d.fit==='stretch'?224:h*r);}if(model.stadiumImage){ctx.imageSmoothingEnabled=false;ctx.drawImage(model.stadiumImage,96,id==='09'?89:62,64,id==='09'?24:48);}if(id==='match-intro'){drawHudIdentity(ctx,model,0,64,78,80,54);drawHudIdentity(ctx,model,1,192,78,80,54);}layers.forEach(l=>label(l));return drawn;}
  // Geometric motifs are new artwork, never a captured game screen.
  if(d.theme==='estadio'){ctx.strokeStyle=p.border;ctx.globalAlpha=.25;ctx.strokeRect(9,9,238,206);ctx.beginPath();ctx.moveTo(128,9);ctx.lineTo(128,215);ctx.stroke();ctx.beginPath();ctx.arc(128,112,46,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
  else if(d.theme==='transmissao'){for(let i=0;i<224;i+=12){ctx.fillStyle=p.header;ctx.globalAlpha=.22;ctx.fillRect(0,i,256,2);}ctx.globalAlpha=1;}
  else if(d.theme==='arcade'){ctx.fillStyle=p.border;ctx.globalAlpha=.2;for(let x=0;x<256;x+=16)for(let y=0;y<224;y+=16)ctx.fillRect(x,y,2,2);ctx.globalAlpha=1;}
  else if(d.theme==='placar'){ctx.fillStyle=p.header;for(let y=0;y<224;y+=5)ctx.fillRect(0,y,256,1);}
+ if(MATCH_HUD_DESIGNS.includes(id)){drawMatchHud(ctx,id,model,d,box,label);return drawn;}
  if(Object.hasOwn(MATCH_DESIGN_SCREENS,id)){drawMatchDesign(ctx,id,model,d,box,label);return drawn;}
  box(8,8,240,30,p.header);label(layers[0],231,24);
  const items=layers.filter(l=>l.id.startsWith('item')),n=items.length,maxH=model.description?103:147;

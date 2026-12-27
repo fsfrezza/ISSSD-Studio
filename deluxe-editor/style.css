@@ -211,3 +211,9 @@
 .title-presentation-controls{margin-bottom:18px;border:1px solid var(--line,#d8e0e8);border-radius:8px;padding:12px}.title-presentation-controls>summary{font-weight:700;cursor:pointer;margin-bottom:12px}.title-presentation-fields,.title-effects,.title-vcolors{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;align-items:end}.title-presentation-fields>div,.title-presentation-hint{grid-column:1/-1}.title-presentation-fields label{display:flex;flex-direction:column;gap:6px;min-width:0}.title-presentation-fields input[type=checkbox]{width:auto;align-self:flex-start}.title-presentation-fields input[type=color]{width:100%;height:35px}.title-presentation-fields input[type=file]{max-width:100%}.title-playback{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.title-playback input[type=range]{flex:1 1 75%;min-width:100px}.title-playback span{font-variant-numeric:tabular-nums}.title-vcolors{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
 
 .composer-transform{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0;align-items:end}.composer-transform label{display:flex;flex-direction:column;gap:5px;min-width:0}.composer-transform input[type=range]{width:100%}.composer-transform output{font-variant-numeric:tabular-nums;text-align:right}.composer-transform select{width:100%}@media(max-width:750px){.composer-transform{grid-template-columns:1fr}}
+
+/* Match simulation fields are local preview inputs, not ROM settings. */
+.design-simulation {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;align-items:end}
+.design-simulation[hidden]{display:none!important}
+.design-simulation label {min-width:0}
+@media(max-width:620px){.design-simulation{grid-template-columns:1fr}}

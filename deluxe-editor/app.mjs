@@ -136,7 +136,7 @@ $('load').onchange=async()=>{
 };
 const fileActions=installProjectFileActions({
  saveButton:$('save'),exportButton:$('export'),downloadLink:$('projectDownloadLink'),feedback:$('fileActionFeedback'),getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,prepareProject:ensureDeluxeTeamAbbreviations,onStatus:status,
- describeResult:(result,p)=>'ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(p.changes.structure?' Estrutura experimental: '+p.changes.structure.teams.length+' equipes; valide no emulador.':'')+(hasTitlePresentationDraft(p.changes)?' A nova apresentação do título permanece como rascunho.':'')+(p.changes.titleComposer&&!p.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(p.changes.selectionLayoutApplied?.gridLabels&&p.changes.screenDesigns?.['05']?.layout==='grade-destaque'?' Grade completa aplicada; valide no emulador.':'')+(hasMatchDesignDraft(p.changes)?' Os novos layouts de Handicap a Anúncio permanecem como rascunhos visuais.':'')+(result.appliedMenuScreens?.length?' Layouts aplicados: '+result.appliedMenuScreens.join(', ')+'. Valide no emulador.':'')+(p.changes.screenDesigns?.['05']&&isExperimentalScreenLayout('05',p.changes.screenDesigns['05'].layout)&&!(p.changes.screenDesigns['05'].layout==='grade-destaque'&&p.changes.selectionLayoutApplied?.gridLabels)?' Há um layout de seleção de equipes ainda não aplicado à ROM.':'')
+ describeResult:(result,p)=>'ROM gerada · '+result.diff.changedBytes+' bytes alterados · '+(result.expanded?'4 MB.':'sem expansão.')+(p.changes.structure?' Estrutura experimental: '+p.changes.structure.teams.length+' equipes; valide no emulador.':'')+(hasTitlePresentationDraft(p.changes)?' A nova apresentação do título permanece como rascunho.':'')+(p.changes.titleComposer&&!p.changes.titleComposer.prepared?' Há um rascunho de composição não implementado.':'')+(p.changes.selectionLayoutApplied?.gridLabels&&p.changes.screenDesigns?.['05']?.layout==='grade-destaque'?' Grade completa aplicada; valide no emulador.':'')+(hasMatchDesignDraft(p.changes)?' Há novos layouts de partida ainda como rascunhos visuais.':'')+(result.appliedMenuScreens?.length?' Layouts aplicados: '+result.appliedMenuScreens.join(', ')+'. Valide no emulador.':'')+(p.changes.screenDesigns?.['05']&&isExperimentalScreenLayout('05',p.changes.screenDesigns['05'].layout)&&!(p.changes.screenDesigns['05'].layout==='grade-destaque'&&p.changes.selectionLayoutApplied?.gridLabels)?' Há um layout de seleção de equipes ainda não aplicado à ROM.':'')
 });
 
 
@@ -144,6 +144,7 @@ function updateChange(section,key,value,original){
  const entries=project.changes[section]??={};
  if(JSON.stringify(value)===JSON.stringify(original))delete entries[key];else entries[key]=value;
  if(!Object.keys(entries).length)delete project.changes[section];
+ if(section==='matchStatistics')screenDesigns.draw('match-statistics');
 }
 function textControl(container,{label,value,original,multiline=false,validate,onChange,scope,key}){
  const row=document.createElement('label');row.textContent=label;
@@ -522,7 +523,7 @@ function renderTextActions(){for(const scope of ['allTexts','texts','nativeTexts
 const tacticsEditor=installTacticsEditor({getProject:()=>project,setProject:next=>project=next,getFile:()=>file,onStatus:status});
 const openingEditors=installOpeningEditors({getProject:()=>project,getFile:()=>file,onStatus:status});
 const scenarioEditor=installScenarioEditor({getProject:()=>project,getFile:()=>file,onStatus:status});
-const screenAdjustments=installScreenAdjustments({getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,onStatus:status});
+const screenAdjustments=installScreenAdjustments({getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,onStatus:status,onPreviewChange:id=>screenDesigns.draw(Object.keys(MATCH_DESIGN_SCREENS).find(k=>MATCH_DESIGN_SCREENS[k]===id)??id)});
 const screenDesigns=installScreenDesigns({getProject:()=>project,getFile:()=>file,onStatus:status,drawNative:(id,mode)=>id==='01'?drawNativeMenu(mode):screenEditors.drawNative(MATCH_DESIGN_SCREENS[id]??'open-game',mode)});
 const screenEditors=installScreenEditors({getProject:()=>project,getFile:()=>file,textControl,addPresetButtons,onStatus:status,updateImprovements,onDesignChange:id=>id?screenDesigns.draw(Object.keys(MATCH_DESIGN_SCREENS).find(k=>MATCH_DESIGN_SCREENS[k]===id)??'02'):(screenDesigns.render(),true)});
 const titleComposer=installTitleComposer({getProject:()=>project,getFile:()=>file,onStatus:status});

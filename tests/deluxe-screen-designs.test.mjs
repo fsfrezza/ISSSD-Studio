@@ -29,13 +29,13 @@ test('todos os layouts e temas emitem composição com texto e sem exceções',(
  for(const [id,s]of Object.entries(DESIGN_SCREENS).filter(([id])=>id!=='05'))for(const theme of Object.keys(DESIGN_PALETTES))for(const layout of ['original','personalizada',...s.layouts]){
   const changes={screenDesigns:{[id]:{...screenDesign({},id),theme,layout}}};validateScreenDesigns(changes.screenDesigns);
   const layers=renderDesign(ctx,id,designModel(id,{changes},0,'tournament'),effectiveDesign(changes,id),null);
-  assert.ok(layers.some(l=>l.id==='title'));
+  assert.ok(layers.some(l=>l.id===('scoreboard'===id?'clock':id==='match-intro'?'team1':'title')));
  }
 });
 
 test('rascunhos de telas removidas continuam válidos, mas não podem ser editados nem exibidos',()=>{
  const legacy={screenDesigns:{'03':{...screenDesign({},'03'),layout:'letreiro'},'11':{...screenDesign({},'11'),layout:'personalizada'}}};
- const before=JSON.stringify(legacy);validateScreenDesigns(legacy.screenDesigns);assert.deepEqual(Object.keys(DESIGN_SCREENS),['01','02','04','05','06','07','08','09']);
+ const before=JSON.stringify(legacy);validateScreenDesigns(legacy.screenDesigns);assert.deepEqual(Object.keys(DESIGN_SCREENS),['01','02','04','05','06','07','08','09','match-intro','scoreboard','match-statistics']);
  for(const id of ['03','11']){assert.throws(()=>designModel(id,{changes:legacy}));assert.throws(()=>writeScreenDesign(legacy,id,screenDesign(legacy,id)));}
  assert.equal(JSON.stringify(legacy),before);
 });

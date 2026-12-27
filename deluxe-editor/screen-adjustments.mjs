@@ -1,7 +1,7 @@
 import {SCREEN_ADJUSTMENTS,screenAdjustmentState,migrateScreenAdjustments} from '../src/core/deluxe-screen-adjustments.mjs';
 
 export const ADJUSTMENT_HOSTS={'pre-match':'screenAdjustmentPrematch',handicap:'screenAdjustmentHandicap','match-statistics':'screenAdjustmentStatistics',scoreboard:'screenAdjustmentScoreboard','match-intro':'screenAdjustmentIntro'};
-export function installScreenAdjustments({getProject,getFile,build,onStatus,doc=globalThis.document}){
+export function installScreenAdjustments({getProject,getFile,build,onStatus,onPreviewChange=()=>{},doc=globalThis.document}){
  const controls=new Map();let busy=false;
  const make=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
  for(const [panel,id] of Object.entries(ADJUSTMENT_HOSTS)){
@@ -13,7 +13,7 @@ export function installScreenAdjustments({getProject,getFile,build,onStatus,doc=
    row.className='screen-adjustment-row';label.className='stadium-unit-toggle';box.type='checkbox';box.setAttribute('aria-label',config.label);label.append(box,doc.createTextNode(' '+config.label));
    apply.type='button';message.className='hint';message.setAttribute('role','status');row.append(label,apply,message);body.append(row);
    controls.set(key,{box,apply,message,config});
-   box.onchange=()=>{const p=getProject();if(!p)return;migrateScreenAdjustments(p.changes);p.changes.screenAdjustments[key].draft=box.checked;render();};
+   box.onchange=()=>{const p=getProject();if(!p)return;migrateScreenAdjustments(p.changes);p.changes.screenAdjustments[key].draft=box.checked;render();onPreviewChange(config.panel);};
    apply.onclick=async()=>{
     const p=getProject(),file=getFile();if(!p||!file||busy||box.disabled)return;
     const signature=JSON.stringify(p.changes),next=structuredClone(p),choice=screenAdjustmentState(p.changes,key).draft;
@@ -22,7 +22,7 @@ export function installScreenAdjustments({getProject,getFile,build,onStatus,doc=
     try{await build(file,next);if(getProject()!==p||getFile()!==file||JSON.stringify(p.changes)!==signature)throw Error('O projeto mudou durante a verificação. Repita a ação.');
      migrateScreenAdjustments(p.changes);p.changes.screenAdjustments[key].enabled=choice;onStatus('Ajuste de tela salvo no projeto. Gere a ROM para aplicar.');
     }catch(error){onStatus(error.message);busy=false;render();message.textContent=error.message;return;}
-    busy=false;render();
+    busy=false;render();onPreviewChange(config.panel);
    };
   }
  }
