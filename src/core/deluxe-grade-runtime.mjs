@@ -1,4 +1,5 @@
 import {activeMenuScenes,menuFrames,menuNavigation} from './deluxe-menu-design-frames.mjs';
+import {deluxeGroupView} from './deluxe-team-identity.mjs';
 import {effectiveDesign} from './deluxe-screen-designs.mjs';
 import {gradeFrames,GRADE_TILE_SLOTS} from './deluxe-grade-scene.mjs';
 const w=n=>[n&255,n>>8&255],l=n=>[...w(n),n>>16&255],cpu=p=>0x800000|((p>>15)<<16)|0x8000|(p&32767);
@@ -16,52 +17,119 @@ const startRecord=12,owner=0x7e1f24,pending=0x7e1f26;
 // Co-locate tiles shared across teams, so whole contiguous DMA runs can
 // be reused from ROM. Flip-normalization keeps physically identical tiles
 // identical even if their first occurrence in the screen used another flip.
-export function prepareGradePages(frames){
+export function prepareGradePages(frames,families=[]){
  const reverse=Uint8Array.from({length:256},(_,v)=>{let n=0;for(let i=0;i<8;i++)n=(n<<1)|(v>>i&1);return n;});
- const keys=new Map(),frequency=new Map(),slotMap=new Map(GRADE_TILE_SLOTS.map((slot,i)=>[slot,i]));
- const all=frames.map(f=>{
+ const keys=new Map(),frequency=new Map(),familyFrequency=new Map(),slotMap=new Map(GRADE_TILE_SLOTS.map((slot,i)=>[slot,i]));
+ const all=frames.map((f,frameIndex)=>{
   if(!f)return null;
-  const tiles=[];
+  const tiles=[],family=families[frameIndex]??0;
+  if(!familyFrequency.has(family))familyFrequency.set(family,new Map());
+  const local=familyFrequency.get(family);
   for(let i=0;i<f.count;i++){
    const src=f.blocks[i>>6].slice((i&63)*32,(i&63)*32+32);let best=null;
    for(let flip=0;flip<4;flip++){const bytes=Uint8Array.from({length:32},(_,j)=>{const v=src[(j&17)|((j&14)^((flip&2)?14:0))];return (flip&1)?reverse[v]:v;});const key=Array.from(bytes).join(',');if(!best||key<best.key)best={key,bytes,flip:flip<<14};}
    if(!keys.has(best.key))keys.set(best.key,best.bytes);
-   frequency.set(best.key,(frequency.get(best.key)??0)+1);tiles.push(best);
+   frequency.set(best.key,(frequency.get(best.key)??0)+1);local.set(best.key,(local.get(best.key)??0)+1);tiles.push(best);
   }
-  return {f,tiles};
+  return {f,tiles,family};
  });
  const total=all.filter(Boolean).length,common=[...frequency.values()].filter(n=>n===total).length;
  return {common,frames:all.map(row=>{
-  if(!row)return null;const {f,tiles}=row;
-  const sorted=tiles.map((t,i)=>({...t,i})).sort((a,b)=>frequency.get(b.key)-frequency.get(a.key)||(a.key<b.key?-1:a.key>b.key?1:0));
+  if(!row)return null;const {f,tiles,family}=row,local=familyFrequency.get(family);
+  // Global common tiles must remain identical on both VRAM pages. Then
+  // cluster the common tiles of each menu/group, making their DMA blocks
+  // exactly reusable even if the rest of the screen changes.
+  const sorted=tiles.map((t,i)=>({...t,i})).sort((a,b)=>(frequency.get(b.key)===total)-(frequency.get(a.key)===total)||local.get(b.key)-local.get(a.key)||frequency.get(b.key)-frequency.get(a.key)||(a.key<b.key?-1:a.key>b.key?1:0));
   const index=new Map(sorted.map((t,i)=>[t.i,i])),map=f.tilemap.slice(0,1792),bytes=new Uint8Array(sorted.length*32);
   sorted.forEach((t,i)=>bytes.set(keys.get(t.key),i*32));
   for(let j=0;j<map.length;j+=2){const v=map[j]|map[j+1]<<8,old=slotMap.get(v&1023);if(old===undefined||!index.has(old))throw Error('Grade: tile inválido');const n=((v&0xfc00)^tiles[old].flip)|index.get(old);map[j]=n&255;map[j+1]=n>>8;}
   return {map,bytes,count:sorted.length,palette:f.palette};
  })};
 }
-function allocateScene(input,frames,chunk){
+// These banks have bounded Deluxe allocations (names, flags, patterns,
+// helpers, intro flags, portraits and the crest directory). Scene storage is
+// placed *after* every other writer, only in erased tails. The lower bounds
+// below preserve the fixed record arrays, including unused FF records.
+// Never use F0-F3 (ZSNES reads them as SRAM) or the original 2 MiB.
+const LOWER_TAIL_FLOORS=new Map([
+ [0x200000,0x204000], // 60 x 160-byte player names
+ [0x210000,0x216000], // compressed team names + raw label table
+ [0x218000,0x21c000], // 67 x 192-byte flags
+ [0x220000,0x224000], // compressed field flags (variable end)
+ [0x230000,0x234000], // 60 x 256-byte uniform patterns
+ [0x238000,0x23a000], // team visual helpers (variable end)
+ [0x240000,0x245000], // opening media and tactical directories
+ [0x2a0000,0x2a7800], // goalkeeper/statistics helpers (small tail only)
+ [0x2c0000,0x2c4000], // close-up palettes, second bank
+ [0x2c8000,0x2cc000], // close-up code and palette records
+ [0x2d8000,0x2d8000], // relocated crest directory and other dynamic assets
+]);
+export function gradeFreeSpans(out){
+ const free=[];
+ for(let bank=0x3f0000;bank>=0x200000;bank-=0x8000){
+  if(bank>=0x380000&&bank<0x3a0000)continue;
+  const end=bank+0x8000;let last=end;
+  while(last>bank&&out[last-1]===255)last--;
+  if(last===bank){free.push({start:bank,end});continue;}
+  // The original high-bank policy remains; reclaim documented safe lower
+  // tails too. Leave 4 KiB past the last occupied byte for padding/sentinels.
+  const floor=LOWER_TAIL_FLOORS.get(bank)??(bank>=0x2f0000?bank:null);
+  if(floor===null)continue;
+  const start=Math.max(floor,(last+0x1000+1)&~1);
+  if(end-start>=2048)free.push({start,end});
+ }
+ return free;
+}
+export function allocateScene(input,frames,chunk){
  const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
- const free=[];for(let bank=0x3f0000;bank>=0x200000;bank-=0x8000){if(bank>=0x380000&&bank<0x3a0000)continue;if(out.subarray(bank,bank+0x8000).every(v=>v===255))free.push({start:bank,end:bank+0x8000});}
- // All other assets have already been written. Reuse only large erased tails
- // in the dynamic expansion area, retaining a guard after existing records.
- for(let bank=0x3f0000;bank>=0x2f0000;bank-=0x8000){if(bank>=0x380000&&bank<0x3a0000)continue;if(free.some(f=>f.start===bank))continue;let p=bank+0x8000;while(p>bank&&out[p-1]===255)p--;const start=(p+0x1000+1)&~1;if(bank+0x8000-start>=4096)free.push({start,end:bank+0x8000});}
- function alloc(bytes){const f=free.find(f=>f.end-f.start>=bytes.length);if(!f)throw Error('Grade: espaço de ROM insuficiente para a composição completa.');const at=(f.end-bytes.length)&~1;f.end=at;out.set(bytes,at);return cpu(at);}
- const table=new Uint8Array(128*4),dictionary=new Map();
- const share=bytes=>{const key=Array.from(bytes).join(',');if(!dictionary.has(key))dictionary.set(key,alloc(bytes));return dictionary.get(key);};
+ const free=gradeFreeSpans(out),capacity=free.reduce((n,f)=>n+f.end-f.start,0);
+ function alloc(bytes){
+  const size=(bytes.length+1)&~1;
+  // Best fit avoids wasting the few large spans on small palette/tile data.
+  let f=null;for(const span of free)if(span.end-span.start>=size&&(!f||span.end-span.start<f.end-f.start))f=span;
+  if(!f)throw Error('Grade: espaço de ROM insuficiente para a composição completa.');
+  const at=f.end-size;f.end=at;out.set(bytes,at);return cpu(at);
+ }
+ // Reserve a contiguous area for the NMI routine and input dispatches before
+ // choosing a packing strategy; successful packing cannot fail on code later.
+ const runtimeAt=alloc(new Uint8Array(4096).fill(255));
+ let runtimePos=0;
+ const allocRuntime=bytes=>{const size=(bytes.length+1)&~1;if(runtimePos+size>4096)throw Error('Grade: código excede reserva.');const address=runtimeAt+runtimePos,pc=((address>>16&127)*32768)+(address&32767);out.set(bytes,pc);runtimePos+=size;return address;};
+ const table=new Uint8Array(128*4),dictionary=new Map(),rows=[];
+ const intern=bytes=>{const key=Array.from(bytes).join(',');if(!dictionary.has(key))dictionary.set(key,{bytes,address:0});return dictionary.get(key);};
  for(const [i,f] of frames.entries()){
   if(!f)continue;
   const n=Math.ceil(f.count/chunk),bytes=new Uint8Array(n*chunk*32);bytes.set(f.bytes);
-  const record=[...l(share(f.map)),0,...l(share(f.palette)),0,...w(startRecord+n*4),0,0];
-  for(let j=0;j<n;j++)record.push(...l(share(bytes.slice(j*chunk*32,(j+1)*chunk*32))),0);
-  table.set([...l(alloc(Uint8Array.from(record))),0],i*4);
+  const row={i,map:intern(f.map),palette:intern(f.palette),tiles:[]};
+  for(let j=0;j<n;j++)row.tiles.push(intern(bytes.slice(j*chunk*32,(j+1)*chunk*32)));
+  rows.push(row);
  }
- return {out,alloc,tableAt:alloc(table)};
+ // Place larger records first and deduplicate their exact bytes across the
+ // entire atlas; no tile, map, text or palette is reduced or approximated.
+ const unique=[...dictionary.values()].sort((a,b)=>b.bytes.length-a.bytes.length);
+ const required=4096+table.length+unique.reduce((n,x)=>n+((x.bytes.length+1)&~1),0)+rows.reduce((n,r)=>n+startRecord+r.tiles.length*4,0);
+ if(required>capacity)throw Error('Grade: espaço de ROM insuficiente para a composição completa ('+required+' bytes de gráficos e código; '+capacity+' disponíveis).');
+ // Frame records can themselves be large when using the single-tile fallback.
+ // Allocate placeholders in the same size-sorted pass as the shared blocks.
+ const placements=[...unique,...rows.map(r=>({bytes:new Uint8Array(startRecord+r.tiles.length*4),row:r})),{bytes:table,table:true}].sort((a,b)=>b.bytes.length-a.bytes.length);
+ let tableAt;
+ for(const entry of placements){entry.address=alloc(entry.bytes);if(entry.row)entry.row.address=entry.address;if(entry.table)tableAt=entry.address;}
+ const pc=a=>((a>>16&127)*32768)+(a&32767);
+ for(const r of rows){
+  const record=[...l(r.map.address),0,...l(r.palette.address),0,...w(startRecord+r.tiles.length*4),0,0];
+  for(const tile of r.tiles)record.push(...l(tile.address),0);
+  out.set(record,pc(r.address));table.set([...l(r.address),0],r.i*4);
+ }
+ out.set(table,pc(tableAt));
+ return {out,alloc:allocRuntime,tableAt,capacity,required};
 }
 export async function applyDeluxeGradeScene(input,base,playerBase,project,options,gradeActive=true){
  const menus=activeMenuScenes(project.changes),raw=gradeActive?gradeFrames(base,playerBase,project,options):[];
  const gradeCount=raw.length;const menu=await menuFrames(project,options);menu.forEach((f,i)=>{raw[i]=f;});
- const prepared=prepareGradePages(raw),frames=prepared.frames;
+ const families=[];
+ if(gradeActive)deluxeGroupView(base,project).forEach((g,i)=>g.teams.forEach(t=>{families[t.projectSlot]=i+10;}));
+ for(const m of menus)for(let i=0;i<m.count;i++)families[m.offset+i]=m.owner;
+ const prepared=prepareGradePages(raw,families),frames=prepared.frames;
  let state,chunk;for(const n of [8,4,2,1]){try{state=allocateScene(input,frames,n);chunk=n;break;}catch(e){if(n===1||!/espaço de ROM/.test(e.message))throw e;}}
  const commonChunks=Math.floor(prepared.common/chunk),commonOffset=startRecord+commonChunks*4,commonWords=commonChunks*chunk*16;
  const {out,alloc,tableAt}=state;const zeroAt=alloc(Uint8Array.of(0,0));
