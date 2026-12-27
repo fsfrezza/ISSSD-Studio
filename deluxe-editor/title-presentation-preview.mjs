@@ -85,7 +85,7 @@ export function installTitlePresentation({host,playHost,getProject,getBase,getMo
   if(image){const r=d.fit==='cover'?Math.max(256/image.width,224/image.height):Math.min(256/image.width,224/image.height),w=d.fit==='stretch'?256:image.width*r,h=d.fit==='stretch'?224:image.height*r;ctx.imageSmoothingEnabled=false;ctx.drawImage(image,(256-w)/2,(224-h)/2,w,h);}
   if(d.theme!=='original'||d.colors.border){ctx.strokeStyle=palette.border;ctx.globalAlpha=.45;ctx.strokeRect(7.5,7.5,241,209);ctx.globalAlpha=1;}
  }
- function photoFrame(ctx,d,palette,e){if(!['panels','focus'].includes(d.layout)||!e.role.startsWith('photo')||!e.visible)return;ctx.save();ctx.strokeStyle=palette.border;ctx.strokeRect(e.clipX-.5,e.clipY-.5,e.clipW+1,e.clipH+1);ctx.restore();}
+ function photoFrame(ctx,d,palette,e){if(!['panels','focus'].includes(d.layout)||!e.role.startsWith('photo')||!e.visible)return;ctx.save();ctx.strokeStyle=palette.border;if(e.maskPoints){ctx.beginPath();e.maskPoints.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.stroke();}else ctx.strokeRect(e.clipX-.5,e.clipY-.5,e.clipW+1,e.clipH+1);ctx.restore();}
  function paint(ctx,model,base,changes,frame,reference=false){
   const d=titlePresentation(changes),palette=titlePreviewPalette(base,changes,d),timeline=titleTimeline(d),animated=time!==null;
   slider.max=Math.round(timeline.total);slider.value=Math.min(timeline.total,time??timeline.total);clock.textContent=time!==null&&time>=timeline.total&&transitionAt===null&&d.effects.stripe!=='none'?'Tela final · faixa animada':((time??timeline.total)/1000).toFixed(1)+' s';start.disabled=animated&&time<timeline.finish&&!d.skip;
@@ -99,7 +99,7 @@ export function installTitlePresentation({host,playHost,getProject,getBase,getMo
    else{const c=canvas();put(c.getContext('2d'),model.prepared?renderTitleComposer(model).rgba:frame.rgba);ctx.drawImage(c,0,0);}
    drawTitleCredits(ctx,base,changes.titleScreen??{},d,palette);return;
   }
-  if(!layers){const playbackModel=model.prepared&&d.layout==='current'?createTitleComposer(base,changes.titleScreen):model;layers=playbackModel.elements.filter(e=>e.visible&&e.opacity).slice().sort((a,b)=>a.priority-b.priority).map(e=>{const c=canvas(),rgba=renderTitleComposer(playbackModel,{onlyId:e.id}).rgba;put(c.getContext('2d'),rgba);return {e,c,rgba,phase:-1};});}
+  if(!layers){const playbackModel=model.prepared&&d.layout==='current'?createTitleComposer(base,changes.titleScreen):model;layers=playbackModel.elements.filter(e=>e.visible&&e.opacity).slice().sort((a,b)=>a.priority-b.priority).map(e=>{const c=canvas(),rgba=renderTitleComposer(playbackModel,{onlyId:e.id,photoBorder:d.layout==='current'&&!!changes.titleScreen?.photoBorder}).rgba;put(c.getContext('2d'),rgba);return {e,c,rgba,phase:-1};});}
   for(const layer of layers){const {e,c,rgba}=layer,{effect,progress:p}=titleTrackAt(timeline,e.role,time);if(p<=0)continue;ctx.save();ctx.imageSmoothingEnabled=false;
    if(e.role==='stripe'){const start=timeline.tracks.find(t=>t.role==='stripe').start,phase=Math.floor(Math.max(0,time-start)*d.speed/100/40)*40;if(effect!=='none'&&phase!==layer.phase){put(c.getContext('2d'),animateTitleStripe(rgba,effect,phase));layer.phase=phase;}ctx.globalAlpha=effect==='none'?1:p;}
    else if(['fade','shine','native'].includes(effect))ctx.globalAlpha=p;

@@ -53,3 +53,30 @@ test('Locked imported title retains its 160 × 54 proportions and full silhouett
  assert.deepEqual(photo.maskPoints,before);validateTitleComposer(m);assert.equal(repairTitleGraphicLayers(m),false);
  const prepared=structuredClone(m);prepared.prepared=true;assert.equal(repairTitleGraphicLayers(prepared),false);
 });
+
+test('Photo-only and group transforms work on every layout, preserving stored geometry', {skip:!fixture},async()=>{
+ const {moveTitlePhoto,resizeTitlePhoto,titleMaskBounds}=await import('../deluxe-editor/title-workspace.mjs');
+ const {validateTitleComposer}=await import('../src/core/deluxe-title-composer.mjs');
+ const base=splitRom(new Uint8Array(fs.readFileSync(fixture))).rom,native=createTitleComposer(base);
+ for(const layout of Object.keys(TITLE_LAYOUTS)){
+  const d=chooseTitleLayout(titlePresentation({}),native,layout,native),m=layout==='current'?structuredClone(native):d.draft,e=m.elements.find(q=>q.role==='photo1');e.visible=true;
+  const a=m.assets[e.assetKey],old=structuredClone(e),b=titleMaskBounds(e);
+  moveTitlePhoto(e,old,e.x+3,e.y+4,'photo');assert.deepEqual(titleMaskBounds(e),b,layout);
+  const moved=structuredClone(e),scale=Math.min(1.2,512/a.width,448/a.height);resizeTitlePhoto(e,moved,a,a.width*scale,a.height*scale,'photo');assert.deepEqual(titleMaskBounds(e),b,layout);
+  const resized=structuredClone(e);moveTitlePhoto(e,resized,e.x+2,e.y-3,'group');assert.notDeepEqual(titleMaskBounds(e),b,layout);
+  const oldGroup=structuredClone(e),oldBounds=titleMaskBounds(oldGroup);resizeTitlePhoto(e,oldGroup,a,e.width*.8,e.height*.8,'group');assert.ok(Math.abs(titleMaskBounds(e).w-oldBounds.w*.8)<1e-6,layout);
+  validateTitleComposer(JSON.parse(JSON.stringify(m)));assert.ok(renderTitleComposer(m).rgba.some(v=>v),layout);
+ }
+});
+
+test('Optional draft border follows the edited crop instead of the native polygon',async()=>{
+ const {composerAsset}=await import('../src/core/deluxe-title-composer.mjs');
+ const {moveTitlePhoto}=await import('../deluxe-editor/title-workspace.mjs');
+ const rgba=new Uint8ClampedArray(10*10*4);for(let i=0;i<rgba.length;i+=4)rgba.set([20,100,150,255],i);
+ const e={id:'p',role:'photo1',assetKey:'p',x:20,y:30,width:10,height:10,scaleX:100,scaleY:100,clipX:20,clipY:30,clipW:10,clipH:10,maskPoints:null,rotationX:0,rotationY:0,rotationZ:0,opacity:100,priority:0,visible:true,transparent:true,conversion:'auto'};
+ const m={elements:[e],assets:{p:composerAsset({width:10,height:10,rgba})}};
+ const at=(frame,x,y)=>Array.from(frame.rgba.slice((y*256+x)*4,(y*256+x)*4+4));
+ assert.deepEqual(at(renderTitleComposer(m,{photoBorder:true}),20,30),[255,255,255,255]);
+ moveTitlePhoto(e,structuredClone(e),40,50,'group');const frame=renderTitleComposer(m,{photoBorder:true});
+ assert.deepEqual(at(frame,20,30),[0,0,0,0]);assert.deepEqual(at(frame,40,50),[255,255,255,255]);assert.deepEqual(at(frame,44,54),[20,100,150,255]);
+});
