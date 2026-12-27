@@ -1,3 +1,4 @@
+import {HUD_DEFAULTS,hudOptions,validateHudOptions} from './deluxe-hud-options.mjs';
 import {DESIGN_FONT_VALUES} from './deluxe-design-fonts.mjs';
 // Versioned visual designs. The ROM runtime consumes menus 01, 02, 04 and
 // the applied grade layout of selection 05.
@@ -11,7 +12,7 @@ export const DESIGN_SCREENS = {
   '08': {title:'Seleção de estádio',layouts:['estadio-destaque','painel-lateral','compacto']},
   '09': {title:'Anúncio da partida',layouts:['transmissao','ficha','compacto']},
   'match-intro':{title:'Apresentação da partida',layouts:['confronto','faixa','vertical']},
-  scoreboard:{title:'Placar',layouts:['transmissao','compacto','bandeiras','segmentado']},
+  scoreboard:{title:'Placar',layouts:['transmissao','compacto','bandeiras','segmentado','vertical']},
   'match-statistics':{title:'Estatísticas da partida',layouts:['comparativo','barras','tabela','compacto']}
 };
 // R01 saved drafts are still accepted on load/save, but these non-game screens
@@ -35,12 +36,14 @@ export const MATCH_DESIGN_SCREENS=Object.freeze({'06':'handicap','07':'pre-match
 export const MATCH_HUD_DESIGNS=Object.freeze(['match-intro','scoreboard','match-statistics']);
 export const isMatchDesign=id=>Object.hasOwn(MATCH_DESIGN_SCREENS,id)||MATCH_HUD_DESIGNS.includes(id);
 export const SHARED_NATIVE_DESIGNS=['01','02',...Object.keys(MATCH_DESIGN_SCREENS)];
-export const hasMatchDesignDraft=changes=>[...Object.keys(MATCH_DESIGN_SCREENS),...MATCH_HUD_DESIGNS].some(id=>isExperimentalScreenLayout(id,screenDesign(changes,id).layout));
+export const hasMatchDesignDraft=changes=>[...Object.keys(MATCH_DESIGN_SCREENS),...MATCH_HUD_DESIGNS].some(id=>{
+ const d=screenDesign(changes,id);return isExperimentalScreenLayout(id,d.layout)||d.layout!=='original'&&(id==='scoreboard'&&Object.keys(HUD_DEFAULTS).some(k=>d.hud[k]!==HUD_DEFAULTS[k])||id==='match-intro'&&d.introIdentity==='crest');
+});
 export const MENU_NATIVE_LAYOUTS=['original','optimized'];
 export function isExperimentalScreenLayout(id,layout){return layout!=='original'&&!((SHARED_NATIVE_DESIGNS.includes(id)||MATCH_HUD_DESIGNS.includes(id))&&layout==='optimized');}
 export const GRADE_FLAG_SOURCES=Object.freeze({reference:'Bandeiras nacionais de referência',project:'Bandeiras cadastradas no projeto'});
 export const GRADE_COMPOSITIONS=Object.freeze({'crest-flag':'Escudo no destaque · bandeiras na grade','flag-flag':'Bandeira no destaque · bandeiras na grade','flag-crest':'Bandeira no destaque · escudos na grade','crest-crest':'Escudo no destaque · escudos na grade'});
-export function screenDesign(changes,id){const nativeDefault=isMatchDesign(id)||id==='01'&&changes?.mainMenu||id==='02'&&(changes?.menuTexts?.['game-type-native']||changes?.buttonLabels)?'optimized':'original';const d={...DESIGN_DEFAULT,layout:nativeDefault,...changes?.screenDesigns?.[id]};return {...d,...(id==='05'?{identity:'auto',...changes?.screenDesigns?.[id],...(d.layout==='grade-destaque'?{gradeComposition:changes?.screenDesigns?.[id]?.gradeComposition??'crest-flag',gradeFlagSource:changes?.screenDesigns?.[id]?.gradeFlagSource??'reference'}:{})}:{}),layout:supportedLayout(id,d.layout)};}
+export function screenDesign(changes,id){const nativeDefault=isMatchDesign(id)||id==='01'&&changes?.mainMenu||id==='02'&&(changes?.menuTexts?.['game-type-native']||changes?.buttonLabels)?'optimized':'original';const d={...DESIGN_DEFAULT,layout:nativeDefault,...changes?.screenDesigns?.[id]};return {...d,...(id==='05'?{identity:'auto',...changes?.screenDesigns?.[id],...(d.layout==='grade-destaque'?{gradeComposition:changes?.screenDesigns?.[id]?.gradeComposition??'crest-flag',gradeFlagSource:changes?.screenDesigns?.[id]?.gradeFlagSource??'reference'}:{})}:{}),...(id==='scoreboard'?{hud:hudOptions(d.hud)}:id==='match-intro'?{introIdentity:d.introIdentity??'flag'}:{}),layout:supportedLayout(id,d.layout)};}
 export function effectiveDesign(changes,id){
  const d=screenDesign(changes,id), root=screenDesign(changes,'01'), inherit=id!=='01'&&d.inherit;
  const theme=inherit?root.theme:d.theme;
@@ -59,7 +62,9 @@ export function validateScreenDesigns(value){
  if(!obj(value))throw Error('Design de telas: objeto inválido.');
  for(const [id,d] of Object.entries(value)){
   const s=Object.hasOwn(DESIGN_SCREENS,id)?DESIGN_SCREENS[id]:Object.hasOwn(RETIRED_DESIGNS,id)?RETIRED_DESIGNS[id]:null;if(!s||!obj(d))throw Error('Design de tela desconhecido: '+id);
-  if(Object.keys(d).some(k=>!Object.hasOwn(DESIGN_DEFAULT,k)&&!(id==='05'&&['identity','gradeComposition','gradeFlagSource'].includes(k))))throw Error('Campo de design desconhecido.');
+  if(Object.keys(d).some(k=>!Object.hasOwn(DESIGN_DEFAULT,k)&&!(id==='05'&&['identity','gradeComposition','gradeFlagSource'].includes(k))&&!(id==='scoreboard'&&k==='hud')&&!(id==='match-intro'&&k==='introIdentity')))throw Error('Campo de design desconhecido.');
+  if(id==='scoreboard'&&d.hud!==undefined)validateHudOptions(d.hud);
+  if(id==='match-intro'&&d.introIdentity!==undefined&&!['flag','crest'].includes(d.introIdentity))throw Error('Identidade da apresentação inválida.');
   if(id==='05'&&d.gradeFlagSource!==undefined&&!Object.hasOwn(GRADE_FLAG_SOURCES,d.gradeFlagSource))throw Error('Origem das bandeiras inválida.');
   if(id==='05'&&d.gradeComposition!==undefined&&!Object.hasOwn(GRADE_COMPOSITIONS,d.gradeComposition))throw Error('Composição da grade inválida.');
   if(id==='05'&&d.identity!==undefined&&!['auto','flag','crest'].includes(d.identity))throw Error('Identidade de equipe inválida.');

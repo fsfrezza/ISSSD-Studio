@@ -20,9 +20,9 @@ test('stadium panel separates the measurements; announcement uses symmetrical pa
 });
 test('new HUD previews preserve real labels, explicit team aliases, score, time, all seven stat rows and period history',()=>{
  const c={matchStatistics:{shots:'CHUTES',ownGoal:'GOL CONTRA'},teamAbbreviations:{30:'BRZ',2:'ENG'},screenAdjustments:{teamAbbreviations:{enabled:false,draft:true},introFlags:{enabled:false,draft:true},statisticsLayout:{enabled:false,draft:true},extraTimeLabels:{enabled:false,draft:true}}};
- const sim={homeTeam:30,awayTeam:2,homeScore:3,awayScore:2,minute:45,second:9,homeStat0:17};
+ const sim={homeTeam:30,awayTeam:2,homeScore:3,awayScore:2,minute:1,second:9,halfMinutes:5,homeStat0:17};
  const scoreboard=designModel('scoreboard',{changes:c},1,'league',sim);
- assert.deepEqual(scoreboard.tags,['BRZ','ENG']);assert.equal(scoreboard.layers.find(q=>q.id==='clock').text,'45:09');assert.equal(scoreboard.layers.find(q=>q.id==='score1').text,'3');
+ assert.deepEqual(scoreboard.tags,['BRZ','ENG']);assert.equal(scoreboard.layers.find(q=>q.id==='clock').text,'03:51');assert.equal(scoreboard.layers.find(q=>q.id==='score1').text,'3');
  assert.ok(designModel('match-intro',{changes:c}).largeFlags);
  const stats=designModel('match-statistics',{changes:c},1,'league',sim);
  assert.equal(stats.layers.filter(q=>/^item[0-6]$/.test(q.id)).length,7);assert.equal(stats.layers.find(q=>q.id==='item0').text,'CHUTES');assert.equal(stats.layers.find(q=>q.id==='left0').text,'17');assert.ok(stats.shortNames);

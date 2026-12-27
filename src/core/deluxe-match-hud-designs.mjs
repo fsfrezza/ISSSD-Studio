@@ -1,10 +1,10 @@
+import {hudOptions,scoreboardClock} from './deluxe-hud-options.mjs';
 import {matchPreviewTeams} from './deluxe-match-screen-designs.mjs';
 import {MATCH_STATISTICS_FIELDS} from './match-statistics-fields.mjs';
 import {screenAdjustmentState} from './deluxe-screen-adjustments.mjs';
 import {deluxeTeamAbbreviation,explicitTeamAbbreviation} from './deluxe-team-abbreviation.mjs';
 export const STAT_DEMO_VALUES=[[8,5],[3,4],[2,1],[0,0],[1,2],[0,0],[2,3]];
 const score=n=>String(Math.min(99,Math.max(0,Math.round(Number(n)||0))));
-const time=n=>String(Math.min(59,Math.max(0,Math.round(Number(n)||0)))).padStart(2,'0');
 export function matchHudModel(id,project,selected=0,sim={}){
  const changes=project?.changes??{},team=matchPreviewTeams(project,sim),[home,away]=team.names;
  const original=changes.screenDesigns?.[id]?.layout==='original';
@@ -19,7 +19,7 @@ export function matchHudModel(id,project,selected=0,sim={}){
  }else if(id==='scoreboard'){
   m.items=['1º tempo','2º tempo','1ª prorrogação','2ª prorrogação'];
   const half=['1T','2T','1P','2P'][selected]??'1T';
-  const clock=String(Math.min(120,Math.max(0,Number(sim.minute??12)))).padStart(2,'0')+':'+time(sim.second??34);
+  const clock=scoreboardClock(changes.screenDesigns?.scoreboard?.hud,selected,sim);
   add('team1',tags[0],22,23,9);add('score1',score(sim.homeScore??2),50,16,12);add('clock',clock,232,14,10);add('period',half,207,14,8);add('score2',score(sim.awayScore??1),68,16,12);add('team2',tags[1],96,23,9);
  }else{
   m.items=['Intervalo','Fim da partida','Fim da prorrogação','Histórico de gols'];
@@ -59,15 +59,45 @@ export function drawMatchHud(ctx,id,m,d,box,label){
   if(l==='original'||!m.scoreCleanImage)return;
   ctx.drawImage(m.scoreCleanImage,0,0,116,34,0,0,116,34);
   ctx.drawImage(m.scoreCleanImage,196,0,60,31,196,0,60,31);
-  const tags=l==='optimized'&&!m.shortNames?m.nativeTags:m.tags;
-  const band=l==='transmissao'||l==='compacto'||l==='personalizada';
-  if(band){card(4,4,108,28,p.header);card(198,4,56,26,p.header);}
-  else if(l==='segmentado'){card(4,4,36,28);card(40,4,36,28,p.header);card(76,4,36,28);card(198,4,18,26);card(216,4,38,26,p.header);}
-  else if(l==='bandeiras'){card(4,4,108,28);card(198,4,56,26);}
+  const o=hudOptions(d.hud),tags=l==='optimized'&&!m.shortNames?m.nativeTags:m.tags,stacked=l==='vertical';
+  const showFlags=o.identity==='flag'||o.identity==='crest'||o.identity==='auto'&&l!=='compacto';
+  const bg=o.backgroundOpacity/100,data=o.dataOpacity/100;
+  function shaped(x,y,w,h,shape,fill){
+   if(shape==='none')return;
+   if(shape==='rect'||typeof ctx.roundRect!=='function'){card(x,y,w,h,fill);return;}
+   ctx.beginPath();ctx.roundRect(x+.5,y+.5,w-1,h-1,shape==='oval'?Math.min(w,h)/2:4);ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=p.border;ctx.stroke();
+  }
+  ctx.globalAlpha=bg;
+  // Fixed anchors: score only in the top-left and clock only in the top-right.
+  if(stacked){shaped(4,4,68,28,o.teamShape,p.header);}
+  else{
+   if(l==='transmissao'||l==='compacto'||l==='personalizada')card(4,4,108,28,p.header);
+   shaped(4,4,32,28,o.teamShape,p.panel);shaped(80,4,32,28,o.teamShape,p.panel);
+   if(l==='segmentado'||l==='bandeiras')card(36,4,44,28,p.header);
+  }
+  shaped(198,4,56,26,o.clockShape,p.header);
   if(l==='personalizada'&&m.customHudImage){ctx.drawImage(m.customHudImage,4,4,108,28);ctx.drawImage(m.customHudImage,198,4,56,26);}
-  const showFlags=l!=='compacto';if(showFlags){flag(0,22,11,20,10);flag(1,94,11,20,10);}
-  put('team1',22,showFlags?24:17,34,12,9,tags[0]);put('score1',49,17,18,23,13);put('score2',67,17,18,23,13);put('team2',94,showFlags?24:17,34,12,9,tags[1]);
-  put('period',207,17,17,17,8);put('clock',234,17,38,21,10);return;
+  ctx.globalAlpha=data;
+  if(stacked){
+   const offset=Math.round(5+o.gap/4),y1=18-offset,y2=18+offset;
+   if(showFlags){flag(0,13,y1,12,9);flag(1,13,y2,12,9);}
+   put('team1',showFlags?34:25,y1,24,12,9,tags[0]);put('team2',showFlags?34:25,y2,24,12,9,tags[1]);
+   put('score1',58,y1,24,13,12);put('score2',58,y2,24,13,12);
+   ctx.fillStyle=p.border;
+   if(o.divider==='line')ctx.fillRect(48,17,21,1);
+   else if(o.divider==='dash')ctx.fillRect(55,17,6,1);
+   else if(o.divider==='colon'){ctx.fillRect(55,17,2,1);ctx.fillRect(61,17,2,1);}
+  }else{
+   if(showFlags){flag(0,20,11,20,10);flag(1,96,11,20,10);}
+   put('team1',20,showFlags?24:17,29,12,9,tags[0]);put('team2',96,showFlags?24:17,29,12,9,tags[1]);
+   const width=Math.max(14,Math.floor((44-o.gap)/2)),offset=(width+o.gap)/2;
+   put('score1',58-offset,17,width,23,13);put('score2',58+offset,17,width,23,13);
+   ctx.fillStyle=p.text;
+   if(o.divider==='line')ctx.fillRect(57,8,1,18);
+   else if(o.divider==='dash')ctx.fillRect(56,16,4,1);
+   else if(o.divider==='colon'){ctx.fillRect(57,13,2,2);ctx.fillRect(57,20,2,2);}
+  }
+  put('period',207,17,16,17,8);put('clock',234,17,37,21,10);ctx.globalAlpha=1;return;
  }
  if(id==='match-statistics'&&l==='original'){if(m.statsOriginalImage)ctx.drawImage(m.statsOriginalImage,0,0,256,224);return;}
  // End-of-half / end-of-match statistics. No in-game overlay or fake possession statistic.

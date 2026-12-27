@@ -1,3 +1,4 @@
+import {hudOptions} from './deluxe-hud-options.mjs';
 import {drawPreviewButtonFooter} from './deluxe-preview-button-footer.mjs';
 import {designFontFamily} from './deluxe-design-fonts.mjs';
 import {matchDesignModel,drawMatchDesign} from './deluxe-match-screen-designs.mjs';
@@ -56,7 +57,17 @@ export function renderDesign(ctx,id,model,d,image){
   let size=Math.round(q.size*d.size/100),lines;
   const color=q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text;
   if(q.id==='footer'){const r=drawPreviewButtonFooter(ctx,q.text,{...q,size,maxWidth:max,font:d.font,shadow:d.shadow,color,shadowColor:p.shadow});if(r){drawn.push({...q,...r});return;}}
-  do{ctx.font='bold '+size+'px '+designFontFamily(d.font);lines=words(ctx,q.text,max);if((lines.length*(size+2)-2<=maxH&&lines.every(l=>ctx.measureText(l).width<=max))||size<=6)break;size--;}while(true);
+  const hud=id==='scoreboard'?hudOptions(d.hud):null,isClock=q.id==='clock',isTeam=/^team[12]$/.test(q.id);
+  if(hud&&isClock&&hud.clockStyle==='digital'){
+   // Seven-segment numbers: crisp independent of installed fonts.
+   const chars=String(q.text),digitWidth=chars.length>5?4:5,space=1,colonWidth=2,h=11,advance=c=>(c===':'?colonWidth:digitWidth)+space,total=[...chars].reduce((n,c)=>n+advance(c),0)-space,x0=Math.round(q.x-total/2),y0=Math.round(q.y-h/2);
+   const segments=[[1,0,digitWidth-2,1],[digitWidth-1,1,1,4],[digitWidth-1,6,1,4],[1,10,digitWidth-2,1],[0,6,1,4],[0,1,1,4],[1,5,digitWidth-2,1]],masks=[63,6,91,79,102,109,125,7,127,111];
+   const paint=(dx,dy,c)=>{ctx.fillStyle=c;let x=x0+dx;for(const c of chars){const y=y0+dy;if(c===':'){ctx.fillRect(x,y+3,1,1);ctx.fillRect(x,y+7,1,1);}else{const mask=masks[Number(c)];segments.forEach(([a,b,w,h],j)=>{if(mask&(1<<j))ctx.fillRect(x+a,y+b,w,h);});}x+=advance(c);}};
+   if(d.shadow)paint(1,1,p.shadow);paint(0,0,color);drawn.push({...q,left:x0,top:y0,width:total,height:h});return;
+  }
+  const font=hud&&(isClock&&hud.clockStyle==='mono'||isTeam&&hud.teamStyle==='mono')?'monospace':hud&&isTeam&&hud.teamStyle==='condensed'?'Arial':d.font;
+  if(hud&&isTeam&&hud.teamStyle==='condensed')size=Math.min(8,size);
+  do{ctx.font='bold '+size+'px '+designFontFamily(font);lines=words(ctx,q.text,max);if((lines.length*(size+2)-2<=maxH&&lines.every(l=>ctx.measureText(l).width<=max))||size<=6)break;size--;}while(true);
   ctx.textAlign=q.align;ctx.textBaseline='middle';
   const y=Number.isFinite(maxH)?q.y-(lines.length-1)*(size+2)/2:q.y;
   if(d.shadow){ctx.fillStyle=p.shadow;lines.forEach((t,i)=>ctx.fillText(t,q.x+1,y+1+i*(size+2),max));}

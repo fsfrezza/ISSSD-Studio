@@ -195,3 +195,10 @@ export function selectionFormationDrafts(base,project){
  }
  return drafts;
 }
+
+// Explicit crest mode is global to this screen. If an identity has no
+// artwork, the loaded team's flag is the fallback, never a neutral shield.
+export function matchHudArtwork(base,project,slot,kind){
+ const {plusId}=deluxeTeamIdentity(slot,project.changes.structure);
+ return (kind==='crest'?gradeCrestArtwork(project.changes,plusId):null)??gradeAreaArtwork(base,project,slot,'flag-flag');
+}
