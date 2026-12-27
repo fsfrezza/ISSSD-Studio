@@ -134,7 +134,7 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  const gradeCount=raw.length;const menu=await menuFrames(project,options);menu.forEach((f,i)=>{raw[i]=f;});
  const families=[];
  if(gradeActive)deluxeGroupView(base,project).forEach((g,i)=>g.teams.forEach(t=>{families[t.projectSlot]=i+10;}));
- for(const m of menus)for(let i=0;i<m.count;i++)families[m.offset+i]=m.owner;
+ for(const m of menus)for(let i=0;i<m.count*(m.variants??1);i++)families[m.offset+i]=m.owner;
  const prepared=prepareGradePages(raw,families,gradeCount),frames=prepared.frames;
  let state,chunk;for(const n of [8,4,2,1]){try{state=allocateScene(input,frames,n);chunk=n;break;}catch(e){if(n===1||!/espaço de ROM/.test(e.message))throw e;}}
  const commonChunks=Math.floor(prepared.common/chunk),commonOffset=startRecord+commonChunks*4,commonWords=commonChunks*chunk*16;
@@ -182,7 +182,7 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   const skip='setupSkip'+m.owner;
   lda(0x7e153a);cmp(m.bank);c.branch(0xd0,skip);
   lda(0x7e1538);cmp(m.entry);c.branch(0xd0,skip);
-  if(m.id==='04'){lda(0x7e1648);c.put(0x29,0,4);cmp(m.context==='tournament'?0x400:0);c.branch(0xd0,skip);}
+  if(m.id==='04'&&m.context!=='friendly'){lda(0x7e1648);c.put(0x29,0,4);cmp(m.context==='tournament'?0x400:0);c.branch(0xd0,skip);}
   set(pending,m.owner);c.branch(0x80,'end');c.label(skip);
  }
  c.label('clearPending');set(pending,0);c.branch(0x80,'end');
@@ -213,7 +213,14 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  for(const m of menus){cmp(m.owner);c.branch(0xf0,'key'+m.owner);}
  c.branch(0x80,'display');
  c.label('gradeKey');lda(0x7e1526);cmp(gradeCount*2);c.branch(0xb0,'display');c.branch(0x80,'keyReady');
- for(const m of menus){c.label('key'+m.owner);lda(m.cursor);cmp(m.count);c.branch(0xb0,'display');c.put(0x0a,0x18,0x69,...w(m.offset*2));c.branch(0x80,'keyReady');}
+ for(const m of menus){c.label('key'+m.owner);lda(m.cursor);cmp(m.count);c.branch(0xb0,'display');
+  if(m.context==='friendly'){
+   // Native connected-controller count. Add 9 frames per connection count.
+   lda(0x7e1560);cmp(1);c.branch(0x90,'friendlyOne');cmp(5);c.branch(0xb0,'friendlyOne');
+   c.put(0x3a);sta(wantedPlayer);c.put(0x0a,0x0a,0x0a,0x18,0x6f,...l(wantedPlayer));c.branch(0x80,'friendlyVariant');
+   c.label('friendlyOne').put(0xa9,0,0);c.label('friendlyVariant').put(0x18,0x6f,...l(m.cursor));
+  }
+  c.put(0x0a,0x18,0x69,...w(m.offset*2));c.branch(0x80,'keyReady');}
  c.label('keyReady');c.put(0xcf,...l(shown)).branch(0xf0,'display');
  sta(target);c.put(0x0a,0xaa,0xbf,...l(tableAt+2));sta(bank);c.put(0xbf,...l(tableAt));sta(ptr);
  set(offset,startRecord);lda(shown);cmp(0xffff);c.branch(0xf0,'offsetReady');set(offset,commonOffset);c.label('offsetReady');c.put(0xa9,0x10,0x1f,0x5b,0xa0,8,0,0xb7,2);sta(limit);
@@ -292,9 +299,17 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   if(out.subarray(cave,cave+stub.length).some(v=>v!==255))throw Error('Grade: reserva de sincronização ocupada.');
   out.set(stub,cave);cave+=stub.length;
  }
+ // The friendly setup runs with NMI disabled on some transitions. Set the
+ // owner immediately before its native fade call, even in that case.
+ if(menus.some(m=>m.context==='friendly')){
+  const at=0x0b*0x8000+(0xca3e&0x7fff),expected=[0x22,0x70,0x86,0x85];
+  if(expected.some((v,i)=>out[at+i]!==v))throw Error('Entrada incompatível na distribuição de controles.');
+  const stub=Uint8Array.from([0x08,0xc2,0x20,0x48,0xa9,6,0,0x8f,...l(pending),0x68,0x28,0x5c,...l(0x858670)]);
+  out.set([0x22,...l(alloc(stub))],at);
+ }
  // The native game still owns all confirmation/cancellation and mode setup.
  // Only directional dispatch is adapted to the geometry shown in the editor.
- for(const m of menus.filter(m=>m.owner!==4)){
+ for(const m of menus.filter(m=>m.owner!==4&&!m.nativeNavigation)){
   const n=new Code(),layout=effectiveDesign(project.changes,m.id).layout;
   const table=scene=>alloc(Uint8Array.from(menuNavigation(scene,layout).flatMap(w)));
   const tableAt=table(m),other=m.id==='04'?table(menus.find(x=>x.owner===4)):null;

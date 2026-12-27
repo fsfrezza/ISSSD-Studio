@@ -9,12 +9,13 @@ const changes={screenDesigns:Object.fromEntries([['01','lista'],['02','tres-colu
 test('menu frames are distinct, and share nonoverlapping slots with the 60 teams',async()=>{
  assert.equal(activeMenuScenes({}).length,0);
  const f=await menuFrames({changes});
- assert.equal(f.filter(Boolean).length,25);assert.ok(!f.slice(0,60).some(Boolean));
+ assert.equal(f.filter(Boolean).length,61);assert.ok(!f.slice(0,60).some(Boolean));
  for(const s of MENU_SCENES)for(let i=1;i<s.count;i++)assert.notDeepEqual(f[s.offset].tilemap,f[s.offset+i].tilemap);
- const p=prepareGradePages(f);assert.equal(p.frames.filter(Boolean).length,25);
+ const p=prepareGradePages(f);assert.equal(p.frames.filter(Boolean).length,61);
 });
 test('native menu cursor values map to visible options and directional geometry',()=>{
- const [main,jog,league,tournament]=MENU_SCENES;
+ const [main,jog,league,tournament,friendly]=MENU_SCENES;
+ assert.equal(friendly.nativeNavigation,true);assert.equal(friendly.variants,4);assert.deepEqual(Array.from({length:9},(_,n)=>menuModelIndex(friendly,n)),[0,1,2,3,4,5,6,7,8]);
  assert.deepEqual(Array.from({length:8},(_,n)=>menuModelIndex(main,n)),[0,2,4,6,1,3,5,7]);
  assert.deepEqual(Array.from({length:6},(_,n)=>menuModelIndex(league,n)),[0,3,1,4,2,5]);
  assert.deepEqual(Array.from({length:8},(_,n)=>menuModelIndex(tournament,n)),[0,4,1,5,2,6,3,7]);
@@ -28,3 +29,5 @@ test('ROM build applies all three designs and does not require grade layout',{sk
  assert.deepEqual(result.appliedMenuScreens,['01','02','04']);assert.equal(result.rom.length,0x400000);
  assert.notDeepEqual(result.rom.slice(0x15f,0x163),rom.slice(0x15f,0x163));
 });
+
+test('friendly assignment distinguishes connected controller counts and preserves all native options',async()=>{const f=await menuFrames({changes});const s=MENU_SCENES.at(-1);assert.equal(s.offset,89);for(let i=0;i<9;i++){assert.ok(f[s.offset+i]);assert.notDeepEqual(f[s.offset+i].tilemap,f[s.offset+9+i].tilemap);assert.notDeepEqual(f[s.offset+9+i].tilemap,f[s.offset+27+i].tilemap);}});

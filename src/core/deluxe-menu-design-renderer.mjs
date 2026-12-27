@@ -7,12 +7,24 @@ import {matchHudModel,drawMatchHud,drawHudIdentity} from './deluxe-match-hud-des
 import {playerCountLimit,MATCH_DESIGN_SCREENS,MATCH_HUD_DESIGNS,isMatchDesign} from './deluxe-screen-designs.mjs';
 import {PLUS_MAIN_MENU_IDS,PLUS_MAIN_MENU_ORIGINAL} from './deluxe-main-menu.mjs';
 import {deluxeScreenModel} from './deluxe-screen-scenes.mjs';
+// Native friendly controller assignment, in its native row-major order.
+// Nine native choices, with the controller requirements tested by the game.
+export const FRIENDLY_CONTROL_ITEMS=Object.freeze(['1P × CPU','1P × 2P','1P + 2P × CPU','1P + 3P × 2P','1P + 2P + 3P × CPU','1P + 3P + 4P × 2P','1P + 2P + 3P + 4P × CPU','1P + 3P × 2P + 4P','CPU × CPU']);
+export const FRIENDLY_CONTROL_MINIMUM=Object.freeze([1,2,2,3,3,4,4,4,0]);
+export function friendlyControlNavigation(index,key){
+ if(key==='ArrowLeft')return (index+8)%9;
+ if(key==='ArrowRight')return (index+1)%9;
+ if(key==='ArrowUp')return index>=2?index-2:index===0?8:7;
+ if(key==='ArrowDown')return index+2<9?index+2:index===7?1:0;
+ return index;
+}
 export function designModel(id,project,selected=0,context='league',sim={}){
  if(MATCH_HUD_DESIGNS.includes(id))return matchHudModel(id,project,selected,sim);
  if(Object.hasOwn(MATCH_DESIGN_SCREENS,id))return matchDesignModel(id,project,selected,sim);
  const c=project?.changes??{},footer='A: '+(c.buttonLabels?.confirm??'CONFIRMA')+'    B: '+(c.buttonLabels?.cancel??'CANCELA');
  if(id==='01')return {title:'MENU PRINCIPAL',footer,items:PLUS_MAIN_MENU_IDS.map(key=>(c.mainMenu?.texts?.[key]??PLUS_MAIN_MENU_ORIGINAL[key]).replace(/\n/g,' ')),selected};
  if(id==='02'){const {values:v}=deluxeScreenModel('open-game',project,selected);return {title:'JOGATINA',footer,items:[v.friendly,v.league,v.tournament],description:[v.friendlyHelp,v.leagueHelp,v.tournamentHelp][selected],selected};}
+ if(id==='04'&&context==='friendly')return {title:'DISTRIBUIÇÃO DOS CONTROLES',footer,items:[...FRIENDLY_CONTROL_ITEMS],selected:Math.min(selected,8),friendly:true,connected:Math.max(1,Math.min(4,sim.connected??2))};
  if(id==='04'){const count=playerCountLimit(context);return {title:'NÚMERO DE JOGADORES',footer,items:Array.from({length:count},(_,i)=>String(i+1)),selected:Math.min(selected,count-1)};}
  throw Error('Design de tela não disponível: '+id);
 }
@@ -57,7 +69,7 @@ export function renderDesign(ctx,id,model,d,image){
   const hud=id==='scoreboard'?hudOptions(d.hud):null,isClock=q.id==='clock',isTeam=/^team[12]$/.test(q.id);
   const scale=hud?(hud[HUD_FONT_SCALE_KEYS[q.id]]??100)/100:1;
   let size=Math.round((hud&&isTeam&&hud.teamStyle==='condensed'?Math.min(8,q.size):q.size)*d.size/100*scale),lines;
-  const color=q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text;
+  const color=q.disabled?p.border:q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text;
   if(q.id==='footer'){const r=drawPreviewButtonFooter(ctx,q.text,{...q,size,maxWidth:max,font:d.font,shadow:d.shadow,color,shadowColor:p.shadow});if(r){drawn.push({...q,...r});return;}}
   if(hud&&isClock&&hud.clockStyle==='digital'){
    // Scale the seven segments themselves, snapping all edges to the native pixel grid.
@@ -87,6 +99,22 @@ export function renderDesign(ctx,id,model,d,image){
  else if(d.theme==='transmissao'){for(let i=0;i<224;i+=12){ctx.fillStyle=p.header;ctx.globalAlpha=.22;ctx.fillRect(0,i,256,2);}ctx.globalAlpha=1;}
  else if(d.theme==='arcade'){ctx.fillStyle=p.border;ctx.globalAlpha=.2;for(let x=0;x<256;x+=16)for(let y=0;y<224;y+=16)ctx.fillRect(x,y,2,2);ctx.globalAlpha=1;}
  else if(d.theme==='placar'){ctx.fillStyle=p.header;for(let y=0;y<224;y+=5)ctx.fillRect(0,y,256,1);}
+ if(model.friendly){
+  box(8,8,240,30,p.header);label(layers[0],231,24);
+  // Match the native directional geometry: two columns, five rows,
+  // last left card CPU × CPU. No controller count or confirmation is faked.
+  const items=layers.filter(l=>l.id.startsWith('item'));
+  items.forEach((l,i)=>{
+   const col=i%2,row=Math.floor(i/2),x=8+col*122,y=44+row*31,w=118,h=27;
+   const [home,away]=l.text.split(' × '),disabled=FRIENDLY_CONTROL_MINIMUM[i]>model.connected;
+   box(x,y,w,h,l.active&&!disabled?p.accent:p.panel,l.active?p.accent:p.border);
+   label({...l,disabled,text:home,x:x+w/2,y:y+7,size:10},w-6,12);
+   label({...l,disabled,text:'X '+away,x:x+w/2,y:y+19,size:10},w-6,12);
+   Object.assign(drawn.at(-1),{left:x,top:y,width:w,height:h});
+   // Both lines identify the same interactive card.
+   Object.assign(drawn.at(-2),{left:x,top:y,width:w,height:h});
+  });label({id:'description',text:model.connected+(model.connected===1?' CONTROLE':' CONTROLES'),x:191,y:182,size:10,align:'center'},112,24);label(layers.at(-1),240,18);return drawn;
+ }
  if(MATCH_HUD_DESIGNS.includes(id)){drawMatchHud(ctx,id,model,d,box,label);return drawn;}
  if(Object.hasOwn(MATCH_DESIGN_SCREENS,id)){drawMatchDesign(ctx,id,model,d,box,label);return drawn;}
  box(8,8,240,30,p.header);label(layers[0],231,24);
