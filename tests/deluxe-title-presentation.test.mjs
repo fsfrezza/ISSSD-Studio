@@ -80,3 +80,21 @@ test('Optional draft border follows the edited crop instead of the native polygo
  moveTitlePhoto(e,structuredClone(e),40,50,'group');const frame=renderTitleComposer(m,{photoBorder:true});
  assert.deepEqual(at(frame,20,30),[0,0,0,0]);assert.deepEqual(at(frame,40,50),[255,255,255,255]);assert.deepEqual(at(frame,44,54),[20,100,150,255]);
 });
+
+test('Photo moldura color/thickness and antialiasing are independent of geometry and alpha outside the mask',async()=>{
+ const {composerAsset,validateTitlePhotoStyle}=await import('../src/core/deluxe-title-composer.mjs');
+ const rgba=new Uint8ClampedArray(20*20*4);for(let i=0;i<rgba.length;i+=4)rgba.set([20,100,150,255],i);
+ const e={id:'p',role:'photo1',assetKey:'p',x:10,y:10,width:20,height:20,clipX:10,clipY:10,clipW:20,clipH:20,maskPoints:[[10,12],[29,17],[29,29],[10,29]],rotationX:0,rotationY:0,rotationZ:0,opacity:100,priority:0,visible:true,transparent:true,conversion:'auto',photoStyle:{smooth:'none',width:0,color:'#e03020'}};
+ const m={elements:[e],assets:{p:composerAsset({width:20,height:20,rgba})}},at=(f,x,y)=>Array.from(f.rgba.slice((y*256+x)*4,(y*256+x)*4+4)),shape=structuredClone(e.maskPoints);
+ const normal=renderTitleComposer(m);assert.equal(normal.rgba.filter((v,i)=>i%4===3&&v>0&&v<255).length,0);
+ for(const smooth of ['light','high']){e.photoStyle.smooth=smooth;const softened=renderTitleComposer(m);assert.ok(softened.rgba.some((v,i)=>i%4===3&&v>0&&v<255));assert.deepEqual(e.maskPoints,shape);}
+ e.photoStyle={smooth:'none',width:2,color:'#e03020'};const framed=renderTitleComposer(m);assert.deepEqual(at(framed,10,15),[224,48,32,255]);assert.deepEqual(at(framed,19,23),[20,100,150,255]);assert.deepEqual(at(framed,5,5),[0,0,0,0]);
+ assert.throws(()=>validateTitlePhotoStyle({...e.photoStyle,width:4}),/Moldura/);
+});
+test('Per-photo border styles survive layouts and compile to the native title palette', {skip:!fixture},async()=>{
+ const {prepareTitleComposer,validateTitleComposer}=await import('../src/core/deluxe-title-composer.mjs');
+ const file=new Uint8Array(fs.readFileSync(fixture)),base=splitRom(file).rom,native=createTitleComposer(base),before=JSON.stringify(native);
+ for(const layout of Object.keys(TITLE_LAYOUTS)){const d=chooseTitleLayout(titlePresentation({}),native,layout,native),m=d.draft??structuredClone(native),e=m.elements.find(e=>e.role==='photo1');e.photoStyle={smooth:'high',width:2,color:'#e0a030'};e.visible=true;validateTitleComposer(JSON.parse(JSON.stringify(m)));assert.ok(renderTitleComposer(m,{onlyId:e.id}).rgba.some(v=>v));}
+ assert.equal(JSON.stringify(native),before);
+ for(const smooth of ['none','light','high']){const p=await createDeluxeProject(file),m=structuredClone(native);for(const e of m.elements.filter(e=>e.role.startsWith('photo')))e.photoStyle={smooth,width:1,color:'#ffffff'};p.changes.titleScreen=prepareTitleComposer(base,{photoBorder:true},m);assert.equal(p.changes.titleScreen.photoBorder,undefined);assert.equal(p.changes.titleScreen.photoTiles.length,14848);assert.notDeepEqual((await buildDeluxeProject(file,p)).rom,file);}
+});
