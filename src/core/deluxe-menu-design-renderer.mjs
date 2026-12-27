@@ -1,4 +1,4 @@
-import {hudOptions} from './deluxe-hud-options.mjs';
+import {hudOptions,HUD_FONT_SCALE_KEYS} from './deluxe-hud-options.mjs';
 import {drawPreviewButtonFooter} from './deluxe-preview-button-footer.mjs';
 import {designFontFamily} from './deluxe-design-fonts.mjs';
 import {matchDesignModel,drawMatchDesign} from './deluxe-match-screen-designs.mjs';
@@ -52,27 +52,32 @@ export function renderDesign(ctx,id,model,d,image){
  const box=(x,y,w,h,fill=p.panel,stroke=p.border)=>{ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);ctx.strokeStyle=stroke;ctx.strokeRect(x+.5,y+.5,w-1,h-1);};
  function label(layer,max=240,maxH=Infinity){
   let q=custom?{...layer,...d.positions[layer.id]}:layer;
-  if(custom&&id==='scoreboard'){const right=['clock','period'].includes(q.id),lo=right?198:4,hi=right?254:112;max=Math.min(max,hi-lo);const half=max/2;q={...q,align:'center',x:Math.max(lo+half,Math.min(hi-half,q.x)),y:Math.max(11,Math.min(23,q.y)),size:Math.min(q.size,12)};maxH=Math.min(maxH,20);}
+  if(custom&&id==='scoreboard'){const right=['clock','period','phase'].includes(q.id),lo=right?198:4,hi=right?254:112;max=Math.min(max,hi-lo);const half=max/2;q={...q,align:'center',x:Math.max(lo+half,Math.min(hi-half,q.x)),y:q.id==='phase'?Math.max(8,Math.min(11,q.y)):right&&hudOptions(d.hud).phaseVisibility==='show'?Math.max(21,Math.min(23,q.y)):Math.max(11,Math.min(23,q.y)),size:q.size};maxH=Math.min(maxH,20);}
   if(q.condition!==undefined){const bounds=drawConditionFaces(ctx,q.x,q.y,Math.min(max,custom?Math.max(48,q.size*9.6):96),Math.min(maxH,custom?q.size*2:24),q.condition,model.animationPhase??0,p.accent,model.conditionAtlas,q.reverseCondition);drawn.push({...q,...bounds});return;}
-  let size=Math.round(q.size*d.size/100),lines;
+  const hud=id==='scoreboard'?hudOptions(d.hud):null,isClock=q.id==='clock',isTeam=/^team[12]$/.test(q.id);
+  const scale=hud?(hud[HUD_FONT_SCALE_KEYS[q.id]]??100)/100:1;
+  let size=Math.round((hud&&isTeam&&hud.teamStyle==='condensed'?Math.min(8,q.size):q.size)*d.size/100*scale),lines;
   const color=q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text;
   if(q.id==='footer'){const r=drawPreviewButtonFooter(ctx,q.text,{...q,size,maxWidth:max,font:d.font,shadow:d.shadow,color,shadowColor:p.shadow});if(r){drawn.push({...q,...r});return;}}
-  const hud=id==='scoreboard'?hudOptions(d.hud):null,isClock=q.id==='clock',isTeam=/^team[12]$/.test(q.id);
   if(hud&&isClock&&hud.clockStyle==='digital'){
-   // Seven-segment numbers: crisp independent of installed fonts.
-   const chars=String(q.text),digitWidth=chars.length>5?4:5,space=1,colonWidth=2,h=11,advance=c=>(c===':'?colonWidth:digitWidth)+space,total=[...chars].reduce((n,c)=>n+advance(c),0)-space,x0=Math.round(q.x-total/2),y0=Math.round(q.y-h/2);
-   const segments=[[1,0,digitWidth-2,1],[digitWidth-1,1,1,4],[digitWidth-1,6,1,4],[1,10,digitWidth-2,1],[0,6,1,4],[0,1,1,4],[1,5,digitWidth-2,1]],masks=[63,6,91,79,102,109,125,7,127,111];
-   const paint=(dx,dy,c)=>{ctx.fillStyle=c;let x=x0+dx;for(const c of chars){const y=y0+dy;if(c===':'){ctx.fillRect(x,y+3,1,1);ctx.fillRect(x,y+7,1,1);}else{const mask=masks[Number(c)];segments.forEach(([a,b,w,h],j)=>{if(mask&(1<<j))ctx.fillRect(x+a,y+b,w,h);});}x+=advance(c);}};
-   if(d.shadow)paint(1,1,p.shadow);paint(0,0,color);drawn.push({...q,left:x0,top:y0,width:total,height:h});return;
+   // Scale the seven segments themselves, snapping all edges to the native pixel grid.
+   const chars=String(q.text),digits=[...chars].filter(c=>c!==':').length,colons=chars.length-digits;
+   let h=Math.max(5,Math.min(Math.round(size*1.1),maxH-(d.shadow?1:0))),digitWidth,space,colonWidth,total;
+   do{digitWidth=Math.max(3,Math.round(h*.45));space=Math.max(1,Math.round(h/11));colonWidth=Math.max(1,Math.round(h*2/11));total=digits*digitWidth+colons*colonWidth+(chars.length-1)*space;if(total<=max-(d.shadow?1:0)||h<=5)break;h--;}while(true);
+   const x0=Math.round(q.x-total/2),y0=Math.round(q.y-h/2),t=Math.max(1,Math.round(h/11)),mid=Math.floor((h-t)/2),upper=Math.max(1,mid-t),lower=Math.max(1,h-mid-2*t);
+   const advance=c=>(c===':'?colonWidth:digitWidth)+space;
+   const segments=[[t,0,Math.max(1,digitWidth-2*t),t],[digitWidth-t,t,t,upper],[digitWidth-t,mid+t,t,lower],[t,h-t,Math.max(1,digitWidth-2*t),t],[0,mid+t,t,lower],[0,t,t,upper],[t,mid,Math.max(1,digitWidth-2*t),t]],masks=[63,6,91,79,102,109,125,7,127,111];
+   const paint=(dx,dy,c)=>{ctx.fillStyle=c;let x=x0+dx;for(const c of chars){const y=y0+dy;if(c===':'){ctx.fillRect(x,y+Math.floor(h*.3),t,t);ctx.fillRect(x,y+Math.floor(h*.7),t,t);}else{const mask=masks[Number(c)];segments.forEach(([a,b,w,h],j)=>{if(mask&(1<<j))ctx.fillRect(x+a,y+b,w,h);});}x+=advance(c);}};
+   if(d.shadow)paint(1,1,p.shadow);paint(0,0,color);drawn.push({...q,left:x0,top:y0,width:total,height:h,renderedSize:h});return;
   }
   const font=hud&&(isClock&&hud.clockStyle==='mono'||isTeam&&hud.teamStyle==='mono')?'monospace':hud&&isTeam&&hud.teamStyle==='condensed'?'Arial':d.font;
-  if(hud&&isTeam&&hud.teamStyle==='condensed')size=Math.min(8,size);
-  do{ctx.font='bold '+size+'px '+designFontFamily(font);lines=words(ctx,q.text,max);if((lines.length*(size+2)-2<=maxH&&lines.every(l=>ctx.measureText(l).width<=max))||size<=6)break;size--;}while(true);
+  if(hud)size=Math.max(4,Math.min(size,maxH-(d.shadow?1:0)));
+  do{ctx.font='bold '+size+'px '+designFontFamily(font);lines=hud?[String(q.text)]:words(ctx,q.text,max);if((lines.length*(size+2)-2<=maxH&&lines.every(l=>ctx.measureText(l).width<=max-(hud&&d.shadow?1:0)))||size<=(hud?4:6))break;size--;}while(true);
   ctx.textAlign=q.align;ctx.textBaseline='middle';
   const y=Number.isFinite(maxH)?q.y-(lines.length-1)*(size+2)/2:q.y;
   if(d.shadow){ctx.fillStyle=p.shadow;lines.forEach((t,i)=>ctx.fillText(t,q.x+1,y+1+i*(size+2),max));}
   ctx.fillStyle=color;lines.forEach((t,i)=>ctx.fillText(t,q.x,y+i*(size+2),max));
-  const width=Math.min(max,Math.max(...lines.map(t=>ctx.measureText(t).width),8));drawn.push({...q,left:q.align==='center'?q.x-width/2:q.align==='right'?q.x-width:q.x,top:y-size/2,width,height:lines.length*(size+2)-2});
+  const width=Math.min(max,Math.max(...lines.map(t=>ctx.measureText(t).width),8));drawn.push({...q,left:q.align==='center'?q.x-width/2:q.align==='right'?q.x-width:q.x,top:y-size/2,width,height:lines.length*(size+2)-2,renderedSize:size});
  }
  ctx.fillStyle=p.background;ctx.fillRect(0,0,256,224);
  if(id==='scoreboard'||id==='match-statistics'&&layout==='original'){model.customHudImage=image;drawMatchHud(ctx,id,model,d,box,label);return drawn;}

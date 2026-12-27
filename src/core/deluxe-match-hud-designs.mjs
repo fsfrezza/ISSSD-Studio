@@ -11,16 +11,18 @@ export function matchHudModel(id,project,selected=0,sim={}){
  const labels=Object.fromEntries(MATCH_STATISTICS_FIELDS.map(([k,en])=>[k,original?en:changes.matchStatistics?.[k]??en]));
  const tags=team.ids.map((slot,i)=>deluxeTeamAbbreviation({name:team.names[i],abbreviation:explicitTeamAbbreviation(changes,slot)}));
  const adjustment=k=>screenAdjustmentState(changes,k).draft;
- const nativeTags=team.names.map(name=>deluxeTeamAbbreviation({name}));
+ const nativeTags=team.names.map(name=>String(name).toUpperCase());
  const m={id,home,away,teamIds:team.ids,tags,nativeTags,selected,items:[],layers:[],sim,largeFlags:!original&&adjustment('introFlags'),shortNames:!original&&adjustment(id==='scoreboard'?'teamAbbreviations':'statisticsLayout'),extraTime:!original&&adjustment('extraTimeLabels'),labels};
  const add=(id,text,x,y,size=11,extra={})=>m.layers.push({id,text:String(text),x,y,size,align:'center',...extra});
  if(id==='match-intro'){
   m.items=['Apresentação'];add('team1',home,64,124,15);add('versus','×',128,78,20);add('team2',away,192,124,15);
  }else if(id==='scoreboard'){
   m.items=['1º tempo','2º tempo','1ª prorrogação','2ª prorrogação'];
-  const half=['1T','2T','1P','2P'][selected]??'1T';
+  const half=selected%2===1?'2T':'1T';
+  const hud=hudOptions(changes.screenDesigns?.scoreboard?.hud);
+  if(hud.phaseVisibility==='show')add('phase',selected>=2?hud.overtimeLabel:hud.normalTimeLabel,226,10,7);
   const clock=scoreboardClock(changes.screenDesigns?.scoreboard?.hud,selected,sim);
-  add('team1',tags[0],22,23,9);add('score1',score(sim.homeScore??2),50,16,12);add('clock',clock,232,14,10);add('period',half,207,14,8);add('score2',score(sim.awayScore??1),68,16,12);add('team2',tags[1],96,23,9);
+  add('team1',(m.shortNames?tags:nativeTags)[0],22,23,9);add('score1',score(sim.homeScore??2),50,16,12);add('clock',clock,232,14,10);add('period',half,207,14,8);add('score2',score(sim.awayScore??1),68,16,12);add('team2',(m.shortNames?tags:nativeTags)[1],96,23,9);
  }else{
   m.items=['Intervalo','Fim da partida','Fim da prorrogação','Histórico de gols'];
   add('title',['INTERVALO','FIM DA PARTIDA','FIM DA PRORROGAÇÃO','HISTÓRICO DE GOLS'][selected]??'ESTATÍSTICAS',128,20,14);
@@ -59,7 +61,7 @@ export function drawMatchHud(ctx,id,m,d,box,label){
   if(l==='original'||!m.scoreCleanImage)return;
   ctx.drawImage(m.scoreCleanImage,0,0,116,34,0,0,116,34);
   ctx.drawImage(m.scoreCleanImage,196,0,60,31,196,0,60,31);
-  const o=hudOptions(d.hud),tags=l==='optimized'&&!m.shortNames?m.nativeTags:m.tags,stacked=l==='vertical';
+  const o=hudOptions(d.hud),tags=m.shortNames?m.tags:m.nativeTags,stacked=l==='vertical';
   const showFlags=o.identity==='flag'||o.identity==='crest'||o.identity==='auto'&&l!=='compacto';
   const bg=o.backgroundOpacity/100,data=o.dataOpacity/100;
   function shaped(x,y,w,h,shape,fill){
@@ -79,10 +81,10 @@ export function drawMatchHud(ctx,id,m,d,box,label){
   if(l==='personalizada'&&m.customHudImage){ctx.drawImage(m.customHudImage,4,4,108,28);ctx.drawImage(m.customHudImage,198,4,56,26);}
   ctx.globalAlpha=data;
   if(stacked){
-   const offset=Math.round(5+o.gap/4),y1=18-offset,y2=18+offset;
+   const offset=Math.round(5+o.gap/4),y1=18-offset,y2=18+offset,rowHeight=Math.min(12,offset*2-2,2*(y1-4),2*(32-y2));
    if(showFlags){flag(0,13,y1,12,9);flag(1,13,y2,12,9);}
-   put('team1',showFlags?34:25,y1,24,12,9,tags[0]);put('team2',showFlags?34:25,y2,24,12,9,tags[1]);
-   put('score1',58,y1,24,13,12);put('score2',58,y2,24,13,12);
+   put('team1',showFlags?34:25,y1,24,rowHeight,9,tags[0]);put('team2',showFlags?34:25,y2,24,rowHeight,9,tags[1]);
+   put('score1',58,y1,24,rowHeight,12);put('score2',58,y2,24,rowHeight,12);
    ctx.fillStyle=p.border;
    if(o.divider==='line')ctx.fillRect(48,17,21,1);
    else if(o.divider==='dash')ctx.fillRect(55,17,6,1);
@@ -97,7 +99,9 @@ export function drawMatchHud(ctx,id,m,d,box,label){
    else if(o.divider==='dash')ctx.fillRect(56,16,4,1);
    else if(o.divider==='colon'){ctx.fillRect(57,13,2,2);ctx.fillRect(57,20,2,2);}
   }
-  put('period',207,17,16,17,8);put('clock',234,17,37,21,10);ctx.globalAlpha=1;return;
+  const showPhase=o.phaseVisibility==='show';
+  if(showPhase)put('phase',226,10,52,10,7);
+  put('period',207,showPhase?22:17,16,showPhase?13:17,8);put('clock',234,showPhase?22:17,37,showPhase?14:21,10);ctx.globalAlpha=1;return;
  }
  if(id==='match-statistics'&&l==='original'){if(m.statsOriginalImage)ctx.drawImage(m.statsOriginalImage,0,0,256,224);return;}
  // End-of-half / end-of-match statistics. No in-game overlay or fake possession statistic.

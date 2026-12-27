@@ -50,6 +50,6 @@ test('scoreboard alternatives keep original HUD zones and migrate old layouts',(
  for(const layout of ['optimized',...DESIGN_SCREENS.scoreboard.layouts,'personalizada']){
   const c={screenDesigns:{scoreboard:{...screenDesign({},'scoreboard'),layout}}},m=designModel('scoreboard',{changes:c}),a=mock();m.scoreOriginalImage={};m.scoreCleanImage={};
   const hit=renderDesign(a.ctx,'scoreboard',m,effectiveDesign(c,'scoreboard'));
-  assert.equal(hit.length,6);for(const q of hit){const right=['clock','period'].includes(q.id);assert.ok(q.x>=(right?196:0)&&q.x<=(right?256:116));assert.ok(q.y<34);}
+  assert.equal(hit.length,7);for(const q of hit){const right=['clock','period','phase'].includes(q.id);assert.ok(q.x>=(right?196:0)&&q.x<=(right?256:116));assert.ok(q.y<34);}
  }
 });

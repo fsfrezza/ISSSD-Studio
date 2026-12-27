@@ -29,3 +29,32 @@ test('score data remain separate, supports two-digit scores and both opacities',
  const a=hit.find(q=>q.id==='score1'),b=hit.find(q=>q.id==='score2');assert.equal(a.text,'99');assert.equal(b.text,'99');assert.ok(layout==='vertical'?a.y<b.y:a.left+a.width<b.left);assert.ok(events.some(e=>e[0]==='rect'&&e[1]===0.2));assert.ok(events.some(e=>e[0]==='text'&&e[1]===0.9));assert.equal(ctx.globalAlpha,1);
  }
 });
+
+test('four independent font sizes affect each scoreboard element, including digital clock',()=>{
+ const ctx={globalAlpha:1,fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},drawImage(){},fillText(){},measureText(t){return {width:t.length*Number(/(\d+)px/.exec(this.font)?.[1]??8)*.55};}};
+ const groups={teamFontScale:['team1','team2'],scoreFontScale:['score1','score2'],periodFontScale:['period'],clockFontScale:['clock']};
+ for(const layout of ['optimized','compacto','transmissao','bandeiras','segmentado','vertical','personalizada'])for(const clockStyle of ['digital','font','mono']){
+  const render=(patch={},abbr=true)=>{const changes={screenAdjustments:{teamAbbreviations:{enabled:false,draft:abbr}}};writeScreenDesign(changes,'scoreboard',{...screenDesign(changes,'scoreboard'),layout,hud:{...hudOptions(),clockStyle,...patch}});const m=designModel('scoreboard',{changes},2,'league',{homeScore:99,awayScore:98});m.scoreOriginalImage={};m.scoreCleanImage={};return Object.fromEntries(renderDesign(ctx,'scoreboard',m,effectiveDesign(changes,'scoreboard')).map(q=>[q.id,q]));};
+  for(const [key,ids] of Object.entries(groups)){
+   const low=render({[key]:60}),high=render({[key]:180});
+   for(const id of Object.keys(low)){if(ids.includes(id))assert.ok(high[id].renderedSize>low[id].renderedSize,layout+' '+clockStyle+' '+id);else assert.equal(low[id].renderedSize,high[id].renderedSize);}
+   assert.ok(high.score1.left+high.score1.width<=high.score2.left||layout==='vertical');
+   assert.ok(Object.values(high).every(q=>q.top>=0&&q.top+q.height<=34));
+  }
+  assert.notEqual(render({},false).team1.text,render({},true).team1.text);
+ }
+});
+test('editable phase labels and optional visibility persist, and overtime uses 1T and 2T',()=>{
+ const c={},base=screenDesign(c,'scoreboard');
+ writeScreenDesign(c,'scoreboard',{...base,hud:{...base.hud,normalTimeLabel:'REGULAR',overtimeLabel:'EXTRA',teamFontScale:115,scoreFontScale:135,periodFontScale:85,clockFontScale:125}});
+ const saved=JSON.parse(JSON.stringify(c));validateScreenDesigns(saved.screenDesigns);
+ assert.equal(screenDesign(saved,'scoreboard').hud.clockFontScale,125);
+ for(const [i,phase,period] of [[0,'REGULAR','1T'],[1,'REGULAR','2T'],[2,'EXTRA','1T'],[3,'EXTRA','2T']]){
+  const layers=designModel('scoreboard',{changes:saved},i).layers;
+  assert.equal(layers.find(q=>q.id==='phase').text,phase);assert.equal(layers.find(q=>q.id==='period').text,period);
+ }
+ saved.screenDesigns.scoreboard.hud.phaseVisibility='hide';
+ assert.ok(!designModel('scoreboard',{changes:saved},2).layers.some(q=>q.id==='phase'));
+ assert.throws(()=>validateHudOptions({overtimeLabel:'x'.repeat(33)}));
+ assert.throws(()=>validateHudOptions({teamFontScale:181}));
+});
