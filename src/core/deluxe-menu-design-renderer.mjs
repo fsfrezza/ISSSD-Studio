@@ -1,9 +1,11 @@
 import {drawPreviewButtonFooter} from './deluxe-preview-button-footer.mjs';
 import {designFontFamily} from './deluxe-design-fonts.mjs';
-import {playerCountLimit} from './deluxe-screen-designs.mjs';
+import {matchDesignModel,drawMatchDesign} from './deluxe-match-screen-designs.mjs';
+import {playerCountLimit,MATCH_DESIGN_SCREENS} from './deluxe-screen-designs.mjs';
 import {PLUS_MAIN_MENU_IDS,PLUS_MAIN_MENU_ORIGINAL} from './deluxe-main-menu.mjs';
 import {deluxeScreenModel} from './deluxe-screen-scenes.mjs';
-export function designModel(id,project,selected=0,context='league'){
+export function designModel(id,project,selected=0,context='league',sim={}){
+ if(Object.hasOwn(MATCH_DESIGN_SCREENS,id))return matchDesignModel(id,project,selected,sim);
  const c=project?.changes??{},footer='A: '+(c.buttonLabels?.confirm??'CONFIRMA')+'    B: '+(c.buttonLabels?.cancel??'CANCELA');
  if(id==='01')return {title:'MENU PRINCIPAL',footer,items:PLUS_MAIN_MENU_IDS.map(key=>(c.mainMenu?.texts?.[key]??PLUS_MAIN_MENU_ORIGINAL[key]).replace(/\n/g,' ')),selected};
  if(id==='02'){const {values:v}=deluxeScreenModel('open-game',project,selected);return {title:'JOGATINA',footer,items:[v.friendly,v.league,v.tournament],description:[v.friendlyHelp,v.leagueHelp,v.tournamentHelp][selected],selected};}
@@ -11,6 +13,7 @@ export function designModel(id,project,selected=0,context='league'){
  throw Error('Design de tela não disponível: '+id);
 }
 export function textLayers(model){
+ if(model.layers)return model.layers;
  const out=[{id:'title',text:model.title,x:128,y:23,size:15,align:'center'}];
  model.items.forEach((t,i)=>out.push({id:'item'+i,text:t,x:128,y:59+i*(model.items.length>4?17:35),size:11,align:'center',active:i===model.selected}));
  if(model.description)out.push({id:'description',text:model.description,x:128,y:174,size:10,align:'center'});
@@ -20,6 +23,7 @@ export function textLayers(model){
 function words(ctx,t,max){const arr=t.split(/\s+/),lines=[];let l='';for(const w of arr){const q=l?l+' '+w:w;if(l&&ctx.measureText(q).width>max){lines.push(l);l=w;}else l=q;}if(l)lines.push(l);return lines;}
 // The renderer and simulated directional navigation share the same grid dimensions.
 export function designColumns(id,layout,count){
+ if(id==='07'&&layout==='duas-colunas')return 2;
  if(id==='01'&&['duas-colunas','original','optimized'].includes(layout))return 2;
  if(id==='04'&&layout==='grade')return Math.ceil(count/2);
  if(layout==='tres-colunas'||layout==='faixa')return count;
@@ -27,6 +31,7 @@ export function designColumns(id,layout,count){
 }
 export function nextDesignSelection(id,layout,count,index,key){
  if(!count||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key))return index;
+ if(Object.hasOwn(MATCH_DESIGN_SCREENS,id))return (index+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+count)%count;
  if(layout==='personalizada')return (index+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+count)%count;
  const columns=designColumns(id,layout,count),rows=Math.ceil(count/columns),row=Math.floor(index/columns),col=index%columns;
  if(key==='ArrowLeft'||key==='ArrowRight'){
@@ -54,12 +59,13 @@ export function renderDesign(ctx,id,model,d,image){
   const width=Math.min(max,Math.max(...lines.map(t=>ctx.measureText(t).width),8));drawn.push({...q,left:q.align==='center'?q.x-width/2:q.align==='right'?q.x-width:q.x,top:y-size/2,width,height:lines.length*(size+2)-2});
  }
  ctx.fillStyle=p.background;ctx.fillRect(0,0,256,224);
- if(custom){if(image){const w=image.width,h=image.height,r=d.fit==='cover'?Math.max(256/w,224/h):Math.min(256/w,224/h);ctx.drawImage(image,d.fit==='stretch'?0:(256-w*r)/2,d.fit==='stretch'?0:(224-h*r)/2,d.fit==='stretch'?256:w*r,d.fit==='stretch'?224:h*r);}layers.forEach(l=>label(l));return drawn;}
+ if(custom){if(image){const w=image.width,h=image.height,r=d.fit==='cover'?Math.max(256/w,224/h):Math.min(256/w,224/h);ctx.drawImage(image,d.fit==='stretch'?0:(256-w*r)/2,d.fit==='stretch'?0:(224-h*r)/2,d.fit==='stretch'?256:w*r,d.fit==='stretch'?224:h*r);}if(model.stadiumImage){ctx.imageSmoothingEnabled=false;ctx.drawImage(model.stadiumImage,96,id==='09'?89:62,64,id==='09'?24:48);}layers.forEach(l=>label(l));return drawn;}
  // Geometric motifs are new artwork, never a captured game screen.
  if(d.theme==='estadio'){ctx.strokeStyle=p.border;ctx.globalAlpha=.25;ctx.strokeRect(9,9,238,206);ctx.beginPath();ctx.moveTo(128,9);ctx.lineTo(128,215);ctx.stroke();ctx.beginPath();ctx.arc(128,112,46,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
  else if(d.theme==='transmissao'){for(let i=0;i<224;i+=12){ctx.fillStyle=p.header;ctx.globalAlpha=.22;ctx.fillRect(0,i,256,2);}ctx.globalAlpha=1;}
  else if(d.theme==='arcade'){ctx.fillStyle=p.border;ctx.globalAlpha=.2;for(let x=0;x<256;x+=16)for(let y=0;y<224;y+=16)ctx.fillRect(x,y,2,2);ctx.globalAlpha=1;}
  else if(d.theme==='placar'){ctx.fillStyle=p.header;for(let y=0;y<224;y+=5)ctx.fillRect(0,y,256,1);}
+ if(Object.hasOwn(MATCH_DESIGN_SCREENS,id)){drawMatchDesign(ctx,id,model,d,box,label);return drawn;}
  box(8,8,240,30,p.header);label(layers[0],231,24);
  const items=layers.filter(l=>l.id.startsWith('item')),n=items.length,maxH=model.description?103:147;
  const cols=designColumns(id,layout,n),rows=Math.ceil(n/cols);

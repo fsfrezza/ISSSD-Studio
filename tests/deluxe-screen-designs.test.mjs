@@ -35,7 +35,7 @@ test('todos os layouts e temas emitem composição com texto e sem exceções',(
 
 test('rascunhos de telas removidas continuam válidos, mas não podem ser editados nem exibidos',()=>{
  const legacy={screenDesigns:{'03':{...screenDesign({},'03'),layout:'letreiro'},'11':{...screenDesign({},'11'),layout:'personalizada'}}};
- const before=JSON.stringify(legacy);validateScreenDesigns(legacy.screenDesigns);assert.deepEqual(Object.keys(DESIGN_SCREENS),['01','02','04','05']);
+ const before=JSON.stringify(legacy);validateScreenDesigns(legacy.screenDesigns);assert.deepEqual(Object.keys(DESIGN_SCREENS),['01','02','04','05','06','07','08','09']);
  for(const id of ['03','11']){assert.throws(()=>designModel(id,{changes:legacy}));assert.throws(()=>writeScreenDesign(legacy,id,screenDesign(legacy,id)));}
  assert.equal(JSON.stringify(legacy),before);
 });

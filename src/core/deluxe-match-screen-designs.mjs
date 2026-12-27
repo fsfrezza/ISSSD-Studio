@@ -1,0 +1,88 @@
+// Visual drafts only: use the same native text fields and existing stadium art.
+import {deluxeScreenModel} from './deluxe-screen-scenes.mjs';
+import {MATCH_DESIGN_SCREENS} from './deluxe-screen-designs.mjs';
+import {DELUXE_TEAMS} from './deluxe-team-catalog.mjs';
+import {yardsToMeters} from './deluxe-stadium-data.mjs';
+const dimensions=[[114,74],[118,82],[126,90],[130,82],[122,82],[122,74],[114,90],[138,90]];
+const split=s=>String(s??'').split('\n').map(t=>t.trim());
+const text=(id,text,x,y,size=11,extra={})=>({id,text:String(text??''),x,y,size,align:'center',...extra});
+const teams=(p,sim)=>{const t=p?.changes?.structure?.teams??DELUXE_TEAMS.map(name=>({name}));const find=(regex,fallback)=>{const i=t.findIndex(t=>regex.test(t.name));return i<0?fallback:i;};const ids=[sim.homeTeam??find(/^(BRASIL|BRAZIL)$/i,0),sim.awayTeam??find(/^(INGLATERRA|ENGLAND)$/i,1)];return {ids,names:ids.map(i=>t[i]?.name??'—')};};
+export function matchDesignModel(id,project,selected=0,sim={}){
+ const s=deluxeScreenModel(MATCH_DESIGN_SCREENS[id],project,id==='06'?0:selected),v=s.values,c=project?.changes??{},team=teams(project,sim),[home,away]=team.names;
+ const footer='A: '+(s.buttonLabels.confirm)+'    B: '+s.buttonLabels.cancel;
+ const stadium=Math.min(7,Math.max(0,Number(sim.stadium??1))),weather=Math.min(2,Math.max(0,Number(sim.weather??1)));
+ const unit=s.stadiumUnits==='meters'?'m':'yd',dim=dimensions[stadium].map(n=>unit==='m'?yardsToMeters(n):n).join(' × ')+' '+unit;
+ const country=split(v.data_87ca9b)[stadium]??'',climate=split(v.data_87ca80),hour=['ALEATÓRIO','13:00','16:00','19:00'];
+ const model={id,selected,footer,sim,stadium,home,away,teamIds:team.ids,dim,country,climate,weather,hour,items:[],layers:[],hourEnabled:c.improvements?.includes('match-hour')??false};
+ const add=(...args)=>model.layers.push(text(...args));
+ if(id==='06'){
+  model.title=v.data_87c811;model.items=[s.handicapLabels.condition,s.handicapLabels.numberPlayers,s.handicapLabels.goalkeeperSkill];
+  add('title',model.title,128,19,15);add('team1',(sim.swap?'CPU':'1P')+' · '+home,53,44,11);add('team2',(sim.swap?'1P':'CPU')+' · '+away,203,44,11);
+  const counts=split(v.data_87c875);
+  model.items.forEach((label,i)=>{const y=70+i*32;add('item'+i,label,128,y,10,{active:i===selected});add('left'+i,i===1?counts[sim.homeCount??4]:i===0?String((sim.homeCondition??2)+1)+' / 5':String((sim.homeKeeper??2)+1)+' / 5',46,y+12,10);add('right'+i,i===1?counts[sim.awayCount??4]:i===0?String((sim.awayCondition??2)+1)+' / 5':String((sim.awayKeeper??2)+1)+' / 5',210,y+12,10);});
+  add('description',v.data_87c884.replace(/\n/g,' '),128,180,9);
+  // Weak/strong are both selectable native extremes.
+  add('row0',s.handicapLabels.weak+' ↔ '+s.handicapLabels.strong,128,165,8);
+ }else if(id==='07'){
+  model.title='PRÉ-PARTIDA';model.items=s.config.choices.map(k=>s.labels[k]);add('title',model.title,128,19,15);
+  add('team1',home,60,43,11);add('team2',away,196,43,11);
+  const visible=selected>=10?[selected]:Array.from({length:10},(_,i)=>i);
+  visible.forEach((i,k)=>add('item'+i,model.items[i],128,63+k*13,10,{active:i===selected}));
+ }else if(id==='08'){
+  model.title=v.data_87ca36;model.items=s.config.choiceLabels;
+  add('title',model.title,128,19,15);add('stadium',country,128,49,14);
+  add('dimensions',dim,128,125,11);add('row0','◀  '+(stadium+1)+' / 8  ▶',128,137,10);
+  climate.forEach((w,i)=>add('row'+(i+1),w,44+i*84,158,11,{active:i===weather}));
+  if(model.hourEnabled)add('hour','HORÁRIO: '+hour[selected],128,186,11);
+ }else{
+  model.title=v[selected===2?'data_87ca67':'data_87ca57'];model.items=s.config.choiceLabels;
+  add('title',model.title,128,19,15);add('team1',home,62,47,13);add('versus','×',128,47,13);add('team2',away,194,47,13);
+  add('stadium',v.data_87cad3+': '+country,128,76,12);add('dimensions',dim,128,113,10);
+  add('weather',v.data_87ca77+': '+climate[weather],128,141,11);
+  add('judge','JUIZ: '+['HEINZ','CARLOS','HASEGA','CACHORRO'][sim.referee??3],128,157,11);
+  add('duration','DURAÇÃO: '+[3,5,7,1][sim.duration??1]+' min.',128,173,11);
+  add('hour',v.data_87cada+' '+hour[selected+1],128,189,11);
+ }
+ add('footer',footer,128,211,9);
+ return model;
+}
+
+// Layout geometry expressed in native 256×224 pixels. label() also records
+// interactive bounds and applies the shared font, color and custom positions.
+export function drawMatchDesign(ctx,id,m,d,box,label){
+ const p=d.palette,l=d.layout,by=key=>m.layers.find(t=>t.id===key);
+ const put=(key,x,y,w,h,size,active)=>{const q=by(key);if(q)label({...q,x,y,...(size?{size}:{}),...(active===undefined?{}:{active})},w,h);};
+ const card=(x,y,w,h,active=false)=>box(x,y,w,h,active?p.accent:p.panel,active?p.title:p.border);
+ const flags=(y)=>{if(m.teamImages?.length){ctx.imageSmoothingEnabled=false;for(let i=0;i<2;i++)if(m.teamImages[i])ctx.drawImage(m.teamImages[i],i?226:12,y,18,12);}};
+ const field=(x,y,w,h)=>{if(m.stadiumImage){ctx.imageSmoothingEnabled=false;ctx.drawImage(m.stadiumImage,x,y,w,h);}};
+ box(7,7,242,27,p.header);put('title',128,20,234,22);
+ if(id==='06'){
+  const compact=l==='compacto',comparison=l==='comparativo';
+  card(8,40,112,22);card(136,40,112,22);flags(45);put('team1',72,51,86,20);put('team2',184,51,86,20);
+  for(let i=0;i<3;i++){
+   const y=68+i*31,active=i===m.selected;
+   if(comparison){card(8,y,240,28,active);put('item'+i,128,y+8,220,12,10);put('left'+i,53,y+20,94,12,10,active);put('right'+i,203,y+20,94,12,10,active);}
+   else if(compact){card(8,y,240,28,active);put('left'+i,45,y+14,69,24,10,active);put('item'+i,128,y+14,88,24,9);put('right'+i,211,y+14,69,24,10,active);}
+   else {card(8,y,74,28);card(174,y,74,28);card(85,y,86,28,active);put('left'+i,45,y+14,68,24);put('item'+i,128,y+14,80,24,9);put('right'+i,211,y+14,68,24);}
+  }
+  put('row0',128,169,230,12);put('description',128,188,232,29,9);
+ }else if(id==='07'){
+  card(8,38,240,18);flags(41);put('team1',75,47,90,16);put('team2',181,47,90,16);
+  const list=m.layers.filter(q=>q.id.startsWith('item')),cols=l==='duas-colunas'?2:1,side=l==='painel-lateral',w=side?148:240/cols,h=cols===2?28:14;
+  list.forEach((q,k)=>{const x=8+(k%cols)*w,y=59+Math.floor(k/cols)*h;card(x,y,w-3,h-1,q.active);put(q.id,x+(w-3)/2,y+(h-1)/2,w-8,h-2,cols===2?10:9);});
+  if(side){card(160,59,88,140);const q=list.find(q=>q.active);if(q){const help=['Iniciar a partida','Escolher os jogadores','Alterar a formação','Ajustar a estratégia','Configurar a marcação','Configurar os botões','Trocar o controle','Definir participantes','Editar habilidades','Alterar uniformes','Iniciar o treino','Iniciar o cenário'];label({id:'description',text:help[m.selected],x:204,y:127,size:12,align:'center'},78,125);}}
+ }else if(id==='08'){
+  if(l==='painel-lateral'){card(8,40,112,105);field(16,48,96,72);put('row0',64,132,104,16);card(126,40,122,105);put('stadium',187,61,114,34);put('dimensions',187,111,114,24);}
+  else if(l==='compacto'){card(8,40,240,100);field(12,48,96,72);put('stadium',179,64,126,36);put('dimensions',179,96,126,22);put('row0',179,121,126,16);}
+  else{card(8,39,240,107);put('stadium',128,50,226,20);field(80,62,96,72);put('dimensions',42,98,65,31,9);put('row0',214,98,65,22,9);}
+  for(let i=0;i<3;i++){card(8+i*81,151,78,23,i===m.weather);put('row'+(i+1),47+i*81,162,72,18);}
+  if(m.hourEnabled){card(40,180,176,19);put('hour',128,190,170,16);}
+ }else{
+  card(8,39,240,24);flags(45);put('team1',72,51,82,22);put('versus',128,51,23,22);put('team2',184,51,82,22);
+  if(l==='transmissao'){card(8,69,240,62);field(14,76,64,48);put('stadium',163,86,158,25);put('dimensions',163,111,158,20);}
+  else if(l==='ficha'){card(8,69,240,62);put('stadium',128,79,226,18);field(96,88,56,42);put('dimensions',48,109,75,23,9);}
+  else{card(8,69,240,62);put('stadium',128,83,230,24);put('dimensions',128,112,230,22);}
+  ['weather','judge','duration','hour'].forEach((k,i)=>{const two=l==='ficha',w=two?118:240,x=8+(two?i%2*w:0),y=135+(two?Math.floor(i/2)*32:i*16);card(x,y,w-2,two?29:15);put(k,x+(w-2)/2,y+(two?14:7),w-8,two?24:14,10);});
+ }
+ put('footer',128,211,240,18);
+}

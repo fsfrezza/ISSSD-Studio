@@ -13,7 +13,7 @@ export function installScreenEditors({getProject,getFile,textControl,addPresetBu
   const preview=$(screenPrefix(config.id)+'Preview');
   if(!preview.parentElement)continue;
   const original=document.createElement('img');original.src='/deluxe-editor/assets/screens/'+config.id+'.png';original.alt='Captura original · '+config.title;original.width=256;original.height=224;
-  comparisons.set(config.id,installPreviewComparison(preview,original,{label:'Original · captura de referência',comparisonOnly:config.id==='open-game'}));
+  comparisons.set(config.id,installPreviewComparison(preview,original,{label:'Original · captura de referência',comparisonOnly:true}));
  }
  const layouts={'stadium-screen':['stadiumLayoutOptimized','stadium-layout'],'match-announcement':['announcementLayoutOptimized','announcement-layout']};
  let draftProject=null,highlightHour=true;const drafts=new Map();
@@ -24,15 +24,24 @@ export function installScreenEditors({getProject,getFile,textControl,addPresetBu
   if(drafts.has(id)){if(drafts.get(id))selected.add(key);else selected.delete(key);}
   return {...p,changes:{...p.changes,improvements:[...selected]}};
  }
- function draw(config){if(config.id==='open-game'&&getProject()&&onDesignChange())return;drawNative(config,'optimized');}
+ function draw(config){if(getProject()&&onDesignChange(config.id))return;drawNative(config,'optimized');}
  function drawNative(config,mode='optimized'){
   const current=layoutState(),prefix=screenPrefix(config.id),canvas=$(prefix+'Preview'),ctx=canvas.getContext('2d');
+  // Optimized mode previews the existing native enhancement before applying.
+  // Explicitly clearing the checkbox remains possible, and saving the patch
+  // still requires its established implementation button.
+  if(current&&mode==='optimized'&&layouts[config.id]){
+   const [boxId,key]=layouts[config.id],applied=current.changes.improvements.includes(key);
+   if(!drafts.has(config.id))drafts.set(config.id,true);
+   const choice=drafts.get(config.id),box=$(boxId);box.checked=choice;$(boxId+'Apply').disabled=choice===applied;
+   $(boxId+'Status').textContent=choice===applied?'Layout '+(applied?'otimizado':'original')+' definido no projeto.':'Prévia alterada. Clique em implementar para gravar a escolha.';
+  }
   const p=mode==='original'&&current?{changes:{}}:previewProject(current,config.id);
   if(!p){ctx.clearRect(0,0,256,224);comparisons.get(config.id)?.setAvailable(false);return;}
   comparisons.get(config.id)?.setComparisonEnabled?.(mode!=='original');
-  if(config.id==='open-game')comparisons.get(config.id)?.setPreviewLabel?.(mode==='original'?'Original · ROM-base':'Prévia do projeto');
+  comparisons.get(config.id)?.setPreviewLabel?.(mode==='original'?'Original · ROM-base':'Prévia do projeto');
   if(mode==='experimental'){comparisons.get(config.id)?.setAvailable(true);return true;}
-  try{const selected=Number($(prefix+'Selection').value)||0,refId=config.id==='match-announcement'?announcementReferenceId(p.changes):config.id==='stadium-screen'&&p.changes.improvements.includes('stadium-layout')?(p.changes.improvements.includes('match-hour')?'stadium-optimized-hour':'stadium-optimized'):config.id;if(refId.startsWith('match-announcement-layout')&&!references.has(refId))return;const reference=references.get(refId)??references.get(config.id),scene=mode==='original'&&config.id==='open-game'&&selected===0&&reference?{rgba:reference}:deluxeScreenScene(splitRom(getFile()).rom,config.id,p,selected,reference,highlightHour),data=ctx.createImageData(256,224);data.data.set(scene.rgba);ctx.putImageData(data,0,0);$(prefix+'Status').textContent='';}
+  try{const selected=Math.min(config.choices.length-1,Number($(prefix+'Selection').value)||0),refId=config.id==='match-announcement'?announcementReferenceId(p.changes):config.id==='stadium-screen'&&p.changes.improvements?.includes('stadium-layout')?(p.changes.improvements?.includes('match-hour')?'stadium-optimized-hour':'stadium-optimized'):config.id;if(refId.startsWith('match-announcement-layout')&&!references.has(refId))return;const reference=references.get(refId)??references.get(config.id),scene=mode==='original'&&reference&&(config.id!=='open-game'||selected===0)?{rgba:reference}:deluxeScreenScene(splitRom(getFile()).rom,config.id,p,selected,reference,highlightHour),data=ctx.createImageData(256,224);data.data.set(scene.rgba);ctx.putImageData(data,0,0);$(prefix+'Status').textContent='';}
   catch(error){comparisons.get(config.id)?.setAvailable(false);$(prefix+'Status').textContent='Prévia indisponível: '+error.message;return;}
   comparisons.get(config.id)?.setAvailable(true);return true;
  }
@@ -69,7 +78,7 @@ export function installScreenEditors({getProject,getFile,textControl,addPresetBu
  for(const [id,[boxId,key]] of Object.entries(layouts)){
   const box=$(boxId),apply=$(boxId+'Apply'),message=$(boxId+'Status'),config=DELUXE_SCREEN_EDITORS.find(s=>s.id===id);
   box.onchange=()=>{const p=layoutState();if(!p)return;drafts.set(id,box.checked);apply.disabled=box.checked===p.changes.improvements.includes(key);message.textContent=apply.disabled?'Prévia igual ao layout aplicado.':'Prévia alterada. A ROM ainda não foi modificada.';draw(config);};
-  apply.onclick=async()=>{const p=layoutState();if(!p)return;const choice=box.checked,pending=new Map(drafts);box.disabled=apply.disabled=true;await updateImprovements([key],choice);const after=layoutState();for(const [other,value]of pending)if(other!==id)drafts.set(other,value);render();message.textContent=after?.changes.improvements.includes(key)===choice?'Escolha implementada no projeto. Será aplicada ao gerar a ROM.':'Não foi possível implementar a escolha.';};
+  apply.onclick=async()=>{const p=layoutState();if(!p)return;const choice=box.checked,pending=new Map(drafts);box.disabled=apply.disabled=true;await updateImprovements([key],choice);const after=layoutState();for(const [other,value]of pending)if(other!==id)drafts.set(other,value);drafts.set(id,choice);render();message.textContent=after?.changes.improvements.includes(key)===choice?'Escolha implementada no projeto. Será aplicada ao gerar a ROM.':'Não foi possível implementar a escolha.';};
  }
  for(const config of DELUXE_SCREEN_EDITORS){const prefix=screenPrefix(config.id);$(prefix+'Selection').onchange=()=>draw(config);$(prefix+'Reset').onclick=()=>{const p=getProject();if(!p)return;if(p.changes.menuTexts){for(const id of(config.sections??[config.section]).filter(Boolean)){if(config.fieldIds){for(const key of config.fieldIds)delete p.changes.menuTexts[id]?.[key];if(!Object.keys(p.changes.menuTexts[id]??{}).length)delete p.changes.menuTexts[id];}else delete p.changes.menuTexts[id];}if(!Object.keys(p.changes.menuTexts).length)delete p.changes.menuTexts;}if(config.id==='pre-match')delete p.changes.preMatchLabels;if(config.id==='handicap')delete p.changes.handicapLabels;render();onDesignChange();onStatus(config.title+': textos originais restaurados.');};}
  for(const config of DELUXE_SCREEN_EDITORS){const img=document.createElement('img');img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=256;canvas.height=224;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,256,224);references.set(config.id,ctx.getImageData(0,0,256,224).data);draw(config);};img.src='/deluxe-editor/assets/screens/'+config.id+'.png';}
