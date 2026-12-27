@@ -246,8 +246,9 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   // The ordinal belongs to the tournament/league, not to the alternating ports.
   lda(0x7e1520);c.put(0x29,2,0).branch(0xd0,'multiPlayer');
   lda(0x7e1522);c.put(0x29,1,0).branch(0xf0,'playerReady');
-  // The native controller pointer identifies a human second controller.
-  lda(0x7e1540);cmp(0x141c);c.branch(0xf0,'secondHuman');
+  // Stable native friendly controller mode: 1 = versus a human.
+  // The live port pointer changes a few frames later and must not be used.
+  lda(0x7e0052);c.put(0x29,0xff,0);cmp(1);c.branch(0xf0,'secondHuman');
   c.put(0xa9,8,0).branch(0x80,'playerReady');
   c.label('secondHuman').put(0xa9,1,0).branch(0x80,'playerReady');
   c.label('multiPlayer');lda(0x7e167e);cmp(8);c.branch(0x90,'playerReady');c.put(0xa9,0,0);
