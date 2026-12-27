@@ -2,7 +2,7 @@ import {drawPreviewButtonFooter} from './deluxe-preview-button-footer.mjs';
 import {designFontFamily} from './deluxe-design-fonts.mjs';
 import {matchDesignModel,drawMatchDesign} from './deluxe-match-screen-designs.mjs';
 import {drawConditionFaces} from './deluxe-condition-preview.mjs';
-import {matchHudModel,drawMatchHud,drawScoreboardField,drawHudIdentity} from './deluxe-match-hud-designs.mjs';
+import {matchHudModel,drawMatchHud,drawHudIdentity} from './deluxe-match-hud-designs.mjs';
 import {playerCountLimit,MATCH_DESIGN_SCREENS,MATCH_HUD_DESIGNS,isMatchDesign} from './deluxe-screen-designs.mjs';
 import {PLUS_MAIN_MENU_IDS,PLUS_MAIN_MENU_ORIGINAL} from './deluxe-main-menu.mjs';
 import {deluxeScreenModel} from './deluxe-screen-scenes.mjs';
@@ -50,8 +50,9 @@ export function renderDesign(ctx,id,model,d,image){
  const p=d.palette,layout=d.layout,custom=layout==='personalizada',layers=textLayers(model),drawn=[];
  const box=(x,y,w,h,fill=p.panel,stroke=p.border)=>{ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);ctx.strokeStyle=stroke;ctx.strokeRect(x+.5,y+.5,w-1,h-1);};
  function label(layer,max=240,maxH=Infinity){
-  const q=custom?{...layer,...d.positions[layer.id]}:layer;
-  if(q.condition!==undefined){const bounds=drawConditionFaces(ctx,q.x,q.y,Math.min(max,custom?Math.max(35,q.size*5):65),Math.min(maxH,custom?q.size+4:14),q.condition,model.animationPhase??0,p.accent);drawn.push({...q,...bounds});return;}
+  let q=custom?{...layer,...d.positions[layer.id]}:layer;
+  if(custom&&id==='scoreboard'){const right=['clock','period'].includes(q.id),lo=right?198:4,hi=right?254:112;max=Math.min(max,hi-lo);const half=max/2;q={...q,align:'center',x:Math.max(lo+half,Math.min(hi-half,q.x)),y:Math.max(11,Math.min(23,q.y)),size:Math.min(q.size,12)};maxH=Math.min(maxH,20);}
+  if(q.condition!==undefined){const bounds=drawConditionFaces(ctx,q.x,q.y,Math.min(max,custom?Math.max(48,q.size*9.6):96),Math.min(maxH,custom?q.size*2:24),q.condition,model.animationPhase??0,p.accent,model.conditionAtlas,q.reverseCondition);drawn.push({...q,...bounds});return;}
   let size=Math.round(q.size*d.size/100),lines;
   const color=q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text;
   if(q.id==='footer'){const r=drawPreviewButtonFooter(ctx,q.text,{...q,size,maxWidth:max,font:d.font,shadow:d.shadow,color,shadowColor:p.shadow});if(r){drawn.push({...q,...r});return;}}
@@ -63,7 +64,8 @@ export function renderDesign(ctx,id,model,d,image){
   const width=Math.min(max,Math.max(...lines.map(t=>ctx.measureText(t).width),8));drawn.push({...q,left:q.align==='center'?q.x-width/2:q.align==='right'?q.x-width:q.x,top:y-size/2,width,height:lines.length*(size+2)-2});
  }
  ctx.fillStyle=p.background;ctx.fillRect(0,0,256,224);
- if(custom){if(id==='scoreboard'&&!image)drawScoreboardField(ctx);if(image){const w=image.width,h=image.height,r=d.fit==='cover'?Math.max(256/w,224/h):Math.min(256/w,224/h);ctx.drawImage(image,d.fit==='stretch'?0:(256-w*r)/2,d.fit==='stretch'?0:(224-h*r)/2,d.fit==='stretch'?256:w*r,d.fit==='stretch'?224:h*r);}if(model.stadiumImage){ctx.imageSmoothingEnabled=false;ctx.drawImage(model.stadiumImage,96,id==='09'?89:62,64,id==='09'?24:48);}if(id==='match-intro'){drawHudIdentity(ctx,model,0,64,78,80,54);drawHudIdentity(ctx,model,1,192,78,80,54);}layers.forEach(l=>label(l));return drawn;}
+ if(id==='scoreboard'||id==='match-statistics'&&layout==='original'){model.customHudImage=image;drawMatchHud(ctx,id,model,d,box,label);return drawn;}
+ if(custom){if(image){const w=image.width,h=image.height,r=d.fit==='cover'?Math.max(256/w,224/h):Math.min(256/w,224/h);ctx.drawImage(image,d.fit==='stretch'?0:(256-w*r)/2,d.fit==='stretch'?0:(224-h*r)/2,d.fit==='stretch'?256:w*r,d.fit==='stretch'?224:h*r);}if(model.stadiumImage){ctx.imageSmoothingEnabled=false;ctx.drawImage(model.stadiumImage,id==='09'?32:96,id==='09'?76:62,64,48);}if(id==='match-intro'){drawHudIdentity(ctx,model,0,64,78,80,54);drawHudIdentity(ctx,model,1,192,78,80,54);}layers.forEach(l=>label(l));return drawn;}
  // Geometric motifs are new artwork, never a captured game screen.
  if(d.theme==='estadio'){ctx.strokeStyle=p.border;ctx.globalAlpha=.25;ctx.strokeRect(9,9,238,206);ctx.beginPath();ctx.moveTo(128,9);ctx.lineTo(128,215);ctx.stroke();ctx.beginPath();ctx.arc(128,112,46,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
  else if(d.theme==='transmissao'){for(let i=0;i<224;i+=12){ctx.fillStyle=p.header;ctx.globalAlpha=.22;ctx.fillRect(0,i,256,2);}ctx.globalAlpha=1;}

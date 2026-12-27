@@ -11,7 +11,7 @@ export const DESIGN_SCREENS = {
   '08': {title:'Seleção de estádio',layouts:['estadio-destaque','painel-lateral','compacto']},
   '09': {title:'Anúncio da partida',layouts:['transmissao','ficha','compacto']},
   'match-intro':{title:'Apresentação da partida',layouts:['confronto','faixa','vertical']},
-  scoreboard:{title:'Placar',layouts:['transmissao','compacto','canto-esquerdo','canto-direito','inferior','separado']},
+  scoreboard:{title:'Placar',layouts:['transmissao','compacto','bandeiras','segmentado']},
   'match-statistics':{title:'Estatísticas da partida',layouts:['comparativo','barras','tabela','compacto']}
 };
 // R01 saved drafts are still accepted on load/save, but these non-game screens
@@ -29,7 +29,7 @@ export const DESIGN_PALETTES = {
 export const COLOR_LABELS={background:'Fundo',header:'Cabeçalho',panel:'Painéis',border:'Bordas',accent:'Cursor / destaque',title:'Títulos',text:'Texto normal',selected:'Texto selecionado',icon:'Ícones',shadow:'Sombra'};
 export const DESIGN_DEFAULT = {layout:'original',theme:'estadio',inherit:false,colors:{},positions:{},image:null,fit:'contain',font:'sans-serif',size:100,shadow:true};
 // Retired layouts map to the nearest useful arrangement without discarding colors, fonts or images.
-const LAYOUT_MIGRATION = {'01':{lateral:'lista',cartoes:'duas-colunas',classico:'lista',placar:'duas-colunas'},'02':{grade:'lista',abas:'tres-colunas'},'04':{'duas-colunas':'grade',painel:'grade'}};
+const LAYOUT_MIGRATION = {scoreboard:{'canto-esquerdo':'compacto','canto-direito':'compacto',inferior:'compacto',separado:'segmentado'},'01':{lateral:'lista',cartoes:'duas-colunas',classico:'lista',placar:'duas-colunas'},'02':{grade:'lista',abas:'tres-colunas'},'04':{'duas-colunas':'grade',painel:'grade'}};
 function supportedLayout(id,layout){const m=LAYOUT_MIGRATION[id];return m&&Object.hasOwn(m,layout)?m[layout]:layout;}
 export const MATCH_DESIGN_SCREENS=Object.freeze({'06':'handicap','07':'pre-match','08':'stadium-screen','09':'match-announcement'});
 export const MATCH_HUD_DESIGNS=Object.freeze(['match-intro','scoreboard','match-statistics']);

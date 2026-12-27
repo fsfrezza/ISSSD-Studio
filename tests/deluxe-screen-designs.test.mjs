@@ -28,7 +28,8 @@ test('todos os layouts e temas emitem composição com texto e sem exceções',(
  const ctx={fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},drawImage(){},fillText(){},measureText(t){return {width:t.length*6}}};
  for(const [id,s]of Object.entries(DESIGN_SCREENS).filter(([id])=>id!=='05'))for(const theme of Object.keys(DESIGN_PALETTES))for(const layout of ['original','personalizada',...s.layouts]){
   const changes={screenDesigns:{[id]:{...screenDesign({},id),theme,layout}}};validateScreenDesigns(changes.screenDesigns);
-  const layers=renderDesign(ctx,id,designModel(id,{changes},0,'tournament'),effectiveDesign(changes,id),null);
+  const model=designModel(id,{changes},0,'tournament');model.scoreOriginalImage={};model.scoreCleanImage={};const layers=renderDesign(ctx,id,model,effectiveDesign(changes,id),null);
+  if(layout==='original'&&['scoreboard','match-statistics'].includes(id)){assert.equal(layers.length,0);continue;}
   assert.ok(layers.some(l=>l.id===('scoreboard'===id?'clock':id==='match-intro'?'team1':'title')));
  }
 });

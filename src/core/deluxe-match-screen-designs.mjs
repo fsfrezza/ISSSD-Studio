@@ -20,7 +20,7 @@ export function matchDesignModel(id,project,selected=0,sim={}){
   model.title=v.data_87c811;model.items=[s.handicapLabels.condition,s.handicapLabels.numberPlayers,s.handicapLabels.goalkeeperSkill];
   add('title',model.title,128,19,15);add('team1',(sim.swap?'CPU':'1P')+' · '+home,53,44,11);add('team2',(sim.swap?'1P':'CPU')+' · '+away,203,44,11);
   const counts=split(v.data_87c875);
-  model.items.forEach((label,i)=>{const y=70+i*32;add('item'+i,label,128,y,10,{active:i===selected});add('left'+i,i===1?counts[sim.homeCount??4]:i===0?'Condição · 1P':String((sim.homeKeeper??2)+1)+' / 5',46,y+12,10,i===0?{condition:sim.homeCondition??2}:{});add('right'+i,i===1?counts[sim.awayCount??4]:i===0?'Condição · CPU':String((sim.awayKeeper??2)+1)+' / 5',210,y+12,10,i===0?{condition:sim.awayCondition??2}:{});});
+  model.items.forEach((label,i)=>{const y=70+i*32;add('item'+i,label,128,y,10,{active:i===selected});add('left'+i,i===1?counts[sim.homeCount??4]:i===0?'Condição · 1P':String((sim.homeKeeper??2)+1)+' / 5',46,y+12,10,i===0?{condition:sim.homeCondition??5}:{});add('right'+i,i===1?counts[sim.awayCount??4]:i===0?'Condição · CPU':String((sim.awayKeeper??2)+1)+' / 5',210,y+12,10,i===0?{condition:sim.awayCondition??5,reverseCondition:true}:{});});
   add('description',v.data_87c884.replace(/\n/g,' '),128,180,9);
   // Weak/strong are both selectable native extremes.
   add('row0',s.handicapLabels.weak+' ↔ '+s.handicapLabels.strong,128,165,8);
@@ -38,7 +38,7 @@ export function matchDesignModel(id,project,selected=0,sim={}){
  }else{
   model.title=v[selected===2?'data_87ca67':'data_87ca57'];model.items=s.config.choiceLabels;
   add('title',model.title,128,19,15);add('team1',home,62,47,13);add('versus','×',128,47,13);add('team2',away,194,47,13);
-  add('stadium',v.data_87cad3+': '+country,128,76,12);add('dimensions',dim,128,113,10);
+  add('stadium',String(v.data_87cad3??'').trim().replace(/[:\s]+$/,'')+': '+country,187,87,12);add('dimensions',dim,187,113,10);
   add('weather',v.data_87ca77+': '+climate[weather],128,141,11);
   add('judge','JUIZ: '+['HEINZ','CARLOS','HASEGA','CACHORRO'][sim.referee??3],128,157,11);
   add('duration','DURAÇÃO: '+[3,5,7,1][sim.duration??1]+' min.',128,173,11);
@@ -62,6 +62,7 @@ export function drawMatchDesign(ctx,id,m,d,box,label){
   card(8,40,112,22);card(136,40,112,22);flags(45);put('team1',72,51,86,20);put('team2',184,51,86,20);
   for(let i=0;i<3;i++){
    const y=68+i*31,active=i===m.selected;
+   if(i===0){card(8,y,96,28);card(152,y,96,28);card(106,y,44,28,active);put('item0',128,y+14,42,25,8);put('left0',56,y+14,96,24);put('right0',200,y+14,96,24);continue;}
    if(comparison){card(8,y,240,28,active);put('item'+i,128,y+8,220,12,10);put('left'+i,53,y+20,94,12,10,active);put('right'+i,203,y+20,94,12,10,active);}
    else if(compact){card(8,y,240,28,active);put('left'+i,45,y+14,69,24,10,active);put('item'+i,128,y+14,88,24,9);put('right'+i,211,y+14,69,24,10,active);}
    else {card(8,y,74,28);card(174,y,74,28);card(85,y,86,28,active);put('left'+i,45,y+14,68,24);put('item'+i,128,y+14,80,24,9);put('right'+i,211,y+14,68,24);}
@@ -80,9 +81,8 @@ export function drawMatchDesign(ctx,id,m,d,box,label){
   if(m.hourEnabled){card(40,180,176,19);put('hour',128,190,170,16);}
  }else{
   card(8,39,240,24);flags(45);put('team1',72,51,82,22);put('versus',128,51,23,22);put('team2',184,51,82,22);
-  if(l==='transmissao'){card(8,69,240,62);field(14,76,64,48);put('stadium',163,86,158,25);put('dimensions',163,111,158,20);}
-  else if(l==='ficha'){card(8,69,240,62);put('stadium',128,79,226,18);field(52,87,56,42);put('dimensions',172,108,128,22,11);}
-  else{card(8,69,240,62);put('stadium',128,83,230,24);put('dimensions',128,112,230,22);}
+  card(8,69,112,62);card(126,69,122,62);field(32,76,64,48);
+  put('stadium',187,87,112,28,12);put('dimensions',187,113,110,20,10);
   ['weather','judge','duration','hour'].forEach((k,i)=>{const two=l==='ficha',w=two?118:240,x=8+(two?i%2*122:0),y=135+(two?Math.floor(i/2)*32:i*16);card(x,y,w,two?29:15);put(k,x+w/2,y+(two?14.5:7.5),w-8,two?24:14,10);});
  }
  put('footer',128,211,240,18);
