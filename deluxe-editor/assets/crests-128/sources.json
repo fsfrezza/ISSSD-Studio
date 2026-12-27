@@ -135,23 +135,23 @@
     "plusId": 12,
     "team": "ROMÊNIA",
     "file": "12-romenia.png",
-    "source": "src/core/deluxe-national-artwork.mjs",
+    "source": "Leo4815162342/football-logos/logos/romania-1200x630.png",
     "sourceDimensions": [
-      32,
-      32
+      101,
+      137
     ],
-    "quality": "legacy 32x32"
+    "quality": "high-resolution (crest extracted from country sheet)"
   },
   {
     "plusId": 13,
     "team": "BULGÁRIA",
     "file": "13-bulgaria.png",
-    "source": "src/core/deluxe-national-artwork.mjs",
+    "source": "Leo4815162342/football-logos/logos/bulgaria-1200x630.png",
     "sourceDimensions": [
-      32,
-      32
+      117,
+      137
     ],
-    "quality": "legacy 32x32"
+    "quality": "high-resolution (crest extracted from country sheet)"
   },
   {
     "plusId": 14,
@@ -498,12 +498,12 @@
     "plusId": 45,
     "team": "ZÂMBIA",
     "file": "45-zambia.png",
-    "source": "src/core/deluxe-national-artwork.mjs",
+    "source": "Leo4815162342/football-logos/logos/zambia-1200x630.png",
     "sourceDimensions": [
-      32,
-      32
+      285,
+      285
     ],
-    "quality": "legacy 32x32"
+    "quality": "high-resolution (crest extracted from country sheet)"
   },
   {
     "plusId": 46,
@@ -575,23 +575,23 @@
     "plusId": 52,
     "team": "IUGOSLÁVIA",
     "file": "52-iugoslavia.png",
-    "source": "src/core/deluxe-national-artwork.mjs",
+    "source": "Leo4815162342/football-logos/logos/yugoslavia-1200x630.png",
     "sourceDimensions": [
-      32,
-      32
+      224,
+      285
     ],
-    "quality": "legacy 32x32"
+    "quality": "high-resolution (crest extracted from country sheet)"
   },
   {
     "plusId": 53,
     "team": "IRLANDA DO NORTE",
     "file": "53-irlanda-do-norte.png",
-    "source": "src/core/deluxe-national-artwork.mjs",
+    "source": "Leo4815162342/football-logos/logos/northern-ireland-1200x630.png",
     "sourceDimensions": [
-      32,
-      32
+      158,
+      152
     ],
-    "quality": "legacy 32x32"
+    "quality": "high-resolution (crest extracted from country sheet)"
   },
   {
     "plusId": 54,

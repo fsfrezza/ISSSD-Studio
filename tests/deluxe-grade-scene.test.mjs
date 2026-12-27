@@ -155,3 +155,22 @@ test('adaptive outline is theme-aware, rendering-only and audits every crest at 
  const mexico=deluxeGradeCrest(33);
  assert.ok(mexico.pixels.filter(p=>p&&(mexico.colors[p]&31)>=25&&(mexico.colors[p]>>5&31)>=25&&(mexico.colors[p]>>10&31)>=25).length>100);
 });
+
+test('five revised national crests use larger independent sources and retain 64px graphics',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {deluxeGradeCrest}=await import('../src/core/deluxe-grade-crests.mjs');
+ const {gradeDisplayArtwork}=await import('../src/core/deluxe-grade-artwork.mjs');
+ const {DESIGN_PALETTES}=await import('../src/core/deluxe-screen-designs.mjs');
+ const manifest=JSON.parse(readFileSync(new URL('../deluxe-editor/assets/crests-128/sources.json',import.meta.url),'utf8'));
+ for(const id of [12,13,45,52,53]){
+  const s=manifest.find(x=>x.plusId===id),a=deluxeGradeCrest(id);
+  assert.ok(s.sourceDimensions.every(n=>n>=100));assert.ok(s.quality.startsWith('high-resolution'));
+  assert.match(s.source,/football-logos\/logos\//);
+  assert.ok(new Set(a.pixels.filter(Boolean).map(p=>a.colors[p])).size>=5);
+  for(const palette of Object.values(DESIGN_PALETTES)){
+   const rendered=gradeDisplayArtwork(a,'crest','highlight',palette);
+   assert.equal(rendered.width,64);assert.equal(rendered.height,64);
+   assert.ok(rendered.pixels.filter(Boolean).length>=900);
+  }
+ }
+});
