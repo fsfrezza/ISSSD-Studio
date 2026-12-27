@@ -6,12 +6,13 @@ import {DESIGN_FONT_VALUES} from './deluxe-design-fonts.mjs';
 export const TITLE_LAYOUTS={current:'Atual · leque clássico',panels:'Painéis cinematográficos',focus:'Destaque central',panorama:'Faixa panorâmica',minimal:'Minimalista',custom:'Personalizada'};
 export const TITLE_EFFECTS={
  photos:{classic:'Sequencial clássico',center:'Do centro para fora',edges:'Das extremidades para o centro',slide:'Entrada lateral',simultaneous:'Simultânea',fade:'Fade individual',blocks:'Revelação em blocos',none:'Sem animação'},
+ stripe:{native:'Chama clássica',none:'Estática',pulse:'Pulsante',wave:'Ondulante',shine:'Brilho deslizante'},
  logo:{native:'Original',fade:'Fade',slide:'Entrada lateral',vertical:'Entrada vertical',zoom:'Aproximação',reveal:'Revelação progressiva',none:'Fixo'},
  ball:{native:'Original',fade:'Fade',spin:'Rotação',shine:'Brilho dourado',slide:'Entrada lateral',zoom:'Aproximação',none:'Fixa'},
  credits:{native:'Original',fade:'Fade',sequence:'Uma linha por vez',none:'Fixos'},
  transition:{native:'Original',fade:'Fade',horizontal:'Revelação horizontal',vertical:'Abertura vertical'}
 };
-export const TITLE_PRESENTATION_DEFAULT={layout:'current',theme:'original',colors:{},font:'native',size:100,shadow:false,credits:[{x:128,y:197},{x:128,y:206}],effects:{photos:'classic',logo:'native',ball:'native',credits:'native',transition:'native'},speed:100,hold:1200,skip:true,image:null,fit:'contain',draftLayout:null,draft:null};
+export const TITLE_PRESENTATION_DEFAULT={layout:'current',theme:'original',colors:{},font:'native',size:100,shadow:false,credits:[{x:128,y:197},{x:128,y:206}],effects:{photos:'classic',stripe:'native',logo:'native',ball:'native',credits:'native',transition:'native'},speed:100,hold:1200,skip:true,image:null,fit:'contain',draftLayout:null,draft:null};
 export const titlePresentation=changes=>({...structuredClone(TITLE_PRESENTATION_DEFAULT),...changes?.titlePresentation,effects:{...TITLE_PRESENTATION_DEFAULT.effects,...changes?.titlePresentation?.effects}});
 const color=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
 export function validateTitlePresentation(d){
@@ -20,7 +21,7 @@ export function validateTitlePresentation(d){
  if(!d.colors||Array.isArray(d.colors)||Object.entries(d.colors).some(([k,v])=>!['background','text','shadow','border'].includes(k)||!color(v)))throw Error('Cores da apresentação inválidas.');
  if(!['native',...DESIGN_FONT_VALUES].includes(d.font)||!Number.isInteger(d.size)||d.size<70||d.size>140||typeof d.shadow!=='boolean'||!Number.isInteger(d.speed)||d.speed<50||d.speed>200||!Number.isInteger(d.hold)||d.hold<0||d.hold>5000||typeof d.skip!=='boolean')throw Error('Configuração de apresentação inválida.');
  if(!Array.isArray(d.credits)||d.credits.length!==2||d.credits.some(p=>!p||Object.keys(p).some(k=>!['x','y'].includes(k))||!Number.isInteger(p.x)||p.x<0||p.x>255||!Number.isInteger(p.y)||p.y<0||p.y>223))throw Error('Posição dos créditos inválida.');
- if(!d.effects||Object.keys(d.effects).some(k=>!Object.hasOwn(TITLE_EFFECTS,k))||Object.entries(TITLE_EFFECTS).some(([k,v])=>!Object.hasOwn(v,d.effects[k])))throw Error('Efeito de título inválido.');
+ if(!d.effects||Object.keys(d.effects).some(k=>!Object.hasOwn(TITLE_EFFECTS,k))||Object.entries(TITLE_EFFECTS).some(([k,v])=>!Object.hasOwn(v,d.effects[k]??(k==='stripe'?'native':undefined))))throw Error('Efeito de título inválido.');
  if(!['contain','cover','stretch'].includes(d.fit)||d.image!==null&&(typeof d.image!=='string'||d.image.length>500000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(d.image)))throw Error('Fundo personalizado inválido.');
  if(d.draftLayout!==null&&(!Object.hasOwn(TITLE_LAYOUTS,d.draftLayout)||d.draftLayout==='current')||!!d.draft!==!!d.draftLayout||d.layout!=='current'&&d.draftLayout!==d.layout)throw Error('Layout de título inconsistente.');
  if(d.draft){validateTitleComposer(d.draft);if(d.draft.prepared)throw Error('Um novo layout ainda não pode ser marcado como aplicado.');}
@@ -77,7 +78,7 @@ export function titleTimeline(d){
  const together=['simultaneous','none'].includes(d.effects.photos),photos=order.map((i,n)=>({role:'photo'+(i+1),start:together?0:n*300,duration:d.effects.photos==='none'?0:420,effect:d.effects.photos}));
  const end=d.layout==='minimal'?0:Math.max(...photos.map(p=>p.start+p.duration));
  const add=(role,start,effect,duration)=>({role,start,effect,duration:effect==='none'?0:duration});
- const logo=add('logo',end+100,d.effects.logo,480),stripe={...logo,role:'stripe'},ball=add('ball',logo.start+logo.duration+80,d.effects.ball,550),credits=add('credits',ball.start+ball.duration+100,d.effects.credits,600);
+ const logo=add('logo',end+100,d.effects.logo,480),stripe=add('stripe',end+100,d.effects.stripe??'native',360),ball=add('ball',logo.start+logo.duration+80,d.effects.ball,550),credits=add('credits',ball.start+ball.duration+100,d.effects.credits,600);
  const scale=100/d.speed,finish=(credits.start+credits.duration)*scale;
  return {tracks:[...photos,stripe,logo,ball,credits].map(p=>({...p,start:p.start*scale,duration:p.duration*scale})),finish,total:finish+d.hold,transitionDuration:450*scale};
 }
@@ -85,4 +86,22 @@ export function titleTrackAt(timeline,role,time){
  const track=timeline.tracks.find(t=>t.role===role);
  if(!track)return {effect:'none',progress:1};
  return {effect:track.effect,progress:time<track.start?0:track.duration===0?1:Math.min(1,(time-track.start)/track.duration)};
+}
+
+// Simulated continuous modulation. Work on existing stripe pixels only;
+// opacity, silhouette, position and base hue never change. Native flame
+// timing/palette writes remain the ROM's own routine.
+export function animateTitleStripe(rgba,effect,elapsed,width=256,height=224){
+ if(effect==='none')return rgba;
+ const result=rgba.slice(),t=elapsed/1000,tau=Math.PI*2;
+ const pulse=.89+.16*Math.sin(t*tau/1.2);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=(y*width+x)*4;if(!rgba[i+3])continue;let factor=1;
+  if(effect==='pulse')factor=pulse;
+  else if(effect==='wave')factor=.9+.22*Math.sin(x/18-t*tau*1.1);
+  else if(effect==='shine'){const beam=((t*132)%(width+90))-45;factor=1+.38*Math.exp(-(((x-beam)/19)**2));}
+  else if(effect==='native'){const band=Math.floor(x/3),row=Math.floor(y/3);factor=.94+.16*Math.sin(band*.46-row*.53-t*tau*1.65)+.11*Math.sin(band*.92+row*.71-t*tau*2.4);}
+  for(let c=0;c<3;c++)result[i+c]=Math.max(0,Math.min(255,Math.round(rgba[i+c]*factor)));
+ }
+ return result;
 }

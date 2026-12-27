@@ -23,3 +23,33 @@ test('Native title remains unchanged while alternative layouts, original credits
  const rows=titleCreditRows(base,{texts:{copyright:'2026',license:'2Z GAMES'}});assert.equal(rows.length,2);assert.equal(rows[0].text,'2026');assert.ok(rows[0].chars.every(c=>c.tile?.length===32));assert.equal(rows[1].y,206);
  assert.deepEqual((await buildDeluxeProject(file,p)).rom,file);
 });
+
+test('Independent stripe effects preserve alpha, animate after entry and accept older saved projects',async()=>{
+ const {animateTitleStripe}=await import('../src/core/deluxe-title-presentation.mjs');
+ const d=titlePresentation({});delete d.effects.stripe;validateTitlePresentation(d);assert.equal(titlePresentation({titlePresentation:d}).effects.stripe,'native');
+ d.effects.stripe='wave';d.effects.logo='none';const t=titleTimeline(d);
+ assert.equal(t.tracks.find(x=>x.role==='stripe').effect,'wave');assert.equal(t.tracks.find(x=>x.role==='logo').effect,'none');
+ const rgba=new Uint8ClampedArray(256*224*4);for(let i=0;i<rgba.length;i+=4)if(i%12===0)rgba.set([30,120,230,180],i);
+ const original=rgba.slice();for(const effect of ['native','pulse','wave','shine']){
+  const first=animateTitleStripe(rgba,effect,0),second=animateTitleStripe(rgba,effect,900);assert.notDeepEqual(first,second,effect);
+  for(let i=3;i<rgba.length;i+=4)assert.equal(second[i],rgba[i],effect);
+ }
+ assert.deepEqual(rgba,original);assert.equal(animateTitleStripe(rgba,'none',100),rgba);
+ assert.throws(()=>validateTitlePresentation({...d,effects:{...d.effects,stripe:'invalid'}}),/Efeito/);
+});
+
+test('Locked imported title retains its 160 × 54 proportions and full silhouette; explicit masks are preserved', {skip:!fixture},async()=>{
+ const {composerAsset,fitTitleLayerReplacement,fitTitleGraphicClip,repairTitleGraphicLayers,validateTitleComposer}=await import('../src/core/deluxe-title-composer.mjs');
+ const file=new Uint8Array(fs.readFileSync(fixture)),base=splitRom(file).rom,m=createTitleComposer(base),logo=m.elements.find(e=>e.role==='logo'),stripe=m.elements.find(e=>e.role==='stripe'),ball=m.elements.find(e=>e.role==='ball'),photo=m.elements.find(e=>e.role==='photo1');
+ const rgba=new Uint8ClampedArray(160*54*4);for(let i=0;i<rgba.length;i+=4)rgba.set([255,150,40,255],i);
+ const newArt=composerAsset({width:160,height:54,rgba});
+ Object.assign(logo,{x:21,y:39,width:162,height:60,clipX:22,clipY:42,clipW:160,clipH:54});
+ m.assets[logo.assetKey]=newArt;fitTitleLayerReplacement(logo,newArt);fitTitleGraphicClip(logo,newArt);
+ assert.deepEqual([logo.x,logo.y,logo.width,logo.height,logo.scaleX,logo.scaleY],[22,42,160,54,100,100]);
+ assert.equal(renderTitleComposer(m,{onlyId:logo.id}).rgba.filter((v,i)=>i%4===3&&v).length,160*54);
+ const before=structuredClone(photo.maskPoints);stripe.clipX=40;stripe.clipY=50;stripe.clipW=150;stripe.clipH=20;ball.clipW=20;
+ const full=structuredClone(m);for(const e of full.elements.filter(e=>['stripe','ball'].includes(e.role)))Object.assign(e,{clipX:0,clipY:0,clipW:256,clipH:224});
+ assert.equal(repairTitleGraphicLayers(m),true);for(const role of ['stripe','ball'])assert.deepEqual(renderTitleComposer(m,{onlyId:role}).rgba,renderTitleComposer(full,{onlyId:role}).rgba);
+ assert.deepEqual(photo.maskPoints,before);validateTitleComposer(m);assert.equal(repairTitleGraphicLayers(m),false);
+ const prepared=structuredClone(m);prepared.prepared=true;assert.equal(repairTitleGraphicLayers(prepared),false);
+});

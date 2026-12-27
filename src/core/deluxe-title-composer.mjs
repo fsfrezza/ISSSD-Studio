@@ -2,7 +2,7 @@ import {titleBackgroundPixels,importTitleBackground,composeTitleBackground} from
 import {titleLogoPixels,importTitleLogo,TITLE_LOGO_BOUNDS} from './deluxe-title-logo.mjs';
 import {titlePhotoPixels,importTitlePhoto,TITLE_PHOTO_MASKS} from './deluxe-title-photos.mjs';
 export const COMPOSER_ROLES=['photo1','photo2','photo3','photo4','photo5','stripe','logo','ball'];
-export const COMPOSER_LABELS={photo1:'Foto 1',photo2:'Foto 2',photo3:'Foto 3',photo4:'Foto 4',photo5:'Foto 5',stripe:'Faixa vermelha',logo:'Título',ball:'Bola'};
+export const COMPOSER_LABELS={photo1:'Foto 1',photo2:'Foto 2',photo3:'Foto 3',photo4:'Foto 4',photo5:'Foto 5',stripe:'Faixa animada',logo:'Título',ball:'Bola'};
 export const COMPOSER_NATIVE_KEYS=['logoTiles','backgroundTiles','photoTiles','map0','map1'];
 const group=r=>r.startsWith('photo')?'photos':r;
 const encode=a=>{let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.slice(i,i+8192));return btoa(s);};
@@ -41,3 +41,45 @@ function crop(p,b){const rgba=new Uint8ClampedArray(b.width*b.height*4);for(let 
 export function prepareTitleComposer(base,changes,s){validateTitleComposer(s);let next=structuredClone(changes??{});const changed=['stripe','ball','photos','logo'].filter(g=>fingerprint(s,g)!==s.basis[g]);const frames={};for(const g of changed){const p=renderTitleComposer(s,{onlyGroup:g});if(g==='logo'){const b={...titleLogoPixels(base,next),x:TITLE_LOGO_BOUNDS.x,y:TITLE_LOGO_BOUNDS.y};for(let y=0;y<224;y++)for(let x=0;x<256;x++)if(p.rgba[(y*256+x)*4+3]>=128&&(x<b.x||y<b.y||x>=b.x+b.width||y>=b.y+b.height))throw Error('Título fora da área nativa');const image=crop(p,b);next.logoTiles=Array.from(importTitleLogo(base,next,image.rgba,image.width,image.height));}else {const minY=g==='photos'?112:0,maxY=g==='photos'?216:g==='stripe'?120:112;for(let y=0;y<224;y++)for(let x=0;x<256;x++)if(p.rgba[(y*256+x)*4+3]>=128&&(y<minY||y>=maxY))throw Error('Camada fora da área nativa: '+g);if(g==='photos'){p.clearMasks=Object.values(TITLE_PHOTO_MASKS);for(let y=0;y<224;y++)for(let x=0;x<256;x++)if(p.rgba[(y*256+x)*4+3]>=128&&!p.clearMasks.some(points=>composerInside(points,x+.5,y+.5)))throw Error('Fotos fora das máscaras nativas');}frames[g]=p;}}
  if(Object.keys(frames).length)next=composeTitleBackground(base,next,frames);for(const g of changed)if(s.elements.some(e=>group(e.role)===g&&e.visible&&e.conversion==='exact')){const frame=renderTitleComposer(s,{onlyGroup:g}),actual=g==='logo'?{...titleLogoPixels(base,next),x:TITLE_LOGO_BOUNDS.x,y:TITLE_LOGO_BOUNDS.y}:titleBackgroundPixels(base,g,next);for(let y=0;y<actual.height;y++)for(let x=0;x<actual.width;x++){const at=((y+actual.y)*256+x+actual.x)*4,j=(y*actual.width+x)*4;if(frame.rgba[at+3]>=128&&[0,1,2].some(c=>frame.rgba[at+c]!==actual.rgba[j+c]))throw Error('Conversão exata indisponível para esta paleta ou tiles compartilhados');}}return next;}
 export function composerBudget(frame,s){const colors=new Set(),tiles=new Set();for(let i=0;i<frame.rgba.length;i+=4)if(frame.rgba[i+3])colors.add((frame.rgba[i]>>3)|((frame.rgba[i+1]>>3)<<5)|((frame.rgba[i+2]>>3)<<10));for(let y=0;y<224;y+=8)for(let x=0;x<256;x+=8){let hash=2166136261,used=false;for(let dy=0;dy<8;dy++)for(let dx=0;dx<8;dx++){const at=((y+dy)*256+x+dx)*4;used||=frame.rgba[at+3]>0;for(let c=0;c<4;c++)hash=Math.imul(hash^frame.rgba[at+c],16777619);}if(used)tiles.add(hash>>>0);}return {colors:colors.size,tiles:tiles.size,bytes:tiles.size*32,visible:s.elements.filter(e=>e.visible&&e.opacity).length};}
+
+// Position and clipping are different concepts. Photos use intentional polygon
+// masks; independent title graphics can use the image alpha without a tight crop.
+export const isTitleGraphic=e=>['logo','stripe','ball'].includes(e.role);
+export function titleAssetBounds(asset){
+ const {width,height,rgba}=composerAssetPixels(asset);let x0=width,y0=height,x1=0,y1=0;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(rgba[(y*width+x)*4+3]){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);}
+ return x1>x0&&y1>y0?{x:x0,y:y0,w:x1-x0,h:y1-y0}:{x:0,y:0,w:width,h:height};
+}
+const fitScale=(v,min,max)=>Math.max(min,Math.min(max,v));
+// Keep the photo polygon (when one exists); use its bounding box as the
+// fitting target. Never stretch a replacement while aspect lock is enabled.
+export function fitTitleLayerReplacement(e,asset,{allowUpscale=false}={}){
+ const {width:w,height:h}=asset,box={x:e.clipX,y:e.clipY,w:e.clipW,h:e.clipH},bounds=titleAssetBounds(asset);
+ // Prefer the full source rectangle. Transparent margins need not force a
+ // reduction if the visible pixels already fit in the target window.
+ const full=w<=box.w&&h<=box.h,visibleFits=bounds.w<=box.w&&bounds.h<=box.h;
+ const b=full||!visibleFits&&!isTitleGraphic(e)?{x:0,y:0,w,h}:bounds;
+ let sx=box.w/b.w,sy=box.h/b.h;
+ if(e.lockAspect){const max=Math.min(8,512/w,448/h,allowUpscale?8:1),min=Math.max(.05,1/w,1/h);sx=sy=fitScale(Math.min(sx,sy),min,max);}
+ else{sx=fitScale(sx,Math.max(.05,1/w),Math.min(8,512/w));sy=fitScale(sy,Math.max(.05,1/h),Math.min(8,448/h));}
+ e.width=Math.max(1,w*sx);e.height=Math.max(1,h*sy);e.scaleX=sx*100;e.scaleY=sy*100;
+ e.x=Math.round(box.x+(box.w-b.w*sx)/2-b.x*sx);e.y=Math.round(box.y+(box.h-b.h*sy)/2-b.y*sy);
+ return e;
+}
+export function fitTitleGraphicClip(e,asset,{expand=false}={}){
+ // Determine bounds with the same transform and sampling as the live renderer.
+ // A user-edited polygon is intentionally preserved unless explicitly reset.
+ const open={...e,maskPoints:null,clipX:0,clipY:0,clipW:256,clipH:224,visible:true,opacity:100};
+ const a=composerAssetPixels(asset);let x0=256,y0=224,x1=0,y1=0;
+ for(let y=0;y<224;y++)for(let x=0;x<256;x++){const src=sourceAt(open,a,x,y);if(src>=0&&(!e.transparent||a.rgba[src+3])){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);}}
+ if(x1<=x0||y1<=y0){x0=0;y0=0;x1=256;y1=224;}
+ if(expand){x0=Math.min(x0,e.clipX);y0=Math.min(y0,e.clipY);x1=Math.min(256,Math.max(x1,e.clipX+e.clipW));y1=Math.min(224,Math.max(y1,e.clipY+e.clipH));}
+ Object.assign(e,{clipX:x0,clipY:y0,clipW:x1-x0,clipH:y1-y0,maskPoints:null});return e;
+}
+export function repairTitleGraphicLayers(model){
+ if(model.prepared)return false;let changed=false;
+ for(const e of model.elements){if(!isTitleGraphic(e)||e.maskPoints||e.locked)continue;const a=model.assets[e.assetKey],before=JSON.stringify(e);
+  if(e.lockAspect&&Math.abs(e.width/a.width-e.height/a.height)>.015)fitTitleLayerReplacement(e,a);
+  fitTitleGraphicClip(e,a,{expand:true});changed||=before!==JSON.stringify(e);
+ }return changed;
+}
