@@ -1,4 +1,5 @@
-import {applyTitleFont} from './deluxe-title-font.mjs';
+import {konamiLzDecompress} from './konami-lz.mjs';
+import {titleGlyphTile,TITLE_FONT_DESCRIPTOR,applyTitleFont} from './deluxe-title-font.mjs';
 import {applyTitleBackground} from './deluxe-title-background.mjs';
 import {applyTitleLogo} from './deluxe-title-logo.mjs';
 export const TITLE_PALETTES=Object.freeze([
@@ -40,4 +41,19 @@ export function applyDeluxeTitleScreen(out,base,value){
  applyTitleBackground(out,base,value);
  applyTitleLogo(out,base,value.logoTiles);
  for(const [at,v]of writes)out[at]=v;return out;
+}
+
+// Credit sprites use the actual ROM font, spacing and edited glyphs. Separate
+// the two rows so a presentation can animate them independently.
+export function titleCreditRows(base,changes={}){
+ const ptr=base[TITLE_FONT_DESCRIPTOR]|base[TITLE_FONT_DESCRIPTOR+1]<<8|base[TITLE_FONT_DESCRIPTOR+2]<<16;
+ const font=konamiLzDecompress(base,((ptr>>>16)&127)*32768+(ptr&32767)).data;
+ return TITLE_TEXT_FIELDS.map(f=>{
+  const original=readTitleText(base,f),text=validateTitleText(changes.texts?.[f.id]??original,f),native=text===original;
+  const records=order(base,f).filter(i=>base[f.pc-2+i*4]!==127&&base[f.pc-2+i*4]<224);
+  const y=112+base[f.pc-2+(records[0]??0)*4]+4;
+  const glyph=char=>Object.hasOwn(inverse,char)?font.slice((inverse[char]-224)*32,(inverse[char]-223)*32):titleGlyphTile(char,changes.fontGlyphs??{});
+  const chars=native?records.map(i=>({char:glyphs[base[f.pc+i*4]],x:signed(base[f.pc-1+i*4]),tile:font.slice((base[f.pc+i*4]-224)*32,(base[f.pc+i*4]-223)*32)})):Array.from(text).map((char,i)=>({char,x:-Math.floor((text.length-1)*8/2)+i*8,tile:char===' '?null:glyph(char)}));
+  return {id:f.id,text:native?chars.map((c,i)=>(i&&c.x-chars[i-1].x>12?' ':'')+(c.char??'')).join(''):text,y,chars};
+ });
 }
