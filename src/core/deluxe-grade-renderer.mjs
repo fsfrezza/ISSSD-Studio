@@ -1,3 +1,4 @@
+import {GRADE_BADGE,gradeParticipantColor,gradeBadgePixels} from './deluxe-grade-participant.mjs';
 import {drawPreviewButtonFooter} from './deluxe-preview-button-footer.mjs';
 import {designFontFamily} from './deluxe-design-fonts.mjs';
 import {deluxeTeamAbbreviation} from './deluxe-team-abbreviation.mjs';
@@ -72,7 +73,7 @@ export function drawGradeDataText(ctx,value,x,y,{size=12,align='left',color}={})
  return true;
 }
 export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getArtwork=()=>null,createTextCanvas=null}={}){
- const p=d.palette,custom=d.layout==='personalizada',grade=d.layout==='grade-destaque',hits=[];
+ const p=d.layout==='grade-destaque'&&model.participant!==undefined?{...d.palette,background:gradeParticipantColor(d.palette.background,model.participant)}:d.palette,custom=d.layout==='personalizada',grade=d.layout==='grade-destaque',hits=[];
  const fillText=grade?crispGradeText(ctx,createTextCanvas):ctx.fillText.bind(ctx);
  // Small bold outline fonts merge at 256 px. Use the regular face, still
  // respecting the chosen family and snapping its coverage to native pixels.
@@ -128,6 +129,10 @@ export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getAr
  // Fixed navigation zones remain available in every layout, even custom.
  control('prevGroup','L ◀',3,5,26,22);control('nextGroup','▶ R',227,5,26,22);
  control('prevTeam','◀',3,185,22,19);control('nextTeam','▶',231,185,22,19);
+ if(grade&&model.participant!==undefined){
+  const {x,y}=GRADE_BADGE;rect(x,y,16,8,p.header);ctx.fillStyle=p.title;
+  gradeBadgePixels(model.participant).forEach((v,i)=>{if(v)ctx.fillRect(x+i%16,y+(i>>4),1,1);});
+ }
  return hits;
 }
 

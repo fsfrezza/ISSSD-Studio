@@ -1,3 +1,4 @@
+import {nativeTitleStyle} from '../src/core/deluxe-title-native-style.mjs';
 import {TITLE_LAYOUTS,TITLE_EFFECTS,titlePresentation,titlePresentationPalette,titleTimeline,titleTrackAt,hasTitlePresentationDraft,animateTitleStripe} from '../src/core/deluxe-title-presentation.mjs';
 import {effectiveDesign} from '../src/core/deluxe-screen-designs.mjs';
 import {designFontFamily} from '../src/core/deluxe-design-fonts.mjs';
@@ -13,9 +14,10 @@ const hex=rgb=>'#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
 const put=(ctx,rgba)=>{const im=ctx.createImageData(256,224);im.data.set(rgba);ctx.putImageData(im,0,0);};
 const canvas=()=>{const c=document.createElement('canvas');c.width=256;c.height=224;return c;};
 export function drawTitleCredits(ctx,base,changes,d,palette,index=null,opacity=1){
- const nativePalette=changes.palettes?.text??readTitlePalettes(base).find(p=>p.id==='text').colors;
+ const nativeStyle=d.layout==='current'&&d.font==='native'&&d.size===100?nativeTitleStyle(base,{titleScreen:changes,titlePresentation:{...d,theme:'original',colors:{...d.colors,...(d.theme!=='original'?{text:palette.text,background:palette.background,shadow:palette.shadow}: {})}}}):null;
+ const nativePalette=nativeStyle?.palettes?.text??changes.palettes?.text??readTitlePalettes(base).find(p=>p.id==='text').colors;
  const override=d.theme!=='original'||d.colors.text!==undefined;
- const rows=titleCreditRows(base,changes);
+ const rows=titleCreditRows(base,changes,nativeStyle?.creditStyle);
  for(const [i,row]of rows.entries()){
   if(index!==null&&index!==i)continue;const {x,y}=d.credits[i],scale=d.size/100;
   ctx.save();ctx.globalAlpha=opacity;ctx.fillStyle=palette.text;
@@ -24,8 +26,8 @@ export function drawTitleCredits(ctx,base,changes,d,palette,index=null,opacity=1
     for(let py=0;py<8;py++)for(let px=0;px<8;px++){
      const v=[0,1,16,17].reduce((n,k,p)=>n|((tile[py*2+k]>>(7-px)&1)<<p),0);if(!v)continue;
      const xx=Math.round(x+(char.x+px)*scale),yy=Math.round(y+(py-4)*scale),w=Math.max(1,Math.round(scale));
-     if(d.shadow){ctx.fillStyle=palette.shadow;ctx.fillRect(xx+1,yy+1,w,w);}
-     ctx.fillStyle=override?palette.text:hex(rgb(nativePalette[v]));ctx.fillRect(xx,yy,w,w);
+     if(d.shadow&&!nativeStyle){ctx.fillStyle=palette.shadow;ctx.fillRect(xx+1,yy+1,w,w);}
+     ctx.fillStyle=override&&!nativeStyle?palette.text:hex(rgb(nativePalette[v]));ctx.fillRect(xx,yy,w,w);
     }
    }
   }else{
@@ -78,7 +80,7 @@ export function installTitlePresentation({host,playHost,getProject,getBase,getMo
   for(const [key,e]of controls){if(e.type==='checkbox')e.checked=d[key];else e.value=d[key];}
   for(const [k,e]of Object.entries(effectFields))e.value=d.effects[k];for(const q of pos)q.e.value=d.credits[q.i][q.k];const palette=titlePreviewPalette(getBase(),p.changes,d);for(const [k,e]of Object.entries(colorFields))e.value=palette[k];
   fit.disabled=!d.image;clear.disabled=!d.image;
-  help.textContent=hasTitlePresentationDraft(p.changes)?'Nova apresentação salva como rascunho. As animações, o novo layout e o tema ainda não são executados pela ROM; a composição nativa permanece disponível.':'Modelo atual: a faixa clássica é simulada na prévia em cores do projeto. O efeito nativo permanece separado da composição.';
+  help.textContent=hasTitlePresentationDraft(p.changes)?'Nova apresentação salva como rascunho. As animações, o novo layout e o tema ainda não são executados pela ROM; a composição nativa permanece disponível.':'Modelo atual: as cores compatíveis dos créditos e do fundo são aplicadas na geração da ROM. O efeito clássico da faixa é preservado.';
   if(imageSrc!==d.image){imageSrc=d.image;image=null;if(d.image){const src=d.image,im=new Image();im.onload=()=>{if(imageSrc===src){image=im;redraw();}};im.src=src;}}
  }
  function drawBackground(ctx,d,palette){ctx.fillStyle=palette.background;ctx.fillRect(0,0,256,224);
@@ -95,7 +97,7 @@ export function installTitlePresentation({host,playHost,getProject,getBase,getMo
    for(const e of model.elements)photoFrame(ctx,d,palette,e);
    // Prepared native frame is opaque; preserve it only for the original theme.
    // Otherwise use the independent layers so the selected backdrop is visible.
-   if(model.prepared&&d.theme==='original'&&!d.image&&!d.colors.background&&!d.colors.border&&!reference)put(ctx,frame.rgba);
+   if(model.prepared&&!hasTitlePresentationDraft(changes)&&!reference)put(ctx,frame.rgba);
    else{const c=canvas();put(c.getContext('2d'),model.prepared?renderTitleComposer(model).rgba:frame.rgba);ctx.drawImage(c,0,0);}
    drawTitleCredits(ctx,base,changes.titleScreen??{},d,palette);return;
   }

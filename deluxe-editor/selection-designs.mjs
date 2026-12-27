@@ -1,3 +1,4 @@
+import {GRADE_PARTICIPANTS} from '../src/core/deluxe-grade-participant.mjs';
 import {renderSelectionDesign,teamSectorRatings,SELECTION_LAYERS} from '../src/core/deluxe-grade-renderer.mjs';
 export {renderSelectionDesign,teamSectorRatings,SELECTION_LAYERS,SECTORS} from '../src/core/deluxe-grade-renderer.mjs';
 import {selectionComposition,selectionLayout,SELECTION_COMPOSITIONS} from './selection-layout.mjs';
@@ -68,6 +69,7 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
  const align=select(custom,'Alinhamento',{left:'Esquerda',center:'Centro',right:'Direita'});
  button(custom,'Restaurar posições',()=>update({positions:{}}));custom.append(make('small','Arraste os elementos ou ajuste suas coordenadas. As setas de navegação permanecem fixas.'));
  const canvas=make('canvas');canvas.width=256;canvas.height=224;canvas.tabIndex=0;canvas.setAttribute('aria-label','Prévia interativa da seleção de equipes');view.append(canvas);
+ const participant=select(view,'Simular jogador ativo',Object.fromEntries(GRADE_PARTICIPANTS.map((label,i)=>[i,label])));
  const unlocked=check(view,'Simular desbloqueio do grupo secreto');unlocked.parentElement.hidden=!getProject().changes.structure?.secret;
  const nav=make('div');nav.className='selection-design-nav';view.append(nav);
  const actions={prevGroup:'L · Grupo anterior',nextGroup:'R · Próximo grupo',prevTeam:'← Equipe anterior',nextTeam:'→ Próxima equipe'};
@@ -106,7 +108,7 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
   let group=g.find(v=>v.teams.some(t=>t.projectSlot===slot));if(!group){group=g[0];slot=group?.teams[0].projectSlot??null;}
   if(!group){ctx.clearRect(0,0,256,224);hits=[];live.textContent='Nenhum grupo disponível.';return;}
   const team=group.teams.find(t=>t.projectSlot===slot);let ratings;try{ratings=teamSectorRatings(getPlayers(slot));}catch{ratings={gk:null,df:null,mf:null,fw:null};}
-  hits=renderSelectionDesign(ctx,{group,team,ratings,footer:'A: CONFIRMAR  B: CANCELAR'},d,{image,artwork:artwork(team,d),getArtwork:t=>artwork(t,d,'grid',t.projectSlot===team.projectSlot),createTextCanvas:(w,h)=>{const c=make('canvas');c.width=w;c.height=h;return c;}});
+  hits=renderSelectionDesign(ctx,{group,team,ratings,participant:Number(participant.value),footer:'A: CONFIRMAR  B: CANCELAR'},d,{image,artwork:artwork(team,d),getArtwork:t=>artwork(t,d,'grid',t.projectSlot===team.projectSlot),createTextCanvas:(w,h)=>{const c=make('canvas');c.width=w;c.height=h;return c;}});
   live.textContent=group.name+' · '+team.name+' ('+(group.teams.indexOf(team)+1)+'/'+group.teams.length+')';
  }
  function position(){return {...SELECTION_LAYERS[layer.value],...current().positions[layer.value]};}
@@ -118,6 +120,7 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
   applyGrade.hidden=!grade;gradeFeedback.hidden=!grade;applyGrade.disabled=applyingGrade;applyGrade.textContent=applyingGrade?'Verificando ROM…':gradeApplied&&!gradeError?'Reaplicar na ROM':'Implementar na ROM (experimental)';
   if(!applyingGrade)gradeMessage(gradeError?'error':gradeApplied?'success':'pending',gradeError??(gradeApplied?'✓ Grade completa: implementação experimental preparada no projeto. Clique em Gerar ROM para testar.':'Ainda não aplicada à ROM. Clique em Implementar na ROM.'));
   romNote.textContent=grade?(gradeApplied?'Grade horizontal com siglas preparada. ':'')+'ROM experimental: composição completa, identidade, navegação, textos, fonte instalada e cores convertidos para a resolução e paletas do SNES. Valide no emulador.':'Rascunho salvo no projeto; este layout ainda não é gravado na ROM.';
+  participant.parentElement.hidden=d.layout!=='grade-destaque';
   const gradeIdentity=d.layout==='grade-destaque';
   identity.parentElement.hidden=gradeIdentity;composition.parentElement.hidden=!gradeIdentity;composition.value=d.gradeComposition??'crest-flag';flagSource.parentElement.hidden=!gradeIdentity||d.gradeComposition==='crest-crest';flagSource.value=d.gradeFlagSource??'reference';
   for(const option of identity.children){if(option.value==='flag')option.textContent=gradeIdentity?'Bandeira (nesta tela)':'Bandeira (ou escudo disponível)';if(option.value==='crest')option.textContent=gradeIdentity?'Escudo (se disponível)':'Escudo (ou bandeira disponível)';}
@@ -132,7 +135,7 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
  composition.onchange=()=>{gradeError=null;update({gradeComposition:composition.value});};
  font.onchange=()=>update({font:font.value});size.oninput=()=>update({size:Number(size.value)});shadow.onchange=()=>update({shadow:shadow.checked});fit.onchange=()=>update({fit:fit.value});
  for(const [k,e] of Object.entries(colorInputs))e.oninput=()=>update({colors:{...current().colors,[k]:e.value}});
- unlocked.onchange=draw;layer.onchange=syncPosition;align.onchange=()=>move({align:align.value});
+ participant.onchange=draw;unlocked.onchange=draw;layer.onchange=syncPosition;align.onchange=()=>move({align:align.value});
  for(const [k,e] of Object.entries(coords))e.onchange=()=>{if(e.value!=='')move({[k]:clamp(Math.round(Number(e.value)),Number(e.min),Number(e.max))});};
  upload.onchange=async()=>{const file=upload.files[0],p=getProject();if(!file)return;try{const img=await createImageBitmap(file),c=make('canvas');const r=Math.min(1,256/img.width,224/img.height);c.width=Math.max(1,Math.round(img.width*r));c.height=Math.max(1,Math.round(img.height*r));c.getContext('2d').drawImage(img,0,0,c.width,c.height);img.close();if(p===getProject()&&card.isConnected)update({image:c.toDataURL('image/png')});}catch(e){onStatus('Imagem não importada: '+e.message);}finally{upload.value='';}};
  const point=e=>{const b=canvas.getBoundingClientRect();return {x:(e.clientX-b.left)*256/b.width,y:(e.clientY-b.top)*224/b.height};};

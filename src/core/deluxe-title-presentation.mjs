@@ -33,7 +33,8 @@ export function titlePresentationPalette(changes,d,nativeBackground='#f7ffff',na
 }
 export function hasTitlePresentationDraft(changes){
  const d=changes?.titlePresentation;if(!d)return false;
- return d.layout!=='current'||d.theme!=='original'||Object.keys(d.colors).length>0||d.font!=='native'||d.size!==100||d.shadow||d.image!==null||d.speed!==100||d.hold!==1200||!d.skip||JSON.stringify(d.credits)!==JSON.stringify(TITLE_PRESENTATION_DEFAULT.credits)||Object.entries(d.effects).some(([k,v])=>v!==TITLE_PRESENTATION_DEFAULT.effects[k]);
+ const p=titlePresentationPalette(changes,d),borderRequested=d.theme!=='original'||Object.hasOwn(d.colors,'border');
+ return d.layout!=='current'||d.font!=='native'||d.size!==100||d.image!==null||d.speed!==100||d.hold!==1200||!d.skip||borderRequested&&p.border.toLowerCase()!==p.background.toLowerCase()||JSON.stringify(d.credits)!==JSON.stringify(TITLE_PRESENTATION_DEFAULT.credits)||Object.entries(d.effects).some(([k,v])=>v!==TITLE_PRESENTATION_DEFAULT.effects[k]);
 }
 const photoIndex=e=>/^photo[1-5]$/.test(e.role)?Number(e.role.slice(5))-1:-1;
 function fitPhoto(e,a,x,y,w,h){

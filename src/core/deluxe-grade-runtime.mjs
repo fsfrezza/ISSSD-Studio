@@ -1,6 +1,7 @@
 import {activeMenuScenes,menuFrames,menuNavigation} from './deluxe-menu-design-frames.mjs';
 import {deluxeGroupView} from './deluxe-team-identity.mjs';
 import {effectiveDesign} from './deluxe-screen-designs.mjs';
+import {GRADE_BADGE,GRADE_PARTICIPANTS,gradeParticipantColor,gradeBadgeTiles} from './deluxe-grade-participant.mjs';
 import {gradeFrames,GRADE_TILE_SLOTS} from './deluxe-grade-scene.mjs';
 const w=n=>[n&255,n>>8&255],l=n=>[...w(n),n>>16&255],cpu=p=>0x800000|((p>>15)<<16)|0x8000|(p&32767);
 class Code{constructor(){this.b=[];this.labels={};this.refs=[];}put(...b){this.b.push(...b);return this;}label(n){this.labels[n]=this.b.length;return this;}branch(op,n){if(op!==0x80)this.put(({0xd0:0xf0,0xf0:0xd0,0x90:0xb0,0xb0:0x90})[op],3);this.put(0x82);this.refs.push([this.b.length,n]);return this.put(0,0);}finish(){for(const[at,n]of this.refs){const d=this.labels[n]-at-2;this.b[at]=d&255;this.b[at+1]=d>>8&255;}return Uint8Array.from(this.b);}}
@@ -13,11 +14,11 @@ export const GRADE_SRAM_SIZE=5; // 32 KiB, 24 KiB of temporary graphics after ex
 export const GRADE_ENTRY_TASK=0xacbc;
 export const GRADE_NAVIGATION_TASKS=Object.freeze([0xacc4,0xae30,0xad13,0xad1c,0xabe1,0xabfb,0xac04,0xac0d,0xacaa,0xacb3,0xacbc,0xad8d,0xadeb,0xadf1,0x86dd]);
 const active=0x7e1f16,ptr=0x7e1f12,bank=0x7e1f14,shown=0x7e1f10,page=0x7e1f18,target=0x7e1f1a,offset=0x7e1f1c,limit=0x7e1f1e,stop=0x7e1f20,dest=0x7e1f22,magic=0x5347;
-const startRecord=12,owner=0x7e1f24,pending=0x7e1f26;
+const startRecord=12,owner=0x7e1f24,pending=0x7e1f26,shownPlayer=0x7e1f28,wantedPlayer=0x7e1f2a,forcePlayer=0x7e1f2c,playerColor=0x7e1f2e;
 // Co-locate tiles shared across teams, so whole contiguous DMA runs can
 // be reused from ROM. Flip-normalization keeps physically identical tiles
 // identical even if their first occurrence in the screen used another flip.
-export function prepareGradePages(frames,families=[]){
+export function prepareGradePages(frames,families=[],gradeCount=0){
  const reverse=Uint8Array.from({length:256},(_,v)=>{let n=0;for(let i=0;i<8;i++)n=(n<<1)|(v>>i&1);return n;});
  const keys=new Map(),frequency=new Map(),familyFrequency=new Map(),slotMap=new Map(GRADE_TILE_SLOTS.map((slot,i)=>[slot,i]));
  const all=frames.map((f,frameIndex)=>{
@@ -34,7 +35,7 @@ export function prepareGradePages(frames,families=[]){
   return {f,tiles,family};
  });
  const total=all.filter(Boolean).length,common=[...frequency.values()].filter(n=>n===total).length;
- return {common,frames:all.map(row=>{
+ return {common,frames:all.map((row,frameIndex)=>{
   if(!row)return null;const {f,tiles,family}=row,local=familyFrequency.get(family);
   // Global common tiles must remain identical on both VRAM pages. Then
   // cluster the common tiles of each menu/group, making their DMA blocks
@@ -43,6 +44,11 @@ export function prepareGradePages(frames,families=[]){
   const index=new Map(sorted.map((t,i)=>[t.i,i])),map=f.tilemap.slice(0,1792),bytes=new Uint8Array(sorted.length*32);
   sorted.forEach((t,i)=>bytes.set(keys.get(t.key),i*32));
   for(let j=0;j<map.length;j+=2){const v=map[j]|map[j+1]<<8,old=slotMap.get(v&1023);if(old===undefined||!index.has(old))throw Error('Grade: tile inválido');const n=((v&0xfc00)^tiles[old].flip)|index.get(old);map[j]=n&255;map[j+1]=n>>8;}
+  if(frameIndex<gradeCount){
+   if(sorted.length>GRADE_BADGE.tile)throw Error('Grade: não há tiles disponíveis para identificar o jogador.');
+   const cell=(GRADE_BADGE.y/8*32+GRADE_BADGE.x/8)*2;
+   map.set([...w(GRADE_BADGE.tile),...w(GRADE_BADGE.tile+1)],cell);
+  }
   return {map,bytes,count:sorted.length,palette:f.palette};
  })};
 }
@@ -129,10 +135,18 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  const families=[];
  if(gradeActive)deluxeGroupView(base,project).forEach((g,i)=>g.teams.forEach(t=>{families[t.projectSlot]=i+10;}));
  for(const m of menus)for(let i=0;i<m.count;i++)families[m.offset+i]=m.owner;
- const prepared=prepareGradePages(raw,families),frames=prepared.frames;
+ const prepared=prepareGradePages(raw,families,gradeCount),frames=prepared.frames;
  let state,chunk;for(const n of [8,4,2,1]){try{state=allocateScene(input,frames,n);chunk=n;break;}catch(e){if(n===1||!/espaço de ROM/.test(e.message))throw e;}}
  const commonChunks=Math.floor(prepared.common/chunk),commonOffset=startRecord+commonChunks*4,commonWords=commonChunks*chunk*16;
  const {out,alloc,tableAt}=state;const zeroAt=alloc(Uint8Array.of(0,0));
+ const hex555=s=>[1,3,5].reduce((n,at,i)=>n|(Math.round(parseInt(s.slice(at,at+2),16)*31/255)<<(i*5)),0);
+ let badgeAt,colorAt;
+ if(gradeActive){
+  const p=effectiveDesign(project.changes,'05').palette,first=raw.find(Boolean).palette;
+  const paletteIndex=color=>{const value=hex555(color);for(let i=1;i<16;i++)if((first[i*2]|first[i*2+1]<<8)===value)return i;return 1;};
+  badgeAt=alloc(Uint8Array.from(GRADE_PARTICIPANTS.flatMap((_,i)=>Array.from(gradeBadgeTiles(i,paletteIndex(p.header),paletteIndex(p.title))))));
+  colorAt=alloc(Uint8Array.from(GRADE_PARTICIPANTS.flatMap((_,i)=>w(hex555(gradeParticipantColor(p.background,i))))));
+ }
  out[0x7fd6]=out[0x7fd6]===2?2:1;out[0x7fd8]=Math.max(out[0x7fd8],GRADE_SRAM_SIZE);
  const c=new Code(),lda=a=>c.put(0xaf,...l(a)),sta=a=>c.put(0x8f,...l(a)),set=(a,v)=>c.put(0xa9,...w(v),0x8f,...l(a)),cmp=v=>c.put(0xc9,...w(v));
  const reg8=(a,v)=>c.put(0xe2,0x20,0xa9,v,0x8f,...l(a),0xc2,0x20);
@@ -224,8 +238,38 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  c.label('mapTransfer');set(0x004300,0x1801);c.put(0xa0,0,0);source(1792);
  set(0x004300,0x2200);reg8(0x002121,0);c.put(0xa0,4,0);source(256);
  lda(page);c.put(0x49,1,0);sta(page);lda(target);sta(shown);set(target,0xffff);
+ if(gradeActive){set(shownPlayer,0xffff);set(forcePlayer,1);}
 
  c.label('display');lda(shown);cmp(0xffff);c.branch(0xf0,'end');
+ if(gradeActive){
+  lda(owner);cmp(5);c.branch(0xd0,'playerDone');
+  // The ordinal belongs to the tournament/league, not to the alternating ports.
+  lda(0x7e1520);c.put(0x29,2,0).branch(0xd0,'multiPlayer');
+  lda(0x7e1522);c.put(0x29,1,0).branch(0xf0,'playerReady');
+  // The native controller pointer identifies a human second controller.
+  lda(0x7e1540);cmp(0x141c);c.branch(0xf0,'secondHuman');
+  c.put(0xa9,8,0).branch(0x80,'playerReady');
+  c.label('secondHuman').put(0xa9,1,0).branch(0x80,'playerReady');
+  c.label('multiPlayer');lda(0x7e167e);cmp(8);c.branch(0x90,'playerReady');c.put(0xa9,0,0);
+  c.label('playerReady');sta(wantedPlayer);c.put(0xcf,...l(shownPlayer)).branch(0xf0,'playerDone');
+  lda(forcePlayer);cmp(1);c.branch(0xf0,'playerUpdate');vblankGuard('player',245,'playerDone');
+  c.label('playerUpdate');reg8(0x002115,0x80);
+  lda(page);cmp(0);c.branch(0xf0,'badgeA');set(0x002116,GRADE_PAGES[1].tiles+GRADE_BADGE.tile*16);c.branch(0x80,'badgeDMA');
+  c.label('badgeA');set(0x002116,GRADE_PAGES[0].tiles+GRADE_BADGE.tile*16);
+  c.label('badgeDMA');set(0x004300,0x1801);lda(wantedPlayer);
+  for(let i=0;i<6;i++)c.put(0x0a);
+  c.put(0x18,0x69,...w(badgeAt&65535));sta(0x004302);reg8(0x004304,badgeAt>>16);set(0x004305,64);dma();
+  lda(wantedPlayer);c.put(0x0a,0xaa,0xbf,...l(colorAt));sta(playerColor);
+  // CGRAM index 0 is transparent/backdrop; index 1 is the configured
+  // background in all grade palettes. The remaining artwork colors stay intact.
+  for(let i=0;i<8;i++){
+   reg8(0x002121,i*16);lda(playerColor);c.put(0xe2,0x20);
+   for(let j=0;j<4;j++)c.put(0x8f,...l(0x002122),0xeb);
+   c.put(0xc2,0x20);
+  }
+  lda(wantedPlayer);sta(shownPlayer);set(forcePlayer,0);
+  c.label('playerDone');
+ }
  lda(page);cmp(0);c.branch(0xf0,'pageA');reg8(0x002107,0x1c);reg8(0x00210b,5);c.branch(0x80,'regs');
  c.label('pageA');reg8(0x002107,0x18);reg8(0x00210b,2);
  c.label('regs');for(const [r,v] of [[0x2105,1],[0x2106,0],[0x212c,1],[0x212d,0],[0x212e,0],[0x212f,0],[0x2130,0],[0x2131,0],[0x210d,0],[0x210d,0],[0x210e,0],[0x210e,0]])reg8(r,v);

@@ -1,5 +1,5 @@
 import {konamiLzDecompress} from './konami-lz.mjs';
-import {titleGlyphTile,TITLE_FONT_DESCRIPTOR,applyTitleFont} from './deluxe-title-font.mjs';
+import {titleGlyphTile,TITLE_FONT_DESCRIPTOR,applyTitleFont,styleTitleCreditTile} from './deluxe-title-font.mjs';
 import {applyTitleBackground} from './deluxe-title-background.mjs';
 import {applyTitleLogo} from './deluxe-title-logo.mjs';
 export const TITLE_PALETTES=Object.freeze([
@@ -19,14 +19,14 @@ export function validateTitleText(value,f){
  if(text.length>32)throw Error(f.label+': texto largo demais');return text;
 }
 export function readTitlePalettes(base){return TITLE_PALETTES.map(p=>({...p,colors:Array.from({length:16},(_,i)=>base[p.pc+i*2]|base[p.pc+i*2+1]<<8)}));}
-export function applyDeluxeTitleScreen(out,base,value){
+export function applyDeluxeTitleScreen(out,base,value,style){
  if(value===undefined)return out;
  const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
  if(!object(value)||Object.keys(value).some(k=>!['texts','palettes','logoTiles','backgroundTiles','photoTiles','fontGlyphs','map0','map1','photoBorder'].includes(k))||value.photoBorder!==undefined&&typeof value.photoBorder!=='boolean')throw Error('Tela inicial: seção inválida');
  const texts=value.texts??{},palettes=value.palettes??{},writes=[];
  if(!object(texts)||!object(palettes))throw Error('Tela inicial: dados inválidos');
  const custom=value.fontGlyphs??{};if(!object(custom)||Object.keys(custom).length>64)throw Error('Fonte: dados inválidos');for(const [c,rows]of Object.entries(custom))if([...c].length!==1||!Array.isArray(rows)||rows.length!==8||rows.some(v=>!Number.isInteger(v)||v<0||v>255))throw Error('Fonte: glifo inválido');
- const active=TITLE_TEXT_FIELDS.map(f=>validateTitleText(texts[f.id]??readTitleText(base,f),f));const fontMap=applyTitleFont(out,base,active,inverse,custom);
+ const active=TITLE_TEXT_FIELDS.map(f=>validateTitleText(texts[f.id]??readTitleText(base,f),f));const fontMap=applyTitleFont(out,base,active,inverse,custom,style);
  for(const [id,v]of Object.entries(texts)){
   const f=TITLE_TEXT_FIELDS.find(f=>f.id===id);if(!f)throw Error('Texto inicial desconhecido');const text=validateTitleText(v,f);if(text===readTitleText(base,f)&&!active.some(t=>[...t].some(c=>c!==' '&&!Object.hasOwn(inverse,c))))continue;
   const rows=order(base,f),visible=rows.find(i=>base[f.pc-2+i*4]!==127&&base[f.pc-2+i*4]<224),y=base[f.pc-2+(visible??rows[0])*4],width=Math.max(0,(text.length-1)*8),left=-Math.floor(width/2);let used=0;
@@ -45,7 +45,7 @@ export function applyDeluxeTitleScreen(out,base,value){
 
 // Credit sprites use the actual ROM font, spacing and edited glyphs. Separate
 // the two rows so a presentation can animate them independently.
-export function titleCreditRows(base,changes={}){
+export function titleCreditRows(base,changes={},style){
  const ptr=base[TITLE_FONT_DESCRIPTOR]|base[TITLE_FONT_DESCRIPTOR+1]<<8|base[TITLE_FONT_DESCRIPTOR+2]<<16;
  const font=konamiLzDecompress(base,((ptr>>>16)&127)*32768+(ptr&32767)).data;
  return TITLE_TEXT_FIELDS.map(f=>{
@@ -54,6 +54,7 @@ export function titleCreditRows(base,changes={}){
   const y=112+base[f.pc-2+(records[0]??0)*4]+4;
   const glyph=char=>Object.hasOwn(inverse,char)?font.slice((inverse[char]-224)*32,(inverse[char]-223)*32):titleGlyphTile(char,changes.fontGlyphs??{});
   const chars=native?records.map(i=>({char:glyphs[base[f.pc+i*4]],x:signed(base[f.pc-1+i*4]),tile:font.slice((base[f.pc+i*4]-224)*32,(base[f.pc+i*4]-223)*32)})):Array.from(text).map((char,i)=>({char,x:-Math.floor((text.length-1)*8/2)+i*8,tile:char===' '?null:glyph(char)}));
+  if(style?.foreground||style?.shadow)for(const char of chars)if(char.tile)char.tile=styleTitleCreditTile(char.tile,style);
   return {id:f.id,text:native?chars.map((c,i)=>(i&&c.x-chars[i-1].x>12?' ':'')+(c.char??'')).join(''):text,y,chars};
  });
 }

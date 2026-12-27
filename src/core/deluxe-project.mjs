@@ -1,3 +1,4 @@
+import {nativeTitleCompositionSettings,nativeTitleCreditStyle} from './deluxe-title-native-style.mjs';
 import {validateTitlePresentation} from './deluxe-title-presentation.mjs';
 import {activeMenuScenes} from './deluxe-menu-design-frames.mjs';
 import {migrateScreenAdjustments,screenAdjustmentEnabled} from './deluxe-screen-adjustments.mjs';
@@ -113,7 +114,7 @@ export async function buildDeluxeProject(file,project,options){
   if(screenAdjustmentEnabled(changes,'prematchCursors'))applyDeluxePrematchCursors(out,rom);
   applyDeluxeSounds(out,rom,changes.sounds);
   applyDeluxeMatchTexts(out,rom,changes);
-  applyDeluxeTitleScreen(out,rom,changes.titleScreen);
+  applyDeluxeTitleScreen(out,rom,nativeTitleCompositionSettings(rom,changes),nativeTitleCreditStyle(rom,changes));
   if(Object.hasOwn(changes,'internalTitle')){
     if(typeof changes.internalTitle!=='string')throw new TypeError('Título deve ser string');
     out.set(encodeInternalRomTitle(changes.internalTitle),0x7fc0);

@@ -98,3 +98,26 @@ test('Per-photo border styles survive layouts and compile to the native title pa
  assert.equal(JSON.stringify(native),before);
  for(const smooth of ['none','light','high']){const p=await createDeluxeProject(file),m=structuredClone(native);for(const e of m.elements.filter(e=>e.role.startsWith('photo')))e.photoStyle={smooth,width:1,color:'#ffffff'};p.changes.titleScreen=prepareTitleComposer(base,{photoBorder:true},m);assert.equal(p.changes.titleScreen.photoBorder,undefined);assert.equal(p.changes.titleScreen.photoTiles.length,14848);assert.notDeepEqual((await buildDeluxeProject(file,p)).rom,file);}
 });
+
+test('Native title background, credit colors and pixel shadows compile; original animation and PRESS START tiles are preserved', {skip:!fixture},async()=>{
+ const {nativeTitleStyle}=await import('../src/core/deluxe-title-native-style.mjs');
+ const {konamiLzDecompress}=await import('../src/core/konami-lz.mjs');
+ const {TITLE_FONT_DESCRIPTOR}=await import('../src/core/deluxe-title-font.mjs');
+ const {readTitlePalettes}=await import('../src/core/deluxe-title-screen.mjs');
+ const file=new Uint8Array(fs.readFileSync(fixture)),base=splitRom(file).rom,p=await createDeluxeProject(file);
+ p.changes.titlePresentation={...titlePresentation({}),colors:{background:'#ffffff',border:'#ffffff',text:'#ffd500',shadow:'#297031'},shadow:true};
+ assert.equal(hasTitlePresentationDraft(p.changes),false);
+ const style=nativeTitleStyle(base,p.changes);
+ const source=readTitlePalettes(base),out=splitRom((await buildDeluxeProject(file,p)).rom).rom;
+ const actual=readTitlePalettes(out);
+ assert.equal(actual.find(q=>q.id==='stripe').colors[0],32767);
+ assert.deepEqual(actual.find(q=>q.id==='stripe').colors.slice(1),source.find(q=>q.id==='stripe').colors.slice(1));
+ assert.deepEqual(actual.find(q=>q.id==='text').colors,style.palettes.text);
+ const font=b=>{const at=TITLE_FONT_DESCRIPTOR,a=b[at]|b[at+1]<<8|b[at+2]<<16;return konamiLzDecompress(b,((a>>>16)&127)*32768+(a&32767)).data;};
+ const before=font(base),after=font(out);
+ assert.notDeepEqual(before.slice(0,32),after.slice(0,32));
+ assert.deepEqual(before.slice(20*32,28*32),after.slice(20*32,28*32));
+ const values=new Set();for(let y=0;y<8;y++)for(let x=0;x<8;x++)values.add([0,1,16,17].reduce((n,k,i)=>n|((after[y*2+k]>>(7-x)&1)<<i),0));
+ assert.deepEqual([...values].sort(),[0,1,2]);
+ p.changes.titlePresentation.effects.photos='fade';assert.equal(hasTitlePresentationDraft(p.changes),true);
+});
