@@ -1,3 +1,5 @@
+import {drawNativeVerticalPreview,drawNativeStatisticsPreview} from './deluxe-native-hud-preview.mjs';
+import {hudSkinEnabled} from './deluxe-hud-skin.mjs';
 import {hudOptions,scoreboardClock} from './deluxe-hud-options.mjs';
 import {matchPreviewTeams} from './deluxe-match-screen-designs.mjs';
 import {MATCH_STATISTICS_FIELDS} from './match-statistics-fields.mjs';
@@ -12,7 +14,7 @@ export function matchHudModel(id,project,selected=0,sim={}){
  const tags=team.ids.map((slot,i)=>deluxeTeamAbbreviation({name:team.names[i],abbreviation:explicitTeamAbbreviation(changes,slot)}));
  const adjustment=k=>screenAdjustmentState(changes,k).draft;
  const nativeTags=team.names.map(name=>String(name).toUpperCase());
- const m={id,home,away,teamIds:team.ids,tags,nativeTags,selected,items:[],layers:[],sim,largeFlags:!original&&adjustment('introFlags'),shortNames:!original&&adjustment(id==='scoreboard'?'teamAbbreviations':'statisticsLayout'),extraTime:!original&&adjustment('extraTimeLabels'),labels};
+ const m={nativeHudSkin:hudSkinEnabled(changes),nativeStatistics:!!changes.structure?.teams?.length&&adjustment('statisticsLayout'),id,home,away,teamIds:team.ids,tags,nativeTags,selected,items:[],layers:[],sim,largeFlags:!original&&adjustment('introFlags'),shortNames:!original&&adjustment(id==='scoreboard'?'teamAbbreviations':'statisticsLayout'),extraTime:!original&&adjustment('extraTimeLabels'),labels};
  const add=(id,text,x,y,size=11,extra={})=>m.layers.push({id,text:String(text),x,y,size,align:'center',...extra});
  if(id==='match-intro'){
   m.items=['Apresentação'];add('team1',home,64,124,15);add('versus','×',128,78,20);add('team2',away,192,124,15);
@@ -61,6 +63,7 @@ export function drawMatchHud(ctx,id,m,d,box,label){
   if(l==='original'||!m.scoreCleanImage)return;
   ctx.drawImage(m.scoreCleanImage,0,0,116,34,0,0,116,34);
   ctx.drawImage(m.scoreCleanImage,196,0,60,31,196,0,60,31);
+  if(m.nativeHudSkin&&l==='vertical'){drawNativeVerticalPreview(ctx,m,d,flag);return;}
   const o=hudOptions(d.hud),tags=m.shortNames?m.tags:m.nativeTags,stacked=l==='vertical';
   const showFlags=o.identity==='flag'||o.identity==='crest'||o.identity==='auto'&&l!=='compacto';
   const bg=o.backgroundOpacity/100,data=o.dataOpacity/100;
@@ -104,6 +107,7 @@ export function drawMatchHud(ctx,id,m,d,box,label){
   put('period',207,showPhase?22:17,16,showPhase?13:17,8);put('clock',234,showPhase?22:17,37,showPhase?14:21,10);ctx.globalAlpha=1;return;
  }
  if(id==='match-statistics'&&l==='original'){if(m.statsOriginalImage)ctx.drawImage(m.statsOriginalImage,0,0,256,224);return;}
+ if(id==='match-statistics'&&l==='tabela'&&m.nativeStatistics&&m.selected!==3&&m.statsOriginalImage&&drawNativeStatisticsPreview(ctx,m,d))return;
  // End-of-half / end-of-match statistics. No in-game overlay or fake possession statistic.
  card(8,7,240,27,p.header);put('title',128,20,230,24,14);
  card(8,39,240,36);flag(0,21,51,20,13);flag(1,235,51,20,13);

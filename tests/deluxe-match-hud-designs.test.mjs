@@ -16,7 +16,7 @@ test('handicap retains six native animated faces and prematch always has a cente
 test('stadium panel separates the measurements; announcement uses symmetrical panel edges',()=>{
  const changes={stadiumUnits:'meters',screenDesigns:{'08':{...screenDesign({},'08'),layout:'painel-lateral'},'09':{...screenDesign({},'09'),layout:'ficha'}}};
  const a=mock();renderDesign(a.ctx,'08',designModel('08',{changes},0),effectiveDesign(changes,'08'));assert.ok(a.texts.some(([t])=>t==='108 m'));assert.ok(a.texts.some(([t])=>t==='75 m'));
- const b=mock();renderDesign(b.ctx,'09',designModel('09',{changes},0),effectiveDesign(changes,'09'));assert.ok(b.rects.some(r=>r[0]===8&&r[1]===135&&r[2]===118));assert.ok(b.rects.some(r=>r[0]===130&&r[1]===135&&r[2]===118));
+ const b=mock();renderDesign(b.ctx,'09',designModel('09',{changes},0),effectiveDesign(changes,'09'));assert.ok(b.rects.some(r=>r[0]===8&&r[1]===136&&r[2]===118));assert.ok(b.rects.some(r=>r[0]===130&&r[1]===136&&r[2]===118));
 });
 test('new HUD previews preserve real labels, explicit team aliases, score, time, all seven stat rows and period history',()=>{
  const c={matchStatistics:{shots:'CHUTES',ownGoal:'GOL CONTRA'},teamAbbreviations:{30:'BRZ',2:'ENG'},screenAdjustments:{teamAbbreviations:{enabled:false,draft:true},introFlags:{enabled:false,draft:true},statisticsLayout:{enabled:false,draft:true},extraTimeLabels:{enabled:false,draft:true}}};
@@ -39,10 +39,10 @@ test('all HUD modes, themes, simulations and custom layers render and serialize'
  validateScreenDesigns(JSON.parse(JSON.stringify(c.screenDesigns)));assert.ok(hasMatchDesignDraft(c));
  const html=readFileSync(new URL('../deluxe-editor/index.html',import.meta.url),'utf8');for(const id of MATCH_HUD_DESIGNS)assert.ok(html.includes('id="design'+id+'"'));
 });
-test('new HUD layout drafts are saved without silently modifying the generated ROM',{skip:!process.env.ISSSD_DELUXE_ROM},async()=>{
+test('new HUD layout drafts persist, with the independent native clock adapter applied',{skip:!process.env.ISSSD_DELUXE_ROM},async()=>{
  const rom=new Uint8Array(readFileSync(process.env.ISSSD_DELUXE_ROM)),p=await createDeluxeProject(rom),before=await buildDeluxeProject(rom,p);
  for(const id of MATCH_HUD_DESIGNS)writeScreenDesign(p.changes,id,{...screenDesign({},id),layout:DESIGN_SCREENS[id].layouts[0]});
- const reloaded=JSON.parse(JSON.stringify(p));assert.ok(hasMatchDesignDraft(reloaded.changes));assert.deepEqual((await buildDeluxeProject(rom,reloaded)).rom,before.rom);
+ const reloaded=JSON.parse(JSON.stringify(p));assert.ok(hasMatchDesignDraft(reloaded.changes));const built=await buildDeluxeProject(rom,reloaded);assert.equal(built.liveClockApplied,true);assert.notEqual(Buffer.compare(built.rom,before.rom),0);assert.ok(hasMatchDesignDraft(reloaded.changes));
 });
 
 test('scoreboard alternatives keep original HUD zones and migrate old layouts',()=>{

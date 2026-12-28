@@ -36,8 +36,9 @@ export const MATCH_DESIGN_SCREENS=Object.freeze({'06':'handicap','07':'pre-match
 export const MATCH_HUD_DESIGNS=Object.freeze(['match-intro','scoreboard','match-statistics']);
 export const isMatchDesign=id=>Object.hasOwn(MATCH_DESIGN_SCREENS,id)||MATCH_HUD_DESIGNS.includes(id);
 export const SHARED_NATIVE_DESIGNS=['01','02',...Object.keys(MATCH_DESIGN_SCREENS)];
+export const isImplementedMatchDesign=(id,layout)=>['06','07','08','09'].includes(id)&&DESIGN_SCREENS[id].layouts.includes(layout);
 export const pendingMatchDesigns=changes=>[...Object.keys(MATCH_DESIGN_SCREENS),...MATCH_HUD_DESIGNS].filter(id=>{
- const d=screenDesign(changes,id);return isExperimentalScreenLayout(id,d.layout)||d.layout!=='original'&&(id==='scoreboard'&&(Object.keys(HUD_DEFAULTS).some(k=>d.hud[k]!==HUD_DEFAULTS[k])||!!changes?.screenDesigns?.scoreboard?.hud&&d.hud.phaseVisibility==='show')||id==='match-intro'&&d.introIdentity==='crest');
+ const d=screenDesign(changes,id);return !isImplementedMatchDesign(id,d.layout)&&isExperimentalScreenLayout(id,d.layout)||d.layout!=='original'&&(id==='scoreboard'&&(Object.keys(HUD_DEFAULTS).some(k=>d.hud[k]!==HUD_DEFAULTS[k])||!!changes?.screenDesigns?.scoreboard?.hud&&d.hud.phaseVisibility==='show')||id==='match-intro'&&d.introIdentity==='crest');
 });
 export const hasMatchDesignDraft=changes=>pendingMatchDesigns(changes).length>0;
 export const MENU_NATIVE_LAYOUTS=['original','optimized'];

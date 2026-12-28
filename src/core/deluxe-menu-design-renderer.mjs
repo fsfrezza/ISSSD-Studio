@@ -65,7 +65,7 @@ export function renderDesign(ctx,id,model,d,image){
  function label(layer,max=240,maxH=Infinity){
   let q=custom?{...layer,...d.positions[layer.id]}:layer;
   if(custom&&id==='scoreboard'){const right=['clock','period','phase'].includes(q.id),lo=right?198:4,hi=right?254:112;max=Math.min(max,hi-lo);const half=max/2;q={...q,align:'center',x:Math.max(lo+half,Math.min(hi-half,q.x)),y:q.id==='phase'?Math.max(8,Math.min(11,q.y)):right&&hudOptions(d.hud).phaseVisibility==='show'?Math.max(21,Math.min(23,q.y)):Math.max(11,Math.min(23,q.y)),size:q.size};maxH=Math.min(maxH,20);}
-  if(q.condition!==undefined){const bounds=drawConditionFaces(ctx,q.x,q.y,Math.min(max,custom?Math.max(48,q.size*9.6):96),Math.min(maxH,custom?q.size*2:24),q.condition,model.animationPhase??0,p.accent,model.conditionAtlas,q.reverseCondition);drawn.push({...q,...bounds});return;}
+  if(q.condition!==undefined){const bounds=drawConditionFaces(ctx,q.x,q.y,Math.min(max,custom?Math.max(48,q.size*9.6):96),Math.min(maxH,custom?q.size*2:24),q.condition,model.animationPhase??0,p.accent,model.conditionAtlas,q.reverseCondition,id==='06'&&!custom);drawn.push({...q,...bounds});return;}
   const hud=id==='scoreboard'?hudOptions(d.hud):null,isClock=q.id==='clock',isTeam=/^team[12]$/.test(q.id);
   const scale=hud?(hud[HUD_FONT_SCALE_KEYS[q.id]]??100)/100:1;
   let size=Math.round((hud&&isTeam&&hud.teamStyle==='condensed'?Math.min(8,q.size):q.size)*d.size/100*scale),lines;
@@ -95,7 +95,7 @@ export function renderDesign(ctx,id,model,d,image){
  if(id==='scoreboard'||id==='match-statistics'&&layout==='original'){model.customHudImage=image;drawMatchHud(ctx,id,model,d,box,label);return drawn;}
  if(custom){if(image){const w=image.width,h=image.height,r=d.fit==='cover'?Math.max(256/w,224/h):Math.min(256/w,224/h);ctx.drawImage(image,d.fit==='stretch'?0:(256-w*r)/2,d.fit==='stretch'?0:(224-h*r)/2,d.fit==='stretch'?256:w*r,d.fit==='stretch'?224:h*r);}if(model.stadiumImage){ctx.imageSmoothingEnabled=false;ctx.drawImage(model.stadiumImage,id==='09'?32:96,id==='09'?76:62,64,48);}if(id==='match-intro'){drawHudIdentity(ctx,model,0,64,78,80,54);drawHudIdentity(ctx,model,1,192,78,80,54);}layers.forEach(l=>label(l));return drawn;}
  // Geometric motifs are new artwork, never a captured game screen.
- if(d.theme==='estadio'){ctx.strokeStyle=p.border;ctx.globalAlpha=.25;ctx.strokeRect(9,9,238,206);ctx.beginPath();ctx.moveTo(128,9);ctx.lineTo(128,215);ctx.stroke();ctx.beginPath();ctx.arc(128,112,46,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
+ if(d.theme==='estadio'&&id!=='06'){ctx.strokeStyle=p.border;ctx.globalAlpha=.25;ctx.strokeRect(9,9,238,206);ctx.beginPath();ctx.moveTo(128,9);ctx.lineTo(128,215);ctx.stroke();ctx.beginPath();ctx.arc(128,112,46,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
  else if(d.theme==='transmissao'){for(let i=0;i<224;i+=12){ctx.fillStyle=p.header;ctx.globalAlpha=.22;ctx.fillRect(0,i,256,2);}ctx.globalAlpha=1;}
  else if(d.theme==='arcade'){ctx.fillStyle=p.border;ctx.globalAlpha=.2;for(let x=0;x<256;x+=16)for(let y=0;y<224;y+=16)ctx.fillRect(x,y,2,2);ctx.globalAlpha=1;}
  else if(d.theme==='placar'){ctx.fillStyle=p.header;for(let y=0;y<224;y+=5)ctx.fillRect(0,y,256,1);}
@@ -133,4 +133,3 @@ export function renderDesign(ctx,id,model,d,image){
  if(model.description&&!(id==='02'&&layout==='lateral')){box(12,158,232,42,p.header);label({...layers.find(l=>l.id==='description'),y:179},220,34);}
  const f=layers.find(l=>l.id==='footer');if(f)label(f,240,18);return drawn;
 }
-

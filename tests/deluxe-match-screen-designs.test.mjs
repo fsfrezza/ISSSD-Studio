@@ -33,8 +33,10 @@ test('all new drafts preserve required footer and render all custom layers',()=>
   if(layout==='personalizada')assert.equal(hits.length,textLayers(model).length);
  }
 });
-test('new visual drafts survive JSON and do not silently modify ROM runtime',{skip:!process.env.ISSSD_DELUXE_ROM},async()=>{
+test('new visual designs survive JSON; only implemented screens modify runtime',{skip:!process.env.ISSSD_DELUXE_ROM},async()=>{
  const rom=new Uint8Array(readFileSync(process.env.ISSSD_DELUXE_ROM)),p=await createDeluxeProject(rom),before=await buildDeluxeProject(rom,p);
- for(const id of Object.keys(MATCH_DESIGN_SCREENS))writeScreenDesign(p.changes,id,{...screenDesign({},id),layout:DESIGN_SCREENS[id].layouts[0]});
- const loaded=JSON.parse(JSON.stringify(p));assert.ok(hasMatchDesignDraft(loaded.changes));const after=await buildDeluxeProject(rom,loaded);assert.deepEqual(after.rom,before.rom);
+ for(const id of ['06'])writeScreenDesign(p.changes,id,{...screenDesign({},id),layout:'personalizada'});
+ const loaded=JSON.parse(JSON.stringify(p));assert.ok(hasMatchDesignDraft(loaded.changes));const after=await buildDeluxeProject(rom,loaded);assert.equal(Buffer.compare(after.rom,before.rom),0);
+ for(const id of ['06','07','08','09'])writeScreenDesign(loaded.changes,id,{...screenDesign({},id),layout:DESIGN_SCREENS[id].layouts[0]});
+ const implemented=await buildDeluxeProject(rom,loaded);assert.ok(implemented.appliedMenuScreens.includes('06'));assert.ok(implemented.appliedMenuScreens.includes('07'));assert.ok(implemented.appliedMenuScreens.includes('08'));assert.ok(implemented.appliedMenuScreens.includes('09'));assert.notEqual(Buffer.compare(implemented.rom,before.rom),0);
 });

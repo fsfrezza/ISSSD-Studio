@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {allocateScene,gradeFreeSpans,prepareGradePages} from '../src/core/deluxe-grade-runtime.mjs';
+import {STADIUM_MAP_SPLIT} from '../src/core/deluxe-stadium-design-runtime.mjs';
 import {menuFrames} from '../src/core/deluxe-menu-design-frames.mjs';
 import {screenDesign} from '../src/core/deluxe-screen-designs.mjs';
 
@@ -32,11 +33,12 @@ test('grade packing reclaims bounded lower bank tails without touching populated
  const at=((p.tableAt>>16&127)*bank)+(p.tableAt&32767);
  for(let i=0;i<frames.length;i++){
   const f=frames[i],r=pc(p.out,at+i*4);
-  const m=pc(p.out,r),pal=pc(p.out,r+4);
-  assert.deepEqual(p.out.slice(m,m+1792),f.map);
+  const m=pc(p.out,r),tail=pc(p.out,r+4),pal=pc(p.out,r+8);
+  assert.deepEqual(p.out.slice(m,m+STADIUM_MAP_SPLIT),f.map.slice(0,STADIUM_MAP_SPLIT));
+  assert.deepEqual(p.out.slice(tail,tail+1792-STADIUM_MAP_SPLIT),f.map.slice(STADIUM_MAP_SPLIT));
   assert.deepEqual(p.out.slice(pal,pal+256),f.palette);
   for(let j=0;j<16;j++){
-   const tile=pc(p.out,r+12+j*4);
+   const tile=pc(p.out,r+16+j*4);
    assert.deepEqual(p.out.slice(tile,tile+256),f.bytes.slice(j*256,(j+1)*256));
   }
  }

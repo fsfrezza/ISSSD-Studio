@@ -1,3 +1,8 @@
+import {HANDICAP_SCENE,handicapSceneActive,compileHandicapComposition} from './deluxe-handicap-composition.mjs';
+import {ANNOUNCEMENT_SCENE,announcementSceneActive,compileAnnouncementComposition} from './deluxe-announcement-composition.mjs';
+import {allocateCompactScene,COMPACT_RECORD_TILES,COMPACT_RECORD_MAP,COMPACT_MAP_CHUNK} from './deluxe-scene-compact-packing.mjs';
+import {STADIUM_SCENE,stadiumSceneActive,stadiumDesignFrames,STADIUM_MAP_SPLIT} from './deluxe-stadium-design-runtime.mjs';
+import {PREMATCH_SCENE,preMatchSceneActive,preMatchRawFrames,preMatchVariants,compilePreMatchHeaders,TEAM_HEADER_FIRST,TEAM_HEADER_TILES,TEAM_HEADER_BYTES,PREMATCH_MARKER_TILE} from './deluxe-prematch-design-runtime.mjs';
 import {activeMenuScenes,menuFrames,menuNavigation} from './deluxe-menu-design-frames.mjs';
 import {deluxeGroupView} from './deluxe-team-identity.mjs';
 import {effectiveDesign} from './deluxe-screen-designs.mjs';
@@ -14,7 +19,9 @@ export const GRADE_SRAM_SIZE=5; // 32 KiB, 24 KiB of temporary graphics after ex
 export const GRADE_ENTRY_TASK=0xacbc;
 export const GRADE_NAVIGATION_TASKS=Object.freeze([0xacc4,0xae30,0xad13,0xad1c,0xabe1,0xabfb,0xac04,0xac0d,0xacaa,0xacb3,0xacbc,0xad8d,0xadeb,0xadf1,0x86dd]);
 const active=0x7e1f16,ptr=0x7e1f12,bank=0x7e1f14,shown=0x7e1f10,page=0x7e1f18,target=0x7e1f1a,offset=0x7e1f1c,limit=0x7e1f1e,stop=0x7e1f20,dest=0x7e1f22,magic=0x5347;
-const startRecord=12,owner=0x7e1f24,pending=0x7e1f26,shownPlayer=0x7e1f28,wantedPlayer=0x7e1f2a,forcePlayer=0x7e1f2c,playerColor=0x7e1f2e;
+export const SCENE_RECORD_HEADER=16;
+const inactiveKey=0x7e1f30,inactivePtr=0x7e1f34,inactiveBank=0x7e1f36,inactiveCount=0x7e1f38;
+const startRecord=SCENE_RECORD_HEADER,owner=0x7e1f24,pending=0x7e1f26,shownPlayer=0x7e1f28,wantedPlayer=0x7e1f2a,forcePlayer=0x7e1f2c,playerColor=0x7e1f2e;
 // Co-locate tiles shared across teams, so whole contiguous DMA runs can
 // be reused from ROM. Flip-normalization keeps physically identical tiles
 // identical even if their first occurrence in the screen used another flip.
@@ -75,7 +82,7 @@ export function gradeFreeSpans(out){
  for(let bank=0x3f0000;bank>=0x200000;bank-=0x8000){
   if(bank>=0x380000&&bank<0x3a0000)continue;
   const end=bank+0x8000;let last=end;
-  while(last>bank&&out[last-1]===255)last--;
+  while(last>bank&&(last>out.length||out[last-1]===255))last--;
   if(last===bank){free.push({start:bank,end});continue;}
   // The original high-bank policy remains; reclaim documented safe lower
   // tails too. Leave 4 KiB past the last occupied byte for padding/sentinels.
@@ -86,7 +93,7 @@ export function gradeFreeSpans(out){
  }
  return free;
 }
-export function allocateScene(input,frames,chunk){
+export function allocateScene(input,frames,chunk,{extra=[]}={}){
  const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
  const free=gradeFreeSpans(out),capacity=free.reduce((n,f)=>n+f.end-f.start,0);
  function alloc(bytes){
@@ -98,22 +105,23 @@ export function allocateScene(input,frames,chunk){
  }
  // Reserve a contiguous area for the NMI routine and input dispatches before
  // choosing a packing strategy; successful packing cannot fail on code later.
- const runtimeAt=alloc(new Uint8Array(4096).fill(255));
+ const runtimeAt=alloc(new Uint8Array(6144).fill(255));
  let runtimePos=0;
- const allocRuntime=bytes=>{const size=(bytes.length+1)&~1;if(runtimePos+size>4096)throw Error('Grade: código excede reserva.');const address=runtimeAt+runtimePos,pc=((address>>16&127)*32768)+(address&32767);out.set(bytes,pc);runtimePos+=size;return address;};
- const table=new Uint8Array(128*4),dictionary=new Map(),rows=[];
+ const allocRuntime=bytes=>{const size=(bytes.length+1)&~1;if(runtimePos+size>6144)throw Error('Grade: código excede reserva.');const address=runtimeAt+runtimePos,pc=((address>>16&127)*32768)+(address&32767);out.set(bytes,pc);runtimePos+=size;return address;};
+ const table=new Uint8Array(Math.max(128,frames.length)*4),dictionary=new Map(),rows=[];
  const intern=bytes=>{const key=Array.from(bytes).join(',');if(!dictionary.has(key))dictionary.set(key,{bytes,address:0});return dictionary.get(key);};
  for(const [i,f] of frames.entries()){
   if(!f)continue;
   const n=Math.ceil(f.count/chunk),bytes=new Uint8Array(n*chunk*32);bytes.set(f.bytes);
-  const row={i,map:intern(f.map),palette:intern(f.palette),tiles:[]};
+  const row={i,patchCell:f.patchCell??0,map:intern(f.map.slice(0,STADIUM_MAP_SPLIT)),mapTail:intern(f.map.slice(STADIUM_MAP_SPLIT)),palette:intern(f.palette),tiles:[]};
   for(let j=0;j<n;j++)row.tiles.push(intern(bytes.slice(j*chunk*32,(j+1)*chunk*32)));
   rows.push(row);
  }
  // Place larger records first and deduplicate their exact bytes across the
  // entire atlas; no tile, map, text or palette is reduced or approximated.
+ const extraRecords=extra.map(intern);
  const unique=[...dictionary.values()].sort((a,b)=>b.bytes.length-a.bytes.length);
- const required=4096+table.length+unique.reduce((n,x)=>n+((x.bytes.length+1)&~1),0)+rows.reduce((n,r)=>n+startRecord+r.tiles.length*4,0);
+ const required=6144+table.length+unique.reduce((n,x)=>n+((x.bytes.length+1)&~1),0)+rows.reduce((n,r)=>n+startRecord+r.tiles.length*4,0);
  if(required>capacity)throw Error('Grade: espaço de ROM insuficiente para a composição completa ('+required+' bytes de gráficos e código; '+capacity+' disponíveis).');
  // Frame records can themselves be large when using the single-tile fallback.
  // Allocate placeholders in the same size-sorted pass as the shared blocks.
@@ -122,23 +130,53 @@ export function allocateScene(input,frames,chunk){
  for(const entry of placements){entry.address=alloc(entry.bytes);if(entry.row)entry.row.address=entry.address;if(entry.table)tableAt=entry.address;}
  const pc=a=>((a>>16&127)*32768)+(a&32767);
  for(const r of rows){
-  const record=[...l(r.map.address),0,...l(r.palette.address),0,...w(startRecord+r.tiles.length*4),0,0];
+  const record=[...l(r.map.address),0,...l(r.mapTail.address),0,...l(r.palette.address),0,...w(startRecord+r.tiles.length*4),...w(r.patchCell)];
   for(const tile of r.tiles)record.push(...l(tile.address),0);
   out.set(record,pc(r.address));table.set([...l(r.address),0],r.i*4);
  }
  out.set(table,pc(tableAt));
- return {out,alloc:allocRuntime,tableAt,capacity,required};
+ return {out,alloc:allocRuntime,tableAt,capacity,required,extraAddresses:extraRecords.map(r=>r.address)};
 }
 export async function applyDeluxeGradeScene(input,base,playerBase,project,options,gradeActive=true){
- const menus=activeMenuScenes(project.changes),raw=gradeActive?gradeFrames(base,playerBase,project,options):[];
+ const menus=activeMenuScenes(project.changes),stadium=stadiumSceneActive(project.changes),preMatch=preMatchSceneActive(project.changes),announcement=announcementSceneActive(project.changes),handicap=handicapSceneActive(project.changes),raw=gradeActive?gradeFrames(base,playerBase,project,options):[];
  const gradeCount=raw.length;const menu=await menuFrames(project,options);menu.forEach((f,i)=>{raw[i]=f;});
  const families=[];
  if(gradeActive)deluxeGroupView(base,project).forEach((g,i)=>g.teams.forEach(t=>{families[t.projectSlot]=i+10;}));
  for(const m of menus)for(let i=0;i<m.count*(m.variants??1);i++)families[m.offset+i]=m.owner;
  const prepared=prepareGradePages(raw,families,gradeCount),frames=prepared.frames;
- let state,chunk;for(const n of [8,4,2,1]){try{state=allocateScene(input,frames,n);chunk=n;break;}catch(e){if(n===1||!/espaço de ROM/.test(e.message))throw e;}}
- const commonChunks=Math.floor(prepared.common/chunk),commonOffset=startRecord+commonChunks*4,commonWords=commonChunks*chunk*16;
- const {out,alloc,tableAt}=state;const zeroAt=alloc(Uint8Array.of(0,0));
+ if(stadium){prepared.common=0;stadiumDesignFrames(base,project,options).forEach((f,i)=>{frames[i]=f;});menus.push(STADIUM_SCENE);}
+ let headers=[];
+ if(preMatch){prepared.common=0;const primary=prepareGradePages(preMatchRawFrames(project,options)).frames;preMatchVariants(primary,project).forEach((f,i)=>{frames[i]=f;});headers=compilePreMatchHeaders(base,project,options);menus.push(PREMATCH_SCENE);}
+ let ann;
+ const annHeaders=[],annMaps=[];
+ if(announcement){
+  prepared.common=0;ann=compileAnnouncementComposition(base,project,options);if(ann.tileCount>GRADE_TILE_SLOTS.length)throw Error('Anúncio: composição excede capacidade de tiles.');
+  frames[ANNOUNCEMENT_SCENE.offset]=ann.staticRegion;menus.push(ANNOUNCEMENT_SCENE);
+  for(const [i,g] of ann.groups.entries())for(const v of g.variants){
+   const h=new Uint8Array(v.bytes.length+32);h.set(v.bytes);h.set(v.palette.slice(0,32),v.bytes.length);annHeaders.push(h);
+   const m=v.map.slice();for(let j=0;j<m.length;j+=2){const n=m[j]|m[j+1]<<8,a=(n&0xfc00)|((n&1023)+g.offset);m.set(w(a),j);}annMaps.push(m);
+  }
+ }
+ let hc;const hcHeaders=[],hcMaps=[],hcFaceHeaders=[];
+ if(handicap){
+  prepared.common=0;hc=compileHandicapComposition(base,project,options);frames[HANDICAP_SCENE.offset]=hc.staticRegion;menus.push(HANDICAP_SCENE);
+  for(const g of hc.groups)for(const v of g.variants){const h=new Uint8Array(v.bytes.length+32);h.set(v.bytes);h.set(v.palette.slice(0,32),v.bytes.length);hcHeaders.push(h);
+   const m=v.map.slice();if(!g.absoluteMap)for(let j=0;j<m.length;j+=2){const n=m[j]|m[j+1]<<8,a=(n&0xfc00)|((n&1023)+g.offset);m.set(w(a),j);}hcMaps.push(m);}
+  for(const b of hc.faces.phases)for(let i=0;i<6;i++){const h=new Uint8Array(6*32+32);h.set(b.slice(i*6*32,(i+1)*6*32));hcFaceHeaders.push(h);}
+  const marker=new Uint8Array(3*32);marker.set(hc.faces.markers);hcFaceHeaders.push(marker);
+ }
+ let state,chunk,compact=false;
+ for(const n of announcement||handicap?[]:[8,4,2,1]){try{state=allocateScene(input,frames,n,{extra:headers.flat()});chunk=n;break;}catch(e){if(!/espaço de ROM/.test(e.message))throw e;}}
+ if(!state){state=allocateCompactScene(input,frames,gradeFreeSpans(input),{headerRecords:[...headers.flat(),...annHeaders,...hcHeaders,...hcFaceHeaders],extraRecords:[...annMaps,...hcMaps],runtimeReserve:handicap?21504:announcement?14336:6144});chunk=1;compact=true;}
+ const commonChunks=compact?0:Math.floor(prepared.common/chunk),commonOffset=startRecord+commonChunks*4,commonWords=commonChunks*chunk*16;
+ const {out,alloc,tableAt}=state;
+ const headerTables=headers.map((row,side)=>alloc(Uint8Array.from(state.extraAddresses.slice(side*row.length,(side+1)*row.length).flatMap(a=>[...l(a),0]))));
+ const annTables=[];if(ann){let i=0;for(const g of ann.groups){const records=g.variants.flatMap(v=>{const h=state.extraAddresses[headers.flat().length+i],m=state.blobAddresses[i++];return [...l(h),0,...l(m),0,...w(v.count),0,0,0,0,0,0];});annTables.push(alloc(Uint8Array.from(records)));}}
+ const hcTables=[];let hcFaceTable,hcMarkerAt;
+ if(hc){let i=0;for(const g of hc.groups){const records=g.variants.flatMap(v=>{const h=state.extraAddresses[headers.flat().length+annHeaders.length+i],m=state.blobAddresses[annMaps.length+i++];return [...l(h),0,...l(m),0,...w(v.count),0,0,0,0,0,0];});hcTables.push(alloc(Uint8Array.from(records)));}
+  const a=state.extraAddresses.slice(headers.flat().length+annHeaders.length+hcHeaders.length);hcFaceTable=alloc(Uint8Array.from(a.slice(0,-1).flatMap(v=>[...l(v),0])));hcMarkerAt=a.at(-1);
+ }
+ const zeroAt=alloc(Uint8Array.of(0,0));
  const hex555=s=>[1,3,5].reduce((n,at,i)=>n|(Math.round(parseInt(s.slice(at,at+2),16)*31/255)<<(i*5)),0);
  let badgeAt,colorAt;
  if(gradeActive){
@@ -174,25 +212,29 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  lda(0x7e153a);cmp(0x85);c.branch(0xd0,'checkSetup');
  lda(0x7e1538);
  if(gradeActive){cmp(GRADE_ENTRY_TASK);c.branch(0xf0,'gradeEnter');cmp(0xacc4);c.branch(0xf0,'gradeEnter');}
+ if(preMatch){cmp(0x86d7);c.branch(0xf0,'preMatchFade');}
  cmp(0x86dd);c.branch(0xd0,'clearPending');lda(pending);
- for(const m of menus){cmp(m.owner);c.branch(0xf0,'menuEnter');}
+ for(const m of menus.filter(m=>!m.fadeTask)){cmp(m.owner);c.branch(0xf0,'menuEnter');}
  c.branch(0x80,'end');
+ if(preMatch){c.label('preMatchFade');lda(pending);cmp(PREMATCH_SCENE.owner);c.branch(0xd0,'clearPending');c.branch(0x80,'menuEnter');}
  c.label('checkSetup');
  for(const m of menus){
   const skip='setupSkip'+m.owner;
   lda(0x7e153a);cmp(m.bank);c.branch(0xd0,skip);
   lda(0x7e1538);cmp(m.entry);c.branch(0xd0,skip);
   if(m.id==='04'&&m.context!=='friendly'){lda(0x7e1648);c.put(0x29,0,4);cmp(m.context==='tournament'?0x400:0);c.branch(0xd0,skip);}
+  if(m.id==='07'){lda(0x7e1542);cmp(10);c.branch(0xd0,skip);}
   set(pending,m.owner);c.branch(0x80,'end');c.label(skip);
  }
  c.label('clearPending');set(pending,0);c.branch(0x80,'end');
  c.label('gradeEnter');set(owner,5);c.branch(0x80,'enter');
  c.label('menuEnter');sta(owner);
  c.label('enter');set(pending,0);
- blank();backup(true);set(active,magic);set(shown,0xffff);set(target,0xffff);set(page,1);
+ blank();backup(true);set(active,magic);set(shown,0xffff);set(target,0xffff);set(page,1);if(compact)set(inactiveKey,0xffff);
  c.branch(0x80,'idle');
  c.label('already');
  lda(0x7e153a);cmp(0x85);c.branch(0xd0,'activeNative');lda(0x7e1538);cmp(0x86dd);c.branch(0xf0,'continue');
+ if(preMatch){cmp(0x86d7);c.branch(0xd0,'notPrematchFade');lda(owner);cmp(PREMATCH_SCENE.owner);c.branch(0xf0,'continue');c.branch(0x80,'leave');c.label('notPrematchFade');}
  if(gradeActive){lda(owner);cmp(5);c.branch(0xd0,'leave');lda(0x7e1538);
  for(const t of GRADE_NAVIGATION_TASKS){cmp(t);c.branch(0xf0,'gradeNavigate');}
  c.branch(0x80,'leave');c.label('gradeNavigate');cmp(0xacc4);c.branch(0xd0,'continue');c.branch(0x80,'idle');}
@@ -213,7 +255,19 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  for(const m of menus){cmp(m.owner);c.branch(0xf0,'key'+m.owner);}
  c.branch(0x80,'display');
  c.label('gradeKey');lda(0x7e1526);cmp(gradeCount*2);c.branch(0xb0,'display');c.branch(0x80,'keyReady');
- for(const m of menus){c.label('key'+m.owner);lda(m.cursor);cmp(m.count);c.branch(0xb0,'display');
+ for(const m of menus){c.label('key'+m.owner);
+  if(m.id==='09'||m.id==='06'){c.put(0xa9,...w(m.offset*2));c.branch(0x80,'keyReady');continue;}
+  if(m.id==='07'){
+   lda(0x7e151c);cmp(10);c.branch(0xb0,'display');c.put(0x0a);sta(wantedPlayer);c.put(0x0a,0x0a,0x18,0x6f,...l(wantedPlayer));sta(wantedPlayer);
+   lda(0x7e151e);cmp(10);c.branch(0xb0,'display');c.put(0x18,0x6f,...l(wantedPlayer),0x0a,0x18,0x69,...w(m.offset*2));c.branch(0x80,'keyReady');continue;
+  }
+  if(m.id==='08'){
+   lda(0x7e154c);cmp(8);c.branch(0xb0,'display');sta(wantedPlayer);
+   c.put(0x0a,0x0a);sta(playerColor);c.put(0x0a,0x0a,0x0a,0x18,0x6f,...l(playerColor));sta(wantedPlayer);
+   lda(0x7e151c);cmp(3);c.branch(0xb0,'display');c.put(0x0a,0x0a);sta(playerColor);c.put(0x0a,0x18,0x6f,...l(playerColor),0x18,0x6f,...l(wantedPlayer));sta(wantedPlayer);
+   lda(0x7e154e);cmp(3);c.branch(0xb0,'display');c.put(0x0a,0x0a,0x18,0x6f,...l(wantedPlayer));sta(wantedPlayer);
+   lda(0x7e1510);c.put(0x29,3,0,0x18,0x6f,...l(wantedPlayer),0x0a,0x18,0x69,...w(m.offset*2));c.branch(0x80,'keyReady');continue;
+  }lda(m.cursor);cmp(m.count);c.branch(0xb0,'display');
   if(m.context==='friendly'){
    // Native connected-controller count. Add 9 frames per connection count.
    lda(0x7e1560);cmp(1);c.branch(0x90,'friendlyOne');cmp(5);c.branch(0xb0,'friendlyOne');
@@ -223,31 +277,143 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   c.put(0x0a,0x18,0x69,...w(m.offset*2));c.branch(0x80,'keyReady');}
  c.label('keyReady');c.put(0xcf,...l(shown)).branch(0xf0,'display');
  sta(target);c.put(0x0a,0xaa,0xbf,...l(tableAt+2));sta(bank);c.put(0xbf,...l(tableAt));sta(ptr);
- set(offset,startRecord);lda(shown);cmp(0xffff);c.branch(0xf0,'offsetReady');set(offset,commonOffset);c.label('offsetReady');c.put(0xa9,0x10,0x1f,0x5b,0xa0,8,0,0xb7,2);sta(limit);
+ if(compact){
+  set(offset,0);c.put(0xa9,0x10,0x1f,0x5b,0xa0,4,0,0xb7,2);sta(limit);
+  set(inactiveCount,0);lda(inactiveKey);cmp(0xffff);c.branch(0xf0,'inactiveReady');
+  c.put(0x0a,0xaa,0xbf,...l(tableAt+2));sta(inactiveBank);c.put(0xbf,...l(tableAt));sta(inactivePtr);c.put(0xa0,4,0,0xb7,0x24);sta(inactiveCount);c.label('inactiveReady');
+ }
+ else{set(offset,startRecord);lda(shown);cmp(0xffff);c.branch(0xf0,'offsetReady');set(offset,commonOffset);c.label('offsetReady');c.put(0xa9,0x10,0x1f,0x5b,0xa0,12,0,0xb7,2);sta(limit);}
  lda(page);cmp(0);c.branch(0xf0,'destB');set(dest,GRADE_PAGES[0].tiles);c.branch(0x80,'destReady');
- c.label('destB');set(dest,GRADE_PAGES[1].tiles);c.label('destReady');lda(shown);cmp(0xffff);c.branch(0xf0,'continue');lda(dest);c.put(0x18,0x69,...w(commonWords));sta(dest);
- c.label('continue');lda(target);cmp(0xffff);c.branch(0xf0,'display');
- c.put(0xa9,0x10,0x1f,0x5b);
- lda(offset);c.put(0xcf,...l(limit)).branch(0xf0,'commit');
- // During movement the completed old page remains displayed. Transfer a
- // bounded amount in each vblank; first entry is allowed to fill at once.
- c.put(0x18,0x69,...w(32*4));sta(stop);lda(shown);cmp(0xffff);c.branch(0xd0,'batch');
- lda(limit);sta(stop);
- c.label('batch');reg8(0x002115,0x80);lda(dest);sta(0x002116);set(0x004300,0x1801);
- lda(offset);c.put(0xa8);
- const source=(size)=>{c.put(0xb7,2);sta(0x004302);c.put(0xc8,0xc8,0xe2,0x20,0xb7,2,0x8f,...l(0x004304),0xc2,0x20,0xc8,0xc8);set(0x004305,size);dma();};
- c.label('tiles');lda(shown);cmp(0xffff);c.branch(0xf0,'tileDMA');vblankGuard('tile',252,'batchDone');c.label('tileDMA');source(chunk*32);c.put(0x98);c.put(0xcf,...l(limit)).branch(0xf0,'batchDone');c.put(0xcf,...l(stop)).branch(0x90,'tiles');
- c.label('batchDone');c.put(0x98,0x38,0xef,...l(offset),0x0a,0x0a);for(let mul=1;mul<chunk;mul*=2)c.put(0x0a);c.put(0x18,0x6f,...l(dest));sta(dest);c.put(0x98);sta(offset);
- lda(shown);cmp(0xffff);c.branch(0xf0,'commit');c.branch(0x80,'display');
+ c.label('destB');set(dest,GRADE_PAGES[1].tiles);c.label('destReady');
+ const source=(size,dp=2)=>{c.put(0xb7,dp);sta(0x004302);c.put(0xc8,0xc8,0xe2,0x20,0xb7,dp,0x8f,...l(0x004304),0xc2,0x20,0xc8,0xc8);set(0x004305,size);dma();};
+ // Convert the compact tile index into a LoROM address. A is 16 bits;
+ // X is scratch, Y is untouched, and the destination advances via DMA.
+ const compactTile=(fixedSize=true)=>{
+  c.put(0xaa,0x29,0xff,0x03,0x0a,0x0a,0x0a,0x0a,0x0a,0x09,0,0x80);sta(0x004302);
+  c.put(0x8a,0xeb,0x4a,0x4a,0x29,0x3f,0,0x09,0xc0,0,0xe2,0x20,0x8f,...l(0x004304),0xc2,0x20);if(fixedSize)set(0x004305,32);dma();
+ };
+ const compactRef=(low,high,reg=false)=>{
+  c.put(0xaa,0x29,0xff,0x01,0x0a,0x0a,0x0a,0x0a,0x0a,0x0a,0x09,0,0x80);sta(low);
+  c.put(0x8a,0xeb,0x4a,0x29,0x3f,0,0x09,0xc0,0);if(reg)c.put(0xe2,0x20);sta(high);if(reg)c.put(0xc2,0x20);
+ };
+ if(compact){
+  c.label('continue');lda(target);cmp(0xffff);c.branch(0xf0,'display');c.put(0xa9,0x10,0x1f,0x5b);
+  lda(offset);c.put(0xcf,...l(limit)).branch(0xb0,'compactMaps');
+  set(stop,32);lda(shown);cmp(0xffff);c.branch(0xd0,'compactBatch');blank();set(stop,0xffff);
+  c.label('compactBatch');lda(forcePlayer);c.put(0x48);lda(inactiveKey);c.put(0x48);reg8(0x002115,0x80);lda(offset);c.put(0x0a,0x0a,0x0a,0x0a,0x18,0x6f,...l(dest));sta(0x002116);set(0x004300,0x1801);
+  c.label('compactTiles');
+  lda(offset);c.put(0x4a,0x4a,0x4a,0x4a,0x29,0xfe,0xff,0x18,0x69,...w(COMPACT_RECORD_TILES),0xa8,0xb7,2);sta(wantedPlayer);
+  // A 32-tile block can stay untouched when its pointer is identical in
+  // the inactive page. Never skip beyond the old frame's valid tile count.
+  lda(offset);c.put(0x29,0xe0,0xff,0x18,0x69,32,0,0xcf,...l(inactiveCount)).branch(0x90,'compactCompare').branch(0xf0,'compactCompare').branch(0x80,'compactNeedTile');
+  c.label('compactCompare').put(0xb7,0x24,0xcf,...l(wantedPlayer)).branch(0xd0,'compactNeedTile');
+  lda(offset);c.put(0x29,0xe0,0xff,0x18,0x69,32,0,0xcf,...l(limit)).branch(0x90,'compactSkip');lda(limit);sta(offset);c.branch(0x80,'compactDone');
+  c.label('compactSkip');sta(offset);c.put(0x0a,0x0a,0x0a,0x0a,0x18,0x6f,...l(dest));sta(0x002116);c.branch(0x80,'compactTiles');
+  c.label('compactNeedTile');lda(shown);cmp(0xffff);c.branch(0xf0,'compactDMA');vblankGuard('compactTile',248,'compactDone');c.label('compactDMA');lda(wantedPlayer);compactRef(wantedPlayer,forcePlayer);
+  // Coalesce adjacent physical tiles within one reference block, bounded
+  // to eight tiles and one LoROM bank. No extra transfer table is needed.
+  lda(offset);sta(playerColor);c.put(0x29,31,0,0x0a,0xa8,0xb7,0x1a,0x48,0xaa);
+  c.label('compactRunTile');lda(offset);c.put(0x1a);sta(offset);c.put(0xcf,...l(limit)).branch(0xf0,'compactRunEnd');
+  c.put(0x38,0xef,...l(playerColor));cmp(8);c.branch(0xb0,'compactRunEnd');
+  c.put(0xc8,0xc8,0xc0,64,0).branch(0xb0,'compactRunEnd');
+  c.put(0xe8,0x8a,0x29,0xff,3).branch(0xf0,'compactRunEnd');
+  c.put(0xb7,0x1a);sta(inactiveKey);c.put(0xe4,0x20).branch(0xf0,'compactRunTile');
+  c.label('compactRunEnd');lda(offset);c.put(0x38,0xef,...l(playerColor),0x0a,0x0a,0x0a,0x0a,0x0a);sta(0x004305);c.put(0x68);compactTile(false);
+  lda(offset);c.put(0xcf,...l(limit)).branch(0xf0,'compactDone');lda(stop);c.put(0x3a);sta(stop);c.branch(0xd0,'compactTiles');
+  c.label('compactDone').put(0x68);sta(inactiveKey);c.put(0x68);sta(forcePlayer);lda(shown);cmp(0xffff);c.branch(0xf0,'compactMaps');c.branch(0x80,'display');
+  // Upload the map to the invisible page incrementally too. The final
+  // commit needs only the palette and register switch, fitting late vblank.
+  c.label('compactMaps');lda(limit);c.put(0x18,0x69,14,0);sta(stop);lda(offset);c.put(0xcf,...l(stop)).branch(0xb0,'commit');
+  reg8(0x002115,0x80);lda(offset);c.put(0x38,0xef,...l(limit),0x0a);sta(wantedPlayer);c.put(0x18,0x69,...w(COMPACT_RECORD_MAP),0xa8);
+  lda(wantedPlayer);c.put(0x0a,0x0a,0x0a,0x0a,0x0a);sta(wantedPlayer);
+  lda(page);cmp(0);c.branch(0xf0,'compactMapB');c.put(0xa9,...w(GRADE_PAGES[0].map)).branch(0x80,'compactMapDest');c.label('compactMapB').put(0xa9,...w(GRADE_PAGES[1].map));
+  c.label('compactMapDest').put(0x18,0x6f,...l(wantedPlayer));sta(0x002116);set(0x004300,0x1801);
+  c.label('compactMapLoop');lda(shown);cmp(0xffff);c.branch(0xf0,'compactMapDMA');vblankGuard('compactMap',251,'display');c.label('compactMapDMA').put(0xb7,2);compactRef(0x004302,0x004304,true);set(0x004305,COMPACT_MAP_CHUNK);dma();c.put(0xc8,0xc8);
+  lda(offset);c.put(0x1a);sta(offset);c.put(0xcf,...l(stop)).branch(0x90,'compactMapLoop');c.branch(0x80,'commit');
+ }else{
+  lda(shown);cmp(0xffff);c.branch(0xf0,'continue');lda(dest);c.put(0x18,0x69,...w(commonWords));sta(dest);
+  c.label('continue');lda(target);cmp(0xffff);c.branch(0xf0,'display');
+  c.put(0xa9,0x10,0x1f,0x5b);
+  lda(offset);c.put(0xcf,...l(limit)).branch(0xf0,'commit');
+  c.put(0x18,0x69,...w(32*4));sta(stop);lda(shown);cmp(0xffff);c.branch(0xd0,'batch');lda(limit);sta(stop);
+  c.label('batch');reg8(0x002115,0x80);lda(dest);sta(0x002116);set(0x004300,0x1801);
+  lda(offset);c.put(0xa8);
+  c.label('tiles');lda(shown);cmp(0xffff);c.branch(0xf0,'tileDMA');vblankGuard('tile',252,'batchDone');c.label('tileDMA');source(chunk*32);c.put(0x98);c.put(0xcf,...l(limit)).branch(0xf0,'batchDone');c.put(0xcf,...l(stop)).branch(0x90,'tiles');
+  c.label('batchDone');c.put(0x98,0x38,0xef,...l(offset),0x0a,0x0a);for(let mul=1;mul<chunk;mul*=2)c.put(0x0a);c.put(0x18,0x6f,...l(dest));sta(dest);c.put(0x98);sta(offset);
+  lda(shown);cmp(0xffff);c.branch(0xf0,'commit');c.branch(0x80,'display');
+ }
  // Map and palette are committed atomically on a separate vblank.
- c.label('commit');lda(shown);cmp(0xffff);c.branch(0xf0,'commitDMA');vblankGuard('commit',238,'display');c.label('commitDMA');reg8(0x002115,0x80);if(commonChunks){lda(shown);cmp(0xffff);c.branch(0xd0,'commonReady');set(0x002116,GRADE_PAGES[1].tiles);set(0x004300,0x1801);c.put(0xa0,...w(startRecord)).label('commonCopy');source(chunk*32);c.put(0xc0,...w(commonOffset)).branch(0x90,'commonCopy');c.label('commonReady');}lda(page);cmp(0);c.branch(0xf0,'mapB');set(0x002116,GRADE_PAGES[0].map);c.branch(0x80,'mapTransfer');
+ c.label('commit');
+ if(compact){
+  lda(shown);cmp(0xffff);c.branch(0xd0,'compactMirrorReady');lda(inactiveKey);cmp(0xffff);c.branch(0xd0,'compactMirrorReady');
+  lda(target);sta(inactiveKey);lda(page);c.put(0x49,1,0);sta(page);cmp(0);c.branch(0xf0,'compactMirrorB');set(dest,GRADE_PAGES[0].tiles);c.branch(0x80,'compactMirrorStart');
+  c.label('compactMirrorB');set(dest,GRADE_PAGES[1].tiles);c.label('compactMirrorStart');set(offset,0);c.branch(0x80,'continue');
+  c.label('compactMirrorReady');
+ }
+ lda(shown);cmp(0xffff);c.branch(0xf0,'commitDMA');vblankGuard('commit',compact?249:238,'display');c.label('commitDMA');reg8(0x002115,0x80);if(commonChunks){lda(shown);cmp(0xffff);c.branch(0xd0,'commonReady');set(0x002116,GRADE_PAGES[1].tiles);set(0x004300,0x1801);c.put(0xa0,...w(startRecord)).label('commonCopy');source(chunk*32);c.put(0xc0,...w(commonOffset)).branch(0x90,'commonCopy');c.label('commonReady');}lda(page);cmp(0);c.branch(0xf0,'mapB');set(0x002116,GRADE_PAGES[0].map);c.branch(0x80,'mapTransfer');
  c.label('mapB');set(0x002116,GRADE_PAGES[1].map);
- c.label('mapTransfer');set(0x004300,0x1801);c.put(0xa0,0,0);source(1792);
- set(0x004300,0x2200);reg8(0x002121,0);c.put(0xa0,4,0);source(256);
+ c.label('mapTransfer');set(0x004300,0x1801);
+ if(!compact){c.put(0xa0,0,0);source(STADIUM_MAP_SPLIT);source(1792-STADIUM_MAP_SPLIT);}
+ if(preMatch){
+  lda(owner);cmp(PREMATCH_SCENE.owner);c.branch(0xd0,'markerDone');
+  if(compact){lda(bank);c.put(0xeb,0x29,0xff,0,0x0a,0xaa,0xbf,...l(state.patchTableAt));}else c.put(0xa0,14,0,0xb7,2);sta(wantedPlayer);lda(page);cmp(0);c.branch(0xf0,'markerB');
+  c.put(0xa9,...w(GRADE_PAGES[0].map));c.branch(0x80,'markerWrite');c.label('markerB').put(0xa9,...w(GRADE_PAGES[1].map));
+  c.label('markerWrite').put(0x18,0x6f,...l(wantedPlayer));sta(0x002116);set(0x002118,PREMATCH_MARKER_TILE);c.label('markerDone');
+ }
+ set(0x004300,0x2200);reg8(0x002121,0);c.put(0xa0,compact?0:8,0);
+ if(preMatch){
+  lda(owner);cmp(PREMATCH_SCENE.owner);c.branch(0xd0,'normalPalette');source(32);lda(shown);cmp(0xffff);c.branch(0xd0,'paletteDone');
+  for(const [side,table] of headerTables.entries()){
+   lda(side?0x7e0ea0:0x7e0da0);cmp(headers[side].length*2);c.branch(0x90,'headerSlot'+side);c.put(0xa9,0,0);c.label('headerSlot'+side).put(0x0a,0xaa);
+   if(compact){
+    c.put(0xbf,...l(table));sta(wantedPlayer);c.put(0xbf,...l(table+2));sta(forcePlayer);
+    for(const [pi,p] of GRADE_PAGES.entries()){
+     set(0x002116,p.tiles+(TEAM_HEADER_FIRST+side*TEAM_HEADER_TILES)*16);set(0x004300,0x1801);
+     c.put(0xa0,4,0).label('compactHeader'+side+'_'+pi).put(0xb7,0x1a);compactTile();
+     c.put(0xc8,0xc8,0xc0,...w(4+TEAM_HEADER_TILES*2)).branch(0x90,'compactHeader'+side+'_'+pi);
+    }
+    set(0x004300,0x2200);reg8(0x002121,(side+1)*16);c.put(0xa0,0,0);source(32,0x1a);
+   }else{
+    c.put(0xbf,...l(table));sta(wantedPlayer);c.put(0xe2,0x20,0xbf,...l(table+2),0x8f,...l(0x004304),0xc2,0x20);
+    for(const p of GRADE_PAGES){set(0x002116,p.tiles+(TEAM_HEADER_FIRST+side*TEAM_HEADER_TILES)*16);set(0x004300,0x1801);lda(wantedPlayer);sta(0x004302);set(0x004305,TEAM_HEADER_BYTES);dma();}
+    set(0x004300,0x2200);reg8(0x002121,(side+1)*16);lda(wantedPlayer);c.put(0x18,0x69,...w(TEAM_HEADER_BYTES));sta(0x004302);set(0x004305,32);dma();
+   }
+  }
+  c.branch(0x80,'paletteDone');c.label('normalPalette');source(256);c.label('paletteDone');
+ }else source(256);
+
+ if(ann){
+  lda(owner);cmp(ANNOUNCEMENT_SCENE.owner);c.branch(0xd0,'annDone');blank();
+  // Native resolved fields are sampled once on entry. The game still owns
+  // all confirmation and cancellation. No changes to its match settings.
+  const native=[0x7e0da0,0x7e0ea0,0x7e154c,0x7e154e,0x7e1e58,0x7e1e5a,0x7e1550,0x7e1550];
+  for(const [i,g] of ann.groups.entries()){
+   const table=annTables[i];lda(native[i]);if(i<2)c.put(0x4a);if(i===4){sta(wantedPlayer);lda(0x7ed854);cmp(0);c.branch(0xf0,'annRef');c.put(0xa9,3,0).branch(0x80,'annRefReady');c.label('annRef');lda(wantedPlayer);c.label('annRefReady');}
+   cmp(g.variants.length);c.branch(0x90,'annValid'+i);c.put(0xa9,0,0);c.label('annValid'+i).put(0x0a,0x0a,0x0a,0x0a,0xaa);
+   c.put(0xbf,...l(table));sta(wantedPlayer);c.put(0xbf,...l(table+2));sta(forcePlayer);
+   c.put(0xbf,...l(table+4));sta(inactivePtr);c.put(0xbf,...l(table+6));sta(inactiveBank);
+   c.put(0xbf,...l(table+8),0x0a,0x18,0x69,4,0);sta(inactiveCount);
+   lda(page);cmp(0);c.branch(0xf0,'annTileB'+i);set(0x002116,GRADE_PAGES[0].tiles+g.offset*16);c.branch(0x80,'annTileDest'+i);
+   c.label('annTileB'+i);set(0x002116,GRADE_PAGES[1].tiles+g.offset*16);c.label('annTileDest'+i);set(0x004300,0x1801);
+   c.put(0xa0,4,0).label('annTileLoop'+i).put(0xb7,0x1a);compactTile();
+   c.put(0xc8,0xc8,0x98,0xcf,...l(inactiveCount)).branch(0x90,'annTileLoop'+i);
+   if(i<2){set(0x004300,0x2200);reg8(0x002121,(i+1)*16);c.put(0xa0,0,0);source(32,0x1a);}
+   // Upload each independent map row at its native stride.
+   lda(page);cmp(0);c.branch(0xf0,'annMapB'+i);c.put(0xa9,...w(GRADE_PAGES[0].map)).branch(0x80,'annMapBase'+i);c.label('annMapB'+i).put(0xa9,...w(GRADE_PAGES[1].map));c.label('annMapBase'+i).put(0x18,0x69,...w(g.y/8*32+g.x/8));sta(wantedPlayer);
+   set(0x004300,0x1801);c.put(0xa2,...w(g.h/8));c.label('annMapLoop'+i);
+   lda(wantedPlayer);sta(0x002116);c.put(0x18,0x69,32,0);sta(wantedPlayer);
+   lda(inactivePtr);sta(0x004302);c.put(0x18,0x69,...w(g.w/4));sta(inactivePtr);
+   lda(inactiveBank);c.put(0xe2,0x20,0x8f,...l(0x004304),0xc2,0x20);set(0x004305,g.w/4);dma();c.put(0xca).branch(0xd0,'annMapLoop'+i);
+  }
+  c.label('annDone');
+ }
+ if(hc){lda(owner);cmp(HANDICAP_SCENE.owner);c.branch(0xd0,'handicapCommitDone');blank();c.branch(0x80,'handicapUpdate');c.label('handicapCommitDone');}
+ if(compact){lda(shown);cmp(0xffff);c.branch(0xf0,'compactFirstShown');sta(inactiveKey);c.label('compactFirstShown');}
  lda(page);c.put(0x49,1,0);sta(page);lda(target);sta(shown);set(target,0xffff);
- if(gradeActive){set(shownPlayer,0xffff);set(forcePlayer,1);}
+ if(gradeActive){if(hc){lda(owner);cmp(HANDICAP_SCENE.owner);c.branch(0xf0,'hcKeepAnim');}set(shownPlayer,0xffff);set(forcePlayer,1);if(hc)c.label('hcKeepAnim');}
 
  c.label('display');lda(shown);cmp(0xffff);c.branch(0xf0,'end');
+ if(hc){lda(owner);cmp(HANDICAP_SCENE.owner);c.branch(0xd0,'handicapDisplayDone');vblankGuard('handicapLive',247,'handicapDisplayDone');c.branch(0x80,'handicapUpdate');c.label('handicapDisplayDone');}
  if(gradeActive){
   lda(owner);cmp(5);c.branch(0xd0,'playerDone');
   // The ordinal belongs to the tournament/league, not to the alternating ports.
@@ -282,6 +448,59 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  c.label('pageA');reg8(0x002107,0x18);reg8(0x00210b,2);
  c.label('regs');for(const [r,v] of [[0x2105,1],[0x2106,0],[0x212c,1],[0x212d,0],[0x212e,0],[0x212f,0],[0x2130,0],[0x2131,0],[0x210d,0],[0x210d,0],[0x210e,0],[0x210e,0]])reg8(r,v);
  c.branch(0x80,'end');
+
+ if(hc){
+  c.label('handicapUpdate').put(0xa9,0x10,0x1f,0x5b);reg8(0x002115,0x80);
+  const caches=[ptr,bank,offset,limit,stop,dest,inactiveKey,playerColor];
+  const isLive=(yes,no)=>{lda(target);cmp(0xffff);c.branch(0xf0,yes);c.branch(0x80,no);};
+  const regionPage=(name,baseA,baseB,baseOffset=0)=>{
+   isLive(name+'Live',name+'Init');c.label(name+'Live');lda(page);c.put(0x49,1,0).branch(0x80,name+'Ready');c.label(name+'Init');lda(page);
+   c.label(name+'Ready');cmp(0);c.branch(0xf0,name+'B');c.put(0xa9,...w(baseA+baseOffset)).branch(0x80,name+'End');c.label(name+'B').put(0xa9,...w(baseB+baseOffset));c.label(name+'End');
+  };
+  const tileLoop=(name,count)=>{
+   set(0x004300,0x1801);c.put(0xa0,4,0).label(name).put(0xb7,0x1a);compactTile();
+   c.put(0xc8,0xc8);if(typeof count==='number'){c.put(0xc0,...w(4+count*2));}else{c.put(0x98,0xcf,...l(inactiveCount));}c.branch(0x90,name);
+  };
+  const stateIndex=i=>{
+   if(i<2){lda(i?0x7e0ea0:0x7e0da0);c.put(0x4a);return;}
+   if(i===2){lda(0x7e152a);c.put(0x29,1,0);return;}
+   if(i===3){lda(0x7e151c);cmp(0);c.branch(0xf0,'hcFocusYes');lda(0x7e151e);cmp(0);c.branch(0xf0,'hcFocusYes');c.put(0xa9,0,0).branch(0x80,'hcFocusEnd');c.label('hcFocusYes').put(0xa9,1,0);c.label('hcFocusEnd');return;}
+   if(i===4||i===5){lda(i===4?0x7e156c:0x7e156e);return;}
+   const side=i%2,row=i<8?1:2;lda((i<8?0x7e1570:0x7e1574)+side*2);if(i<8)c.put(0x38,0xe9,6,0);sta(wantedPlayer);lda(side?0x7e151e:0x7e151c);cmp(row);c.branch(0xd0,'hcNormal'+i);lda(wantedPlayer);c.put(0x18,0x69,5,0).branch(0x80,'hcIndex'+i);c.label('hcNormal'+i);lda(wantedPlayer);c.label('hcIndex'+i);
+  };
+  // On entry, populate every region before unblanking. During navigation,
+  // update at most one changed region per vblank, so no original screen
+  // can flash and native input handling remains untouched.
+  for(const [i,g] of hc.groups.entries()){
+   if(i<2){lda(target);cmp(0xffff);c.branch(0xf0,'hcSkip'+i);}
+   stateIndex(i);cmp(g.variants.length);c.branch(0x90,'hcValid'+i);c.put(0xa9,0,0);c.label('hcValid'+i);sta(wantedPlayer);
+   if(i>=2){lda(target);cmp(0xffff);c.branch(0xd0,'hcLoad'+i);lda(wantedPlayer);c.put(0xcf,...l(caches[i-2])).branch(0xf0,'hcSkip'+i);c.label('hcLoad'+i);lda(wantedPlayer);sta(caches[i-2]);}
+   lda(wantedPlayer);c.put(0x0a,0x0a,0x0a,0x0a,0xaa);const table=hcTables[i];
+   c.put(0xbf,...l(table));sta(wantedPlayer);c.put(0xbf,...l(table+2));sta(forcePlayer);
+   c.put(0xbf,...l(table+4));sta(inactivePtr);c.put(0xbf,...l(table+6));sta(inactiveBank);
+   if(g.slots){c.put(0xbf,...l(table+8),0x0a,0x18,0x69,4,0);sta(inactiveCount);regionPage('hcTile'+i,GRADE_PAGES[0].tiles,GRADE_PAGES[1].tiles,g.offset*16);sta(0x002116);tileLoop('hcTileLoop'+i,'variable');}
+   if(i<2){set(0x004300,0x2200);reg8(0x002121,(i+1)*16);c.put(0xa0,0,0);source(32,0x1a);}
+   regionPage('hcMap'+i,GRADE_PAGES[0].map,GRADE_PAGES[1].map,g.y/8*32+g.x/8);sta(wantedPlayer);
+   set(0x004300,0x1801);c.put(0xa2,...w(g.h/8));c.label('hcMapLoop'+i);
+   lda(wantedPlayer);sta(0x002116);c.put(0x18,0x69,32,0);sta(wantedPlayer);
+   lda(inactivePtr);sta(0x004302);c.put(0x18,0x69,...w(g.w/4));sta(inactivePtr);
+   lda(inactiveBank);c.put(0xe2,0x20,0x8f,...l(0x004304),0xc2,0x20);set(0x004305,g.w/4);dma();c.put(0xca).branch(0xd0,'hcMapLoop'+i);
+   lda(target);cmp(0xffff);c.branch(0xf0,'handicapDisplayDone');c.label('hcSkip'+i);
+  }
+  // Tiles are updated face by face, not by replacing the screen. The next
+  // animation frame becomes visible progressively over six vblanks.
+  lda(target);cmp(0xffff);c.branch(0xf0,'hcAnimation');
+  for(let i=0;i<6;i++){
+   c.put(0xaf,...l(hcFaceTable+i*4));sta(wantedPlayer);c.put(0xaf,...l(hcFaceTable+i*4+2));sta(forcePlayer);regionPage('hcInitFace'+i,GRADE_PAGES[0].tiles,GRADE_PAGES[1].tiles,(hc.faceOffset+i*6)*16);sta(0x002116);tileLoop('hcInitFaceLoop'+i,6);
+  }
+  set(wantedPlayer,hcMarkerAt&65535);set(forcePlayer,hcMarkerAt>>>16);regionPage('hcMarker',GRADE_PAGES[0].tiles,GRADE_PAGES[1].tiles,(hc.faceOffset+36)*16);sta(0x002116);tileLoop('hcMarkerLoop',2);
+  set(shownPlayer,6);c.branch(0x80,'handicapCommitDone');
+  c.label('hcAnimation');lda(shownPlayer);cmp(72);c.branch(0x90,'hcAnimOK');c.put(0xa9,0,0);c.label('hcAnimOK');sta(shownPlayer);c.put(0x0a,0x0a,0xaa);
+  c.put(0xbf,...l(hcFaceTable));sta(wantedPlayer);c.put(0xbf,...l(hcFaceTable+2));sta(forcePlayer);
+  // Compute face ordinal modulo six (at most eleven iterations).
+  lda(shownPlayer);c.label('hcModulo');cmp(6);c.branch(0x90,'hcModuloDone');c.put(0x38,0xe9,6,0).branch(0x80,'hcModulo');c.label('hcModuloDone').put(0x0a);sta(inactiveCount);c.put(0x0a,0x18,0x6f,...l(inactiveCount),0x0a,0x0a,0x0a,0x0a);sta(inactiveCount);
+  regionPage('hcAnimatedFace',GRADE_PAGES[0].tiles,GRADE_PAGES[1].tiles,hc.faceOffset*16);c.put(0x18,0x6f,...l(inactiveCount));sta(0x002116);tileLoop('hcAnimatedLoop',6);lda(shownPlayer);c.put(0x1a);sta(shownPlayer);c.branch(0x80,'handicapDisplayDone');
+ }
  c.label('leave');blank();backup(false);for(const p of GRADE_PAGES){set(0x002116,p.map);set(0x004300,0x1809);set(0x004302,zeroAt&65535);reg8(0x004304,zeroAt>>16);set(0x004305,2048);dma();}
  set(active,0);set(owner,0);set(pending,0);set(shown,0xffff);set(target,0xffff);c.put(0xa9,0,0,0x5b,0x22,...l(0x80a310));reg8(0x00210b,0x22);
  // Keep the native fade/shadow flow and allow the original PPU sync again.
@@ -301,10 +520,10 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  }
  // The friendly setup runs with NMI disabled on some transitions. Set the
  // owner immediately before its native fade call, even in that case.
- if(menus.some(m=>m.context==='friendly')){
-  const at=0x0b*0x8000+(0xca3e&0x7fff),expected=[0x22,0x70,0x86,0x85];
-  if(expected.some((v,i)=>out[at+i]!==v))throw Error('Entrada incompatível na distribuição de controles.');
-  const stub=Uint8Array.from([0x08,0xc2,0x20,0x48,0xa9,6,0,0x8f,...l(pending),0x68,0x28,0x5c,...l(0x858670)]);
+ for(const m of menus.filter(m=>m.context==='friendly'||m.fadeCall!==undefined)){
+  const at=(m.bank&127)*0x8000+((m.fadeCall??0xca3e)&32767),entry=m.fadeEntry??0x858670,expected=[0x22,...l(entry)];
+  if(expected.some((v,i)=>out[at+i]!==v))throw Error('Entrada incompatível na tela '+m.id+'.');
+  const stub=Uint8Array.from([0x08,0xc2,0x20,0x48,...(m.id==='07'?[0xaf,...l(0x7e1542),0xc9,10,0,0xd0,7]:[]),0xa9,...w(m.owner),0x8f,...l(pending),0x68,0x28,0x5c,...l(entry)]);
   out.set([0x22,...l(alloc(stub))],at);
  }
  // The native game still owns all confirmation/cancellation and mode setup.

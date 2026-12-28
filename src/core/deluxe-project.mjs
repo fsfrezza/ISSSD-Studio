@@ -1,3 +1,11 @@
+import {hudSkinEnabled} from './deluxe-hud-skin.mjs';
+import {applyDeluxeVerticalScoreboard,applyDeluxeSevenSegmentHud} from './deluxe-vertical-scoreboard.mjs';
+import {applyDeluxeStatisticsTable,statisticsCustomHeader} from './deluxe-statistics-table.mjs';
+import {applyDeluxeLiveClock} from './deluxe-live-clock.mjs';
+import {handicapSceneActive} from './deluxe-handicap-composition.mjs';
+import {announcementSceneActive} from './deluxe-announcement-composition.mjs';
+import {stadiumSceneActive} from './deluxe-stadium-design-runtime.mjs';
+import {preMatchSceneActive} from './deluxe-prematch-design-runtime.mjs';
 import {nativeTitleCompositionSettings,nativeTitleCreditStyle} from './deluxe-title-native-style.mjs';
 import {validateTitlePresentation} from './deluxe-title-presentation.mjs';
 import {activeMenuScenes} from './deluxe-menu-design-frames.mjs';
@@ -138,7 +146,9 @@ export async function buildDeluxeProject(file,project,options){
   applyDeluxeGroupVisibility(out,rom,project);
   out=applyDeluxeMatchAnnouncements(out,rom,changes.matchAnnouncements);
   if(!gradeActive)out=applyDeluxeFormationPhotos(out,rom,project,formationDrafts);
-  applyDeluxeStatisticsSides(out,changes);
+  const statisticsHeaderThemed=statisticsCustomHeader(out,changes,rom,options);
+  applyDeluxeStatisticsSides(out,changes,statisticsHeaderThemed,options);
+  const liveClockApplied=applyDeluxeLiveClock(out,rom,changes,options);
   applyDeluxeIntroFlags(out,rom,project);
   // Allocate media after all other expansion assets so their banks remain intact.
   out=applyDeluxeOpeningMedia(out,rom,changes.openingMedia,changes.openingStart);
@@ -150,7 +160,10 @@ export async function buildDeluxeProject(file,project,options){
     crestDirectory=stageDeluxeCrestDirectory(out,project,{begin:0x2d8000});
     out=crestDirectory.rom;
   }
-  if(gradeActive||activeMenuScenes(changes).length)out=await applyDeluxeGradeScene(out,rom,playerBase,project,options,gradeActive);
+  const statisticsTableApplied=applyDeluxeStatisticsTable(out,changes,rom,options);
+  const verticalScoreboardApplied=applyDeluxeVerticalScoreboard(out,changes,options);
+  const digitalHudApplied=applyDeluxeSevenSegmentHud(out,rom,changes,options);
+  if(gradeActive||activeMenuScenes(changes).length||stadiumSceneActive(changes)||preMatchSceneActive(changes)||announcementSceneActive(changes)||handicapSceneActive(changes))out=await applyDeluxeGradeScene(out,rom,playerBase,project,options,gradeActive);
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){
     // For the supported 2 MB power-of-two ROM the checksum quartet contributes
@@ -161,5 +174,5 @@ export async function buildDeluxeProject(file,project,options){
   }
   const output=new Uint8Array(header.length+out.length);
   output.set(header);output.set(out,header.length);
-  return {appliedMenuScreens:[...new Set(activeMenuScenes(changes).map(s=>s.id))],rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
+  return {richHudApplied:verticalScoreboardApplied&&digitalHudApplied&&liveClockApplied&&hudSkinEnabled(changes),statisticsHeaderThemed,digitalHudApplied,verticalScoreboardApplied,statisticsTableApplied,liveClockApplied,appliedMenuScreens:[...new Set([...activeMenuScenes(changes).map(s=>s.id),...(stadiumSceneActive(changes)?['08']:[]),...(preMatchSceneActive(changes)?['07']:[]),...(announcementSceneActive(changes)?['09']:[]),...(handicapSceneActive(changes)?['06']:[])])],rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
 }

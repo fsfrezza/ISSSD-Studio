@@ -40,4 +40,3 @@ export function scoreboardClock(options,period,sim={}){
  const value=o.scope==='continuous'?(o.direction==='up'?previous+elapsed:total-previous-elapsed):(o.direction==='up'?elapsed:duration-elapsed);
  return String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');
 }
-

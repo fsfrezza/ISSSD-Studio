@@ -7,7 +7,7 @@ export function executeHook(memory,entry,initial={},nativeCalls=new Set()){
  const push=v=>{memory[r.s--]=v&255;},pop=()=>memory[++r.s],push16=v=>{push(v>>8);push(v);},pop16=()=>pop()|pop()<<8;
  const nz=v=>{r.p=(r.p&~0x82)|(v===0?2:0)|(v&0x8000?0x80:0);return v&65535;};
  const cmp=(a,b)=>{r.p=(r.p&~1)|(a>=b?1:0);nz((a-b)&65535);};
- const adc=v=>{const n=r.a+v+(r.p&1);r.p=(r.p&~1)|(n>65535?1:0);r.a=nz(n&65535);};
+ const adc=v=>{let n=r.a+v+(r.p&1);if(r.p&8){let carry=r.p&1; n=0;for(let i=0;i<16;i+=4){let digit=((r.a>>i)&15)+((v>>i)&15)+carry;carry=digit>9?1:0;if(carry)digit+=6;n|=(digit&15)<<i;}if(carry)n+=65536;}r.p=(r.p&~1)|(n>65535?1:0);r.a=nz(n&65535);};
  const branch=take=>{const n=byte();if(take)pc+=(n&128?n-256:n);};
  while(++steps<10000){switch(byte()){
   case 0x0B:push16(r.dp);break;case 0x2B:r.dp=nz(pop16());break;case 0x5B:r.dp=nz(r.a);break;case 0xB5:r.a=nz(read16(r.dp+byte()+r.x));break;case 0x74:write16(r.dp+byte()+r.x,0);break;
@@ -24,7 +24,7 @@ export function executeHook(memory,entry,initial={},nativeCalls=new Set()){
   case 0x9D:write16((r.db<<16)+word()+r.x,r.a);break;case 0x9F:write16(long()+r.x,r.a);break;case 0x7B:r.a=nz(r.dp);break;
   case 0xC5:cmp(r.a,read16(r.dp+byte()));break;
   case 0xE0:cmp(r.x,word());break;case 0xC0:cmp(r.y,word());break;case 0xC9:cmp(r.a,word());break;case 0xCF:cmp(r.a,read16(long()));break;case 0xDF:cmp(r.a,read16(long()+r.x));break;
-  case 0xD0:branch(!(r.p&2));break;case 0xF0:branch(r.p&2);break;
+  case 0x30:branch(r.p&0x80);break;case 0xD0:branch(!(r.p&2));break;case 0xF0:branch(r.p&2);break;
   case 0x90:branch(!(r.p&1));break;case 0xB0:branch(r.p&1);break;case 0x80:branch(true);break;
   case 0xE8:r.x=nz((r.x+1)&65535);break;
   case 0xBB:r.x=nz(r.y);break;case 0xAA:r.x=nz(r.a);break;case 0xA8:r.y=nz(r.a);break;

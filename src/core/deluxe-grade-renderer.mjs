@@ -74,6 +74,7 @@ export function drawGradeDataText(ctx,value,x,y,{size=12,align='left',color}={})
 }
 export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getArtwork=()=>null,createTextCanvas=null}={}){
  const p=d.layout==='grade-destaque'&&model.participant!==undefined?{...d.palette,background:gradeParticipantColor(d.palette.background,model.participant)}:d.palette,custom=d.layout==='personalizada',grade=d.layout==='grade-destaque',hits=[];
+ const compactDecorations=grade&&model.compactDecorations!==false;
  const fillText=grade?crispGradeText(ctx,createTextCanvas):ctx.fillText.bind(ctx);
  // Small bold outline fonts merge at 256 px. Use the regular face, still
  // respecting the chosen family and snapping its coverage to native pixels.
@@ -108,9 +109,9 @@ export function renderSelectionDesign(ctx,model,d,{image=null,artwork=null,getAr
  }
  rect(0,0,256,224,p.background);
  if(custom&&image){const r=d.fit==='cover'?Math.max(256/image.width,224/image.height):Math.min(256/image.width,224/image.height),w=d.fit==='stretch'?256:image.width*r,h=d.fit==='stretch'?224:image.height*r;ctx.drawImage(image,(256-w)/2,(224-h)/2,w,h);}
- if(!custom){if(d.theme==='estadio'){ctx.strokeStyle=p.border;ctx.globalAlpha=.25;ctx.strokeRect(8,8,240,208);ctx.beginPath();ctx.arc(128,112,44,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}else if(d.theme==='placar'||d.theme==='transmissao'){ctx.fillStyle=p.header;ctx.globalAlpha=.4;for(let y=0;y<224;y+=8)ctx.fillRect(0,y,256,1);ctx.globalAlpha=1;}
+ if(!custom){if(d.theme==='estadio'){ctx.strokeStyle=p.border;ctx.globalAlpha=.25;if(!compactDecorations){ctx.strokeRect(8,8,240,208);ctx.beginPath();ctx.arc(128,112,44,0,Math.PI*2);ctx.stroke();}ctx.globalAlpha=1;}else if(d.theme==='placar'||d.theme==='transmissao'){ctx.fillStyle=p.header;ctx.globalAlpha=.4;for(let y=0;y<224;y+=8)ctx.fillRect(0,y,256,1);ctx.globalAlpha=1;}
   rect(29,5,198,22,p.header,p.border);rect(13,31,230,26,p.header,p.border);}
- label('group',model.group.name,grade?{size:14}:{},184,p.title);label('title',model.team.name,grade?{size:17}:{},220,p.title);
+ label('group',model.group.name,grade?{size:compactDecorations?12:14}:{},184,p.title);label('title',model.team.name,grade?{size:compactDecorations?14:17}:{},220,p.title);
  const layout=d.layout;
  if(layout==='grade-destaque'){
   picture('identity',artwork,{x:55,y:91,size:artwork&&artwork.width===artwork.height?64:76});SECTORS.forEach(([k,t],i)=>stat(k,t,model.ratings[k],{x:174,y:71+i*14,width:110,size:12}));

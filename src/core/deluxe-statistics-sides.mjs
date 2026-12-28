@@ -2,6 +2,8 @@ import {PLUS_MAIN_MENU_GLYPHS} from './plus-main-menu-renderer.mjs';
 import {screenAdjustmentEnabled} from './deluxe-screen-adjustments.mjs';
 import {deluxeTeamAbbreviation} from './deluxe-team-abbreviation.mjs';
 import {renderDeluxeTeamAbbreviation} from './deluxe-team-visuals.mjs';
+import {effectiveDesign} from './deluxe-screen-designs.mjs';
+import {hudPaletteMix,hudTextMask,hudTiles} from './deluxe-hud-raster.mjs';
 
 const word=value=>[value&255,value>>8&255];
 const guard=(out,at,data)=>{
@@ -49,22 +51,29 @@ function applyExtraTime(out){
  out.set([0x22,0xa0,0xf9,0x8a,0xea,0xea,0xea],at);
 }
 
-export function applyDeluxeStatisticsSides(out,changes){
+export function applyDeluxeStatisticsSides(out,changes,themedHeader=false,options){
  if(!changes.structure)return;
  if(screenAdjustmentEnabled(changes,'extraTimeLabels'))applyExtraTime(out);
  if(!screenAdjustmentEnabled(changes,'statisticsLayout'))return;
  const bank=0xd4,table=0x2a0800;
  // Each team has three 8-pixel cells per row. Repeat scanlines to match
  // the two rows occupied by its flag. The fourth cell is padding.
- const records=new Uint8Array(128*128);
+ const records=new Uint8Array(128*128),d=effectiveDesign(changes,'match-statistics'),p=d.palette;
+ const header=hudPaletteMix(p.header,[p.panel,p.text,p.shadow]);
  for(const [team,entry] of changes.structure.teams.entries()){
+  if(themedHeader){
+   const mask=hudTextMask(deluxeTeamAbbreviation(entry),24,16,Math.min(14,Math.round(d.size/10)),d.font,options?.canvasFactory),pixels=new Uint8Array(24*16);
+   for(let y=0;y<16;y++)for(let x=0;x<24;x++){const i=y*24+x,shade=d.shadow&&(x>0&&mask[i-1]||y>0&&mask[i-24]);pixels[i]=mask[i]?2:shade?3:header(x,y);}
+   records.set(hudTiles(pixels,24,16),team*128);continue;
+  }
   const small=renderDeluxeTeamAbbreviation(deluxeTeamAbbreviation(entry));
   for(let y=0;y<16;y++)for(let x=0;x<3;x++){
    const source=x*16+(y>>1)*2,target=team*128+((y>>3)*3+x)*16+(y&7)*2;
    const bits=(small[source]<<8)|small[source+16];
    const outline=(small[source+1]<<8)|small[source+17];
-   records[target]=bits>>3&255;
-   records[target+1]=outline>>3&255;
+   const ink=bits>>3&255;
+   records[target]=themedHeader?~ink&255:ink;
+   records[target+1]=themedHeader?ink:outline>>3&255;
   }
  }
  guard(out,table,records);
@@ -79,7 +88,7 @@ export function applyDeluxeStatisticsSides(out,changes){
    0xa2,96,0,0xa0,...word(vram+side*48),0x22,0x37,0x8e,0x80);
   for(let y=0;y<2;y++){
    code.push(0xa0,...word(0x5840+x+y*32),0x22,0xe8,0x8d,0x80);
-   for(let c=0;c<3;c++)code.push(0xa9,firstTile+side*6+y*3+c,0x20,0x22,0x17,0x8e,0x80);
+   for(let c=0;c<3;c++)code.push(0xa9,firstTile+side*6+y*3+c,themedHeader?0x2c:0x20,0x22,0x17,0x8e,0x80);
    code.push(0x22,0x22,0x8e,0x80);
   }
  }

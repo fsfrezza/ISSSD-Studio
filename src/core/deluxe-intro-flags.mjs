@@ -6,7 +6,9 @@ const width=80,height=54,bytes=0xf40;
 
 export function applyDeluxeIntroFlags(out,base,project){
  const {changes}=project;
- if(!changes.structure||!screenAdjustmentEnabled(changes,'introFlags'))return;
+ // Explicit Original must match the native preview, regardless of the
+ // saved optimized adjustment. Keep the setting for later layout switches.
+ if(changes.screenDesigns?.['match-intro']?.layout==='original'||!changes.structure||!screenAdjustmentEnabled(changes,'introFlags'))return;
  const reserve=(at,data)=>{
   if(at+data.length>out.length||out.subarray(at,at+data.length).some(value=>value!==255))
    throw Error('Bandeiras da apresentação: reserva ocupada em '+at.toString(16));
