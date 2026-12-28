@@ -31,3 +31,22 @@ test('ROM build applies all three designs and does not require grade layout',{sk
 });
 
 test('friendly assignment distinguishes connected controller counts and preserves all native options',async()=>{const f=await menuFrames({changes});const s=MENU_SCENES.at(-1);assert.equal(s.offset,89);for(let i=0;i<9;i++){assert.ok(f[s.offset+i]);assert.notDeepEqual(f[s.offset+i].tilemap,f[s.offset+9+i].tilemap);assert.notDeepEqual(f[s.offset+9+i].tilemap,f[s.offset+27+i].tilemap);}});
+
+test('directional navigation stays in the same row or column even with an incomplete last row',async()=>{
+ const {gridNavigation,friendlyControlNavigation,nextDesignSelection,designModel,renderDesign}=await import('../src/core/deluxe-menu-design-renderer.mjs');
+ const {rasterCanvas}=await import('../src/core/deluxe-grade-scene.mjs');
+ const {effectiveDesign}=await import('../src/core/deluxe-screen-designs.mjs');
+ for(const [count,cols] of [[9,2],[10,2],[8,2],[6,3],[8,4],[3,3]]){
+  for(let i=0;i<count;i++)for(const key of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']){
+   const n=gridNavigation(count,cols,i,key);assert.ok(n>=0&&n<count);
+   if(['ArrowLeft','ArrowRight'].includes(key))assert.equal(Math.floor(i/cols),Math.floor(n/cols));else assert.equal(i%cols,n%cols);
+  }
+ }
+ assert.equal(friendlyControlNavigation(8,'ArrowRight'),8);
+ assert.equal(friendlyControlNavigation(7,'ArrowDown'),1);
+ assert.equal(nextDesignSelection('07','duas-colunas',10,0,'ArrowRight'),1);
+ assert.equal(nextDesignSelection('07','duas-colunas',10,0,'ArrowDown'),2);
+ const p={changes},ctx=rasterCanvas(),m=designModel('04',p,0,'friendly'),hits=renderDesign(ctx,'04',m,effectiveDesign(changes,'04'));
+ for(const i of [0,1,8])assert.equal(hits.filter(h=>h.id==='item'+i).length,1);
+ for(const i of [2,3,4,5,6,7])assert.equal(hits.filter(h=>h.id==='item'+i).length,2);
+});

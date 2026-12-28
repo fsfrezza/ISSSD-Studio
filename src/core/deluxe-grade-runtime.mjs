@@ -1,3 +1,4 @@
+import {friendlyControlNavigation,gridNavigation} from './deluxe-menu-design-renderer.mjs';
 import {HANDICAP_SCENE,handicapSceneActive,compileHandicapComposition} from './deluxe-handicap-composition.mjs';
 import {ANNOUNCEMENT_SCENE,announcementSceneActive,compileAnnouncementComposition} from './deluxe-announcement-composition.mjs';
 import {allocateCompactScene,COMPACT_RECORD_TILES,COMPACT_RECORD_MAP,COMPACT_MAP_CHUNK} from './deluxe-scene-compact-packing.mjs';
@@ -162,8 +163,8 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   prepared.common=0;hc=compileHandicapComposition(base,project,options);frames[HANDICAP_SCENE.offset]=hc.staticRegion;menus.push(HANDICAP_SCENE);
   for(const g of hc.groups)for(const v of g.variants){const h=new Uint8Array(v.bytes.length+32);h.set(v.bytes);h.set(v.palette.slice(0,32),v.bytes.length);hcHeaders.push(h);
    const m=v.map.slice();if(!g.absoluteMap)for(let j=0;j<m.length;j+=2){const n=m[j]|m[j+1]<<8,a=(n&0xfc00)|((n&1023)+g.offset);m.set(w(a),j);}hcMaps.push(m);}
-  for(const b of hc.faces.phases)for(let i=0;i<6;i++){const h=new Uint8Array(6*32+32);h.set(b.slice(i*6*32,(i+1)*6*32));hcFaceHeaders.push(h);}
-  const marker=new Uint8Array(3*32);marker.set(hc.faces.markers);hcFaceHeaders.push(marker);
+  for(const b of hc.faces.phases)for(let i=0;i<6;i++){const h=new Uint8Array(12*32+32);h.set(b.slice(i*12*32,(i+1)*12*32));hcFaceHeaders.push(h);}
+  const marker=new Uint8Array(2*32);marker.set(hc.faces.markers);hcFaceHeaders.push(marker);
  }
  let state,chunk,compact=false;
  for(const n of announcement||handicap?[]:[8,4,2,1]){try{state=allocateScene(input,frames,n,{extra:headers.flat()});chunk=n;break;}catch(e){if(!/espaço de ROM/.test(e.message))throw e;}}
@@ -491,17 +492,17 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   // animation frame becomes visible progressively over six vblanks.
   lda(target);cmp(0xffff);c.branch(0xf0,'hcAnimation');
   for(let i=0;i<6;i++){
-   c.put(0xaf,...l(hcFaceTable+i*4));sta(wantedPlayer);c.put(0xaf,...l(hcFaceTable+i*4+2));sta(forcePlayer);regionPage('hcInitFace'+i,GRADE_PAGES[0].tiles,GRADE_PAGES[1].tiles,(hc.faceOffset+i*6)*16);sta(0x002116);tileLoop('hcInitFaceLoop'+i,6);
+   c.put(0xaf,...l(hcFaceTable+i*4));sta(wantedPlayer);c.put(0xaf,...l(hcFaceTable+i*4+2));sta(forcePlayer);regionPage('hcInitFace'+i,GRADE_PAGES[0].tiles,GRADE_PAGES[1].tiles,(hc.faceOffset+i*12)*16);sta(0x002116);tileLoop('hcInitFaceLoop'+i,12);
   }
-  set(wantedPlayer,hcMarkerAt&65535);set(forcePlayer,hcMarkerAt>>>16);regionPage('hcMarker',GRADE_PAGES[0].tiles,GRADE_PAGES[1].tiles,(hc.faceOffset+36)*16);sta(0x002116);tileLoop('hcMarkerLoop',2);
+  set(wantedPlayer,hcMarkerAt&65535);set(forcePlayer,hcMarkerAt>>>16);regionPage('hcMarker',GRADE_PAGES[0].tiles,GRADE_PAGES[1].tiles,(hc.faceOffset+72)*16);sta(0x002116);tileLoop('hcMarkerLoop',1);
   set(shownPlayer,6);c.branch(0x80,'handicapCommitDone');
   c.label('hcAnimation');lda(shownPlayer);cmp(72);c.branch(0x90,'hcAnimOK');c.put(0xa9,0,0);c.label('hcAnimOK');sta(shownPlayer);c.put(0x0a,0x0a,0xaa);
   c.put(0xbf,...l(hcFaceTable));sta(wantedPlayer);c.put(0xbf,...l(hcFaceTable+2));sta(forcePlayer);
   // Compute face ordinal modulo six (at most eleven iterations).
-  lda(shownPlayer);c.label('hcModulo');cmp(6);c.branch(0x90,'hcModuloDone');c.put(0x38,0xe9,6,0).branch(0x80,'hcModulo');c.label('hcModuloDone').put(0x0a);sta(inactiveCount);c.put(0x0a,0x18,0x6f,...l(inactiveCount),0x0a,0x0a,0x0a,0x0a);sta(inactiveCount);
-  regionPage('hcAnimatedFace',GRADE_PAGES[0].tiles,GRADE_PAGES[1].tiles,hc.faceOffset*16);c.put(0x18,0x6f,...l(inactiveCount));sta(0x002116);tileLoop('hcAnimatedLoop',6);lda(shownPlayer);c.put(0x1a);sta(shownPlayer);c.branch(0x80,'handicapDisplayDone');
+  lda(shownPlayer);c.label('hcModulo');cmp(6);c.branch(0x90,'hcModuloDone');c.put(0x38,0xe9,6,0).branch(0x80,'hcModulo');c.label('hcModuloDone').put(0x0a);sta(inactiveCount);c.put(0x0a,0x18,0x6f,...l(inactiveCount),0x0a,0x0a,0x0a,0x0a,0x0a);sta(inactiveCount);
+  regionPage('hcAnimatedFace',GRADE_PAGES[0].tiles,GRADE_PAGES[1].tiles,hc.faceOffset*16);c.put(0x18,0x6f,...l(inactiveCount));sta(0x002116);tileLoop('hcAnimatedLoop',12);lda(shownPlayer);c.put(0x1a);sta(shownPlayer);c.branch(0x80,'handicapDisplayDone');
  }
- c.label('leave');blank();backup(false);for(const p of GRADE_PAGES){set(0x002116,p.map);set(0x004300,0x1809);set(0x004302,zeroAt&65535);reg8(0x004304,zeroAt>>16);set(0x004305,2048);dma();}
+ c.label('leave');blank();set(0x7e1ea0,0);backup(false);for(const p of GRADE_PAGES){set(0x002116,p.map);set(0x004300,0x1809);set(0x004302,zeroAt&65535);reg8(0x004304,zeroAt>>16);set(0x004305,2048);dma();}
  set(active,0);set(owner,0);set(pending,0);set(shown,0xffff);set(target,0xffff);c.put(0xa9,0,0,0x5b,0x22,...l(0x80a310));reg8(0x00210b,0x22);
  // Keep the native fade/shadow flow and allow the original PPU sync again.
  c.label('end').put(0x2b,0xab,0x7a,0xfa,0x68,0x28,0x6b);
@@ -540,6 +541,36 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   const at=(m.bank&0x7f)*0x8000+(m.dispatch&0x7fff),expect=[0x22,...l(m.input)];
   if(expect.some((v,i)=>out[at+i]!==v))throw Error('Entrada incompatível no menu '+m.id);
   out.set([0x22,...l(alloc(n.finish()))],at);
+ }
+ // Friendly distribution and pre-match have their own native input
+ // dispatchers. Preserve confirm/cancel and locked controllers, but replace
+ // directional actions with the exact row/column geometry of the preview.
+ const keys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+ for(const m of menus.filter(m=>m.context==='friendly'||m.id==='07'&&effectiveDesign(project.changes,'07').layout==='duas-colunas')){
+  const friendly=m.context==='friendly',count=friendly?9:10;
+  const input=friendly?0x858153:0x858151,pc=(m.bank&127)*0x8000+((friendly?0xca7e:0xbe5f)&32767);
+  const table=alloc(Uint8Array.from(keys.flatMap(key=>Array.from({length:16},(_,i)=>i<count?(friendly?friendlyControlNavigation(i,key):gridNavigation(count,2,i,key)):i)).flatMap(w)));
+  const n=new Code();
+  n.put(0x22,...l(input),0xe0,12,0).branch(0x90,'done');
+  n.put(0xe0,20,0).branch(0xb0,'done');
+  // The pre-match native routine also serves training and scenario menus.
+  // Only intercept when our two-column composition owns the display.
+  n.put(0x48,0xaf,...l(active),0xc9,...w(magic)).branch(0xd0,'native');
+  n.put(0xaf,...l(owner),0xc9,...w(m.owner)).branch(0xd0,'native');
+  n.put(0x68,0x48,0x8a,0x38,0xe9,12,0,0x0a,0x0a,0x0a,0x0a,0x48);
+  if(!friendly){
+   // $1522 is the port ordinal; $146a is the native confirmed-port mask.
+   n.put(0xa5,0x22,0x0a,0xaa,0xad,0x6a,0x14,0x3f,...l(0x81810a)).branch(0xd0,'locked');
+   n.put(0xb5,0x1c,0xc9,count,0).branch(0xb0,'locked');
+  }else n.put(0xa5,0x1c);
+  n.put(0x0a,0x18,0x63,1,0xaa,0xbf,...l(table),0x48);
+  if(!friendly)n.put(0xa5,0x22,0x0a,0xaa,0x68,0x95,0x1c);
+  else n.put(0x68,0x85,0x1c);
+  n.put(0x22,...l(0x85804b));
+  n.label('locked').put(0x68,0x68,0xa2,8,0,0x6b);
+  n.label('native').put(0x68);n.label('done').put(0x6b);
+  if([0x22,...l(input)].some((v,i)=>out[pc+i]!==v))throw Error('Entrada incompatível na navegação '+m.id+'.');
+  out.set([0x22,...l(alloc(n.finish()))],pc);
  }
  return out;
 }

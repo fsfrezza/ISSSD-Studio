@@ -54,26 +54,26 @@ export function preMatchCard(layout,index){const cols=layout==='duas-colunas'?2:
 export function drawPreMatchMarker(ctx,x,y,p){ctx.fillStyle=p.icon;ctx.fillRect(x,y,8,8);ctx.fillStyle=p.selected;for(const [dx,dy,w,h] of [[2,1,4,1],[5,2,1,2],[2,4,4,1],[2,5,1,1],[2,6,4,1]])ctx.fillRect(x+dx,y+dy,w,h);}
 export function drawMatchDesign(ctx,id,m,d,box,label){
  const p=d.palette,l=d.layout,by=key=>m.layers.find(t=>t.id===key);
- const put=(key,x,y,w,h,size,active)=>{const q=by(key);if(q)label({...q,x,y,...(size?{size}:{}),...(active===undefined?{}:{active})},w,h);};
+ const put=(key,x,y,w,h,size,active)=>{const q=by(key);if(q)label({...q,x,y,...(size?{size}:{}),...(active===undefined?{}:{active}),...(id==='06'&&key.startsWith('item')?{active:false,color:p.text}:{}),...(id==='06'&&/^(left|right)[12]$/.test(key)?{shadow:false,singleLine:true}: {})},w,h);};
  const card=(x,y,w,h,active=false)=>box(x,y,w,h,active?p.accent:p.panel,active?p.title:p.border);
  const flags=(y)=>{if(m.teamImages?.length){ctx.imageSmoothingEnabled=false;for(let i=0;i<2;i++)if(m.teamImages[i])ctx.drawImage(m.teamImages[i],i?226:12,y,18,12);}};
  const field=(x,y,w,h)=>{if(m.stadiumImage){ctx.imageSmoothingEnabled=false;ctx.drawImage(m.stadiumImage,x,y,w,h);}};
  box(8,7,240,27,p.header);put('title',128,20,234,22);
  if(id==='06'){
   const compact=l==='compacto',comparison=l==='comparativo';
-  const focus=(x,y,on)=>{if(on){ctx.fillStyle=p.accent;ctx.fillRect(x+24,y+3,24,2);}};
+  const focus=(x,y,w,h,on)=>{if(on){ctx.strokeStyle=p.accent;ctx.strokeRect(x+.5,y+.5,w-1,h-1);}};
   card(8,38,240,18);flags(42);put('team1',74,48,84,14);put('versus',128,48,16,14);put('team2',182,48,84,14);
   put('control1',64,60,112,8);put('control2',192,60,112,8);
   for(let i=0;i<3;i++){
    const y=64+i*32,active=i===m.selected,other=i===(m.sim.secondaryCursor??m.selected);
    if(i===0){
-    card(8,64,96,32);card(152,64,96,32);ctx.fillStyle=p.panel;ctx.fillRect(8,64,96,32);ctx.fillRect(152,64,96,32);card(104,64,48,32);focus(92,64,active||other);
+    card(8,64,96,32);card(152,64,96,32);ctx.fillStyle=p.panel;ctx.fillRect(8,64,96,32);ctx.fillRect(152,64,96,32);card(104,64,48,32);focus(104,64,48,32,active||other);
     // The face grid starts at y72, exactly aligned to the native tiles.
-    put('item0',128,80,46,28,8);put('left0',56,82,96,24);put('right0',200,82,96,24);continue;
+    label({...by('item0'),x:128,y:80,size:8,active:false,color:p.text},46,28);put('left0',56,82,96,24);put('right0',200,82,96,24);continue;
    }
-   if(comparison){card(8,y,240,32);put('item'+i,128,y+7,220,12,8);card(8,y+16,72,16);card(176,y+16,72,16);focus(8,y+16,active);focus(176,y+16,other);put('left'+i,44,y+25,68,12,10,false);put('right'+i,212,y+25,68,12,10,false);}
-   else if(compact){card(8,y,240,32);card(8,y,72,32);card(176,y,72,32);focus(8,y,active);focus(176,y,other);put('left'+i,44,y+16,68,24,10,false);put('item'+i,128,y+16,92,24,9);put('right'+i,212,y+16,68,24,10,false);}
-   else {card(8,y+2,72,28);card(176,y+2,72,28);focus(8,y+2,active);focus(176,y+2,other);card(82,y+2,92,28);put('left'+i,44,y+16,68,24,10,false);put('item'+i,128,y+16,88,24,9);put('right'+i,212,y+16,68,24,10,false);}
+   if(comparison){card(8,y,240,32);put('item'+i,128,y+7,220,12,8);card(8,y+8,72,24);card(176,y+8,72,24);focus(8,y+8,72,24,active);focus(176,y+8,72,24,other);put('left'+i,44,y+20,68,20,8,false);put('right'+i,212,y+20,68,20,8,false);}
+   else if(compact){card(8,y,240,32);card(8,y,72,32);card(176,y,72,32);focus(8,y,72,32,active);focus(176,y,72,32,other);put('left'+i,44,y+16,68,24,8,false);put('item'+i,128,y+16,92,24,9);put('right'+i,212,y+16,68,24,8,false);}
+   else {card(8,y,72,32);card(176,y,72,32);focus(8,y,72,32,active);focus(176,y,72,32,other);card(80,y,96,32);put('left'+i,44,y+16,68,24,8,false);put('item'+i,128,y+16,88,24,9);put('right'+i,212,y+16,68,24,8,false);}
   }
   put('row0',128,172,230,12);put('description',128,188,232,29,9);
  }else if(id==='07'){

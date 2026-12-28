@@ -51,21 +51,21 @@ export function handicapConditionMap(home,away,firstTile){
  return maps;
 }
 
-// Compact animated mode: the selected face is identified by a bar above
-// its tile, leaving the original face pixels untouched.
-export const COMPACT_FACE_SLOTS=38;
+// Both outlined and normal variants occupy adjacent slots per face, so an
+// animation DMA updates the two variants together. The top row is blank.
+export const COMPACT_FACE_SLOTS=73;
 export function compactHandicapFaceFrames(p){
- const f=compileHandicapFaces(p),blank=new Uint8Array(32),marker=new Uint8Array(32);
- for(let y=0;y<8;y++){blank[y*2]=255;marker[y*2]=y===3||y===4?0:255;marker[y*2+1]=y===3||y===4?255:0;}
- return {...f,phases:f.phases.map(b=>b.slice(0,36*32)),markers:Uint8Array.from([...blank,...marker])};
+ const f=compileHandicapFaces(p),blank=new Uint8Array(32);
+ for(let y=0;y<8;y++)blank[y*2]=255;
+ return {...f,phases:f.phases.map(b=>{const out=new Uint8Array(b.length);for(let i=0;i<6;i++){out.set(b.slice(i*192,(i+1)*192),i*384);out.set(b.slice((6+i)*192,(7+i)*192),i*384+192);}return out;}),markers:blank};
 }
 export function compactHandicapConditionMap(selected,side,firstTile){
  if(!Number.isInteger(selected)||selected<0||selected>=6)throw Error('Condição inválida.');
  const b=new Uint8Array(12*4*2);
  for(let position=0;position<6;position++){
   const face=side?5-position:position,pal=3+(face>>1);
-  for(let x=0;x<2;x++)b.set(word((pal<<10)|firstTile+36+(face===selected?1:0)),(position*2+x)*2);
-  for(let y=0;y<3;y++)for(let x=0;x<2;x++)b.set(word((pal<<10)|firstTile+face*6+y*2+x),((y+1)*12+position*2+x)*2);
+  for(let x=0;x<2;x++)b.set(word((pal<<10)|firstTile+72),(position*2+x)*2);
+  for(let y=0;y<3;y++)for(let x=0;x<2;x++)b.set(word((pal<<10)|firstTile+face*12+(face===selected?6:0)+y*2+x),((y+1)*12+position*2+x)*2);
  }
  return b;
 }

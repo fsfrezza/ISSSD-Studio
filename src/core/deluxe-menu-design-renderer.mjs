@@ -11,13 +11,18 @@ import {deluxeScreenModel} from './deluxe-screen-scenes.mjs';
 // Nine native choices, with the controller requirements tested by the game.
 export const FRIENDLY_CONTROL_ITEMS=Object.freeze(['1P × CPU','1P × 2P','1P + 2P × CPU','1P + 3P × 2P','1P + 2P + 3P × CPU','1P + 3P + 4P × 2P','1P + 2P + 3P + 4P × CPU','1P + 3P × 2P + 4P','CPU × CPU']);
 export const FRIENDLY_CONTROL_MINIMUM=Object.freeze([1,2,2,3,3,4,4,4,0]);
-export function friendlyControlNavigation(index,key){
- if(key==='ArrowLeft')return (index+8)%9;
- if(key==='ArrowRight')return (index+1)%9;
- if(key==='ArrowUp')return index>=2?index-2:index===0?8:7;
- if(key==='ArrowDown')return index+2<9?index+2:index===7?1:0;
- return index;
+// Row-major grid. Wrap only within the same row/column, never diagonally.
+export function gridNavigation(count,columns,index,key){
+ const row=Math.floor(index/columns),col=index%columns;
+ if(key==='ArrowLeft'||key==='ArrowRight'){
+  const width=Math.min(columns,count-row*columns);
+  return row*columns+(col+(key==='ArrowLeft'?-1:1)+width)%width;
+ }
+ if(key!=='ArrowUp'&&key!=='ArrowDown')return index;
+ const rows=Math.floor((count-1-col)/columns)+1;
+ return ((row+(key==='ArrowUp'?-1:1)+rows)%rows)*columns+col;
 }
+export function friendlyControlNavigation(index,key){return gridNavigation(9,2,index,key);}
 export function designModel(id,project,selected=0,context='league',sim={}){
  if(MATCH_HUD_DESIGNS.includes(id))return matchHudModel(id,project,selected,sim);
  if(Object.hasOwn(MATCH_DESIGN_SCREENS,id))return matchDesignModel(id,project,selected,sim);
@@ -47,17 +52,9 @@ export function designColumns(id,layout,count){
 }
 export function nextDesignSelection(id,layout,count,index,key){
  if(!count||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key))return index;
- if(isMatchDesign(id))return (index+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+count)%count;
- if(layout==='personalizada')return (index+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+count)%count;
- const columns=designColumns(id,layout,count),rows=Math.ceil(count/columns),row=Math.floor(index/columns),col=index%columns;
- if(key==='ArrowLeft'||key==='ArrowRight'){
-  if(columns===1)return index;
-  const width=Math.min(columns,count-row*columns);
-  return row*columns+(col+(key==='ArrowLeft'?-1:1)+width)%width;
- }
- if(rows===1)return index;
- const nextRow=(row+(key==='ArrowUp'?-1:1)+rows)%rows;
- return Math.min(count-1,nextRow*columns+col);
+ if(id==='07'&&layout==='duas-colunas'&&index<10)return gridNavigation(Math.min(count,10),2,index,key);
+ if(isMatchDesign(id)||layout==='personalizada')return (index+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+count)%count;
+ return gridNavigation(count,designColumns(id,layout,count),index,key);
 }
 export function renderDesign(ctx,id,model,d,image){
  const p=d.palette,layout=d.layout,custom=layout==='personalizada',layers=textLayers(model),drawn=[];
@@ -69,7 +66,7 @@ export function renderDesign(ctx,id,model,d,image){
   const hud=id==='scoreboard'?hudOptions(d.hud):null,isClock=q.id==='clock',isTeam=/^team[12]$/.test(q.id);
   const scale=hud?(hud[HUD_FONT_SCALE_KEYS[q.id]]??100)/100:1;
   let size=Math.round((hud&&isTeam&&hud.teamStyle==='condensed'?Math.min(8,q.size):q.size)*d.size/100*scale),lines;
-  const color=q.disabled?p.border:q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text;
+  const color=q.color??(q.disabled?p.border:q.active?(custom?p.accent:p.selected):q.id==='title'?p.title:p.text);
   if(q.id==='footer'){const r=drawPreviewButtonFooter(ctx,q.text,{...q,size,maxWidth:max,font:d.font,shadow:d.shadow,color,shadowColor:p.shadow});if(r){drawn.push({...q,...r});return;}}
   if(hud&&isClock&&hud.clockStyle==='digital'){
    // Scale the seven segments themselves, snapping all edges to the native pixel grid.
@@ -84,10 +81,10 @@ export function renderDesign(ctx,id,model,d,image){
   }
   const font=hud&&(isClock&&hud.clockStyle==='mono'||isTeam&&hud.teamStyle==='mono')?'monospace':hud&&isTeam&&hud.teamStyle==='condensed'?'Arial':d.font;
   if(hud)size=Math.max(4,Math.min(size,maxH-(d.shadow?1:0)));
-  do{ctx.font='bold '+size+'px '+designFontFamily(font);lines=hud?[String(q.text)]:words(ctx,q.text,max);if((lines.length*(size+2)-2<=maxH&&lines.every(l=>ctx.measureText(l).width<=max-(hud&&d.shadow?1:0)))||size<=(hud?4:6))break;size--;}while(true);
+  do{ctx.font='bold '+size+'px '+designFontFamily(font);lines=hud||q.singleLine?[String(q.text)]:words(ctx,q.text,max);if((lines.length*(size+2)-2<=maxH&&lines.every(l=>ctx.measureText(l).width<=max-(hud&&d.shadow?1:0)))||size<=(hud?4:6))break;size--;}while(true);
   ctx.textAlign=q.align;ctx.textBaseline='middle';
   const y=Number.isFinite(maxH)?q.y-(lines.length-1)*(size+2)/2:q.y;
-  if(d.shadow){ctx.fillStyle=p.shadow;lines.forEach((t,i)=>ctx.fillText(t,q.x+1,y+1+i*(size+2),max));}
+  if(d.shadow&&q.shadow!==false){ctx.fillStyle=p.shadow;lines.forEach((t,i)=>ctx.fillText(t,q.x+1,y+1+i*(size+2),max));}
   ctx.fillStyle=color;lines.forEach((t,i)=>ctx.fillText(t,q.x,y+i*(size+2),max));
   const width=Math.min(max,Math.max(...lines.map(t=>ctx.measureText(t).width),8));drawn.push({...q,left:q.align==='center'?q.x-width/2:q.align==='right'?q.x-width:q.x,top:y-size/2,width,height:lines.length*(size+2)-2,renderedSize:size});
  }
@@ -108,11 +105,9 @@ export function renderDesign(ctx,id,model,d,image){
    const col=i%2,row=Math.floor(i/2),x=8+col*122,y=44+row*31,w=118,h=27;
    const [home,away]=l.text.split(' × '),disabled=FRIENDLY_CONTROL_MINIMUM[i]>model.connected;
    box(x,y,w,h,l.active&&!disabled?p.accent:p.panel,l.active?p.accent:p.border);
-   label({...l,disabled,text:home,x:x+w/2,y:y+7,size:10},w-6,12);
-   label({...l,disabled,text:'X '+away,x:x+w/2,y:y+19,size:10},w-6,12);
+   if(i===0||i===1||i===8){label({...l,disabled,text:home+' X '+away,x:x+w/2,y:y+h/2,size:11,singleLine:true},w-6,h-4);}
+   else{label({...l,disabled,text:home,x:x+w/2,y:y+7,size:10,singleLine:true},w-6,12);label({...l,disabled,text:'X '+away,x:x+w/2,y:y+19,size:10,singleLine:true},w-6,12);Object.assign(drawn.at(-2),{left:x,top:y,width:w,height:h});}
    Object.assign(drawn.at(-1),{left:x,top:y,width:w,height:h});
-   // Both lines identify the same interactive card.
-   Object.assign(drawn.at(-2),{left:x,top:y,width:w,height:h});
   });label({id:'description',text:model.connected+(model.connected===1?' CONTROLE':' CONTROLES'),x:191,y:182,size:10,align:'center'},112,24);label(layers.at(-1),240,18);return drawn;
  }
  if(MATCH_HUD_DESIGNS.includes(id)){drawMatchHud(ctx,id,model,d,box,label);return drawn;}

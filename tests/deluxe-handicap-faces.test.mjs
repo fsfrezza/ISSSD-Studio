@@ -11,3 +11,14 @@ test('native face atlas gives twelve original animation frames, all six conditio
  assert.equal(read(a,0),200);assert.equal(read(a,20),200+66);assert.equal(read(b,0),200+66);assert.equal(read(b,20),200);
  assert.notDeepEqual(handicapConditionMap(0,5,200)[0],a);
 });
+
+test('compact animated cursor wraps the whole selected condition and updates both variants',async()=>{
+ const {compactHandicapFaceFrames,compactHandicapConditionMap,COMPACT_FACE_SLOTS}=await import('../src/core/deluxe-handicap-faces.mjs');
+ const p=effectiveDesign({},'06').palette,f=compactHandicapFaceFrames(p);
+ assert.equal(COMPACT_FACE_SLOTS,73);assert.equal(f.phases.length,12);
+ for(const phase of f.phases)for(let i=0;i<6;i++)assert.notDeepEqual(phase.slice(i*384,i*384+192),phase.slice(i*384+192,(i+1)*384));
+ const map=compactHandicapConditionMap(5,0,100),reverse=compactHandicapConditionMap(5,1,100),read=(m,i)=>(m[i]|m[i+1]<<8)&1023;
+ assert.equal(read(map,0),172);assert.equal(read(map,24+20),166);assert.equal(read(reverse,24),166);
+ // All six selected tiles in each side reference the outline variant.
+ for(let y=0;y<3;y++)for(let x=0;x<2;x++)assert.equal(read(map,((y+1)*12+10+x)*2),166+y*2+x);
+});
