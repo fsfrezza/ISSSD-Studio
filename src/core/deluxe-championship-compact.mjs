@@ -1,5 +1,6 @@
 // Experimental native World Cup runtime. Retain the native
 // records and ranking semantics; compact the group stride from six to four.
+import {compileCupGroupHeader,CUP_HEADER_CALL,CUP_HEADER_ORIGINAL,CUP_HEADER_WORKSPACE} from './deluxe-championship-header.mjs';
 import {compileChampionshipSave,CHAMPIONSHIP_SAVE} from './deluxe-championship-save.mjs';
 import {compileMegaCupEligibility} from './deluxe-megacup-eligibility.mjs';
 import {championshipRuntimePots,compileChampionshipDraw} from './deluxe-championship-draw.mjs';
@@ -104,6 +105,17 @@ export function applyChampionshipDiagnostic(input,base,changes,{megaHooks,batter
  }
 
  for(const {address,before,after} of planChampionshipExpandedIdBounds(changes))add(address,before,after);
+
+ // The fixed qualifying header is not valid for the eight-group format.
+ // Use the native tilemap after its original draw, before the fade-in.
+ const headerAt=free+CUP_HEADER_WORKSPACE,headerCpu=cpu(headerAt),header=compileCupGroupHeader(base,headerCpu);
+ if(headerAt+header.length>free+0x1800||out.subarray(headerAt,headerAt+header.length).some(v=>v!==255))throw Error('Copa do Mundo: reserva de cabeçalho ocupada.');
+ out.set(header,headerAt);
+ add(CUP_HEADER_CALL,CUP_HEADER_ORIGINAL,[0x22,...le24(headerCpu)]);
+ // Next-match icons must index the four flags loaded for this group,
+ // not the indices of all 32 teams in the tournament.
+ for(const address of [0x85c6a4,0x85c6ca])add(address,[0x20,0x62,0xc1,0x98,0x0a],[0x29,3,0,0x0a,0xea]);
+
 
  // Native RNG supplies the seed. An invalid player is blocked at
  // confirmation; BRK remains an invariant trap in this diagnostic only.

@@ -88,3 +88,28 @@ aceleradas e têm resultados controlados; o salto de rodadas só afeta
 a WRAM da sessão de teste. A classificação da Liga é comparada com
 os resultados esperados. Os arquivos de captura não fazem parte do
 repositório.
+
+## Correção da tabela de grupos
+
+O fluxo de geração normal da Copa configurada agora chama um ajuste de
+BG3 imediatamente após a tarefa nativa de cabeçalho em $85:C33B. A
+composição usa as letras já carregadas pela tela: COPA DO MUNDO e GRUPO
+A–H (valor de $165E), sem substituir os dados de partidas ou a
+classificação. O cabeçalho não é aplicado em fases diferentes da fase
+de grupos. O gráfico decorativo superior e as colunas nativas permanecem
+para a próxima etapa visual.
+
+Os dois objetos de bandeira de PRÓX. JOGO em $85:C6A4 e $85:C6CA
+recebiam o índice absoluto da equipe na lista de 32; agora recebem o
+índice local no grupo de quatro. Assim reutilizam as mesmas bandeiras já
+carregadas na tabela. Não há alterações de identidade, sorteio ou
+resultado.
+
+A validação executou o cabeçalho para os oito grupos, verificou todos os
+32 índices de bandeira em ambos os objetos e a preservação dos
+registradores e do tilemap fora do cabeçalho. A captura no emulador
+confirmou o grupo H e o próximo adversário nas três rodadas, tanto
+na matriz de confrontos quanto na classificação após cada rodada.
+A nova composição ainda não inclui estilos personalizáveis ou uma
+nova prévia no Editor. A revisão do chaveamento e das telas da Liga
+continua na etapa seguinte.
