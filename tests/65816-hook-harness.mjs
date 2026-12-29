@@ -1,6 +1,6 @@
 // Small 16-bit CPU harness for executing emitted ROM hooks. It checks branch
 // targets, register/flag preservation and actual WRAM writes, not JS models.
-export function executeHook(memory,entry,initial={},nativeCalls=new Set()){
+export function executeHook(memory,entry,initial={},nativeCalls=new Set(),maxSteps=10000){
  const r={a:0,x:0,y:0,p:0,s:0x1FF,db:0,dp:0,...initial},calls=[];let pc=entry,depth=0,steps=0;
  const read16=a=>memory[a]|memory[a+1]<<8,write16=(a,v)=>{memory[a]=v&255;memory[a+1]=v>>8&255;};
  const byte=()=>memory[pc++],word=()=>byte()|byte()<<8,long=()=>word()|byte()<<16;
@@ -9,7 +9,7 @@ export function executeHook(memory,entry,initial={},nativeCalls=new Set()){
  const cmp=(a,b)=>{r.p=(r.p&~1)|(a>=b?1:0);nz((a-b)&65535);};
  const adc=v=>{let n=r.a+v+(r.p&1);if(r.p&8){let carry=r.p&1; n=0;for(let i=0;i<16;i+=4){let digit=((r.a>>i)&15)+((v>>i)&15)+carry;carry=digit>9?1:0;if(carry)digit+=6;n|=(digit&15)<<i;}if(carry)n+=65536;}r.p=(r.p&~1)|(n>65535?1:0);r.a=nz(n&65535);};
  const branch=take=>{const n=byte();if(take)pc+=(n&128?n-256:n);};
- while(++steps<10000){switch(byte()){
+ while(++steps<maxSteps){switch(byte()){
   case 0x0B:push16(r.dp);break;case 0x2B:r.dp=nz(pop16());break;case 0x5B:r.dp=nz(r.a);break;case 0xB5:r.a=nz(read16(r.dp+byte()+r.x));break;case 0x74:write16(r.dp+byte()+r.x,0);break;
   case 0xF4:push16(word());break;case 0x08:push(r.p);break;case 0x28:r.p=pop();break;case 0xC2:r.p&=~byte();break;case 0xE2:r.p|=byte();break;
   case 0x48:push16(r.a);break;case 0x68:r.a=nz(pop16());break;
@@ -21,7 +21,7 @@ export function executeHook(memory,entry,initial={},nativeCalls=new Set()){
   case 0xA2:r.x=nz(word());break;case 0xA0:r.y=nz(word());break;case 0xA3:r.a=nz(read16(r.s+byte()));break;case 0x9C:write16(word(),0);break;case 0xA9:if(r.p&0x20){const v=byte();r.a=(r.a&0xFF00)|v;r.p=(r.p&~0x82)|(v===0?2:0)|(v&0x80);}else r.a=nz(word());break;case 0xAF:r.a=nz(read16(long()));break;
   case 0xBF:r.a=nz(read16(long()+r.x));break;case 0xA5:r.a=nz(read16(r.dp+byte()));break;
   case 0x85:write16(r.dp+byte(),r.a);break;case 0x8F:{const a=long();if(r.p&0x20)memory[a]=r.a&255;else write16(a,r.a);break;}
-  case 0x9D:write16((r.db<<16)+word()+r.x,r.a);break;case 0x9F:write16(long()+r.x,r.a);break;case 0x7B:r.a=nz(r.dp);break;
+  case 0x9D:write16((r.db<<16)+word()+r.x,r.a);break;case 0x9F:{const a=long()+r.x;if(r.p&0x20)memory[a]=r.a&255;else write16(a,r.a);break;}case 0x7B:r.a=nz(r.dp);break;
   case 0xC5:cmp(r.a,read16(r.dp+byte()));break;
   case 0xE0:cmp(r.x,word());break;case 0xC0:cmp(r.y,word());break;case 0xC9:cmp(r.a,word());break;case 0xCF:cmp(r.a,read16(long()));break;case 0xDF:cmp(r.a,read16(long()+r.x));break;
   case 0x30:branch(r.p&0x80);break;case 0xD0:branch(!(r.p&2));break;case 0xF0:branch(r.p&2);break;

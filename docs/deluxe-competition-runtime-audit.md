@@ -68,3 +68,72 @@ O compilador e os testes de calendário constituem a preparação dos dados,
 sem escrever nem ativar o calendário ampliado na ROM. A configuração
 do projeto permanece no mesmo esquema; o Editor continua informando que
 o novo formato está pendente. Nenhuma ROM é distribuída nesta etapa.
+
+## Classificação ampliada: rotina 65816 isolada
+
+A inspeção das rotinas $8B:9B06 e $8B:9B12 mostrou que os registros
+nativos guardam vitórias no byte alto e derrotas no baixo; ambas as
+contagens são de 6 bits no cálculo de classificação ($8B:9F19).
+Quando o placar é igual, a rotina de decisão nativa em $85:DAD6 também
+consulta as flags de resultado e os pênaltis. Não se deve inventar um
+sistema de três pontos, empate e saldo de gols para esse modo.
+
+O novo `deluxe-megacup-standings.mjs` emite uma rotina 65816 de
+classificação de 54 participantes; a tabela de IDs pode incluir qualquer
+slot regular de 0 a 59. Mantém o mesmo valor de posição para registros
+iguais, conforme $8B:9F83, e dá prioridade visual ao jogador em caso de
+igualdade, conforme $8B:9F19. Para demais registros iguais, usa ID de slot
+ascendente como desempate visual determinístico; a ordem exata do
+ordenador de objetos original em empates não foi reproduzida, mas a
+posição numérica permanece igual.
+
+Layout candidato restrito à área de competição já utilizada:
+
+| Endereço WRAM | Final inclusivo | Uso |
+| --- | --- | --- |
+| $7E:DC26 | $7E:DC9D | 60 registros de duas contagens, incluindo espaços não utilizados por equipes secretas |
+| $7E:DCA0 | $7E:DCDB | 60 posições de um byte |
+| $7E:DCDC | $7E:DCEB | memória temporária exclusiva do classificador |
+| $7E:DD08 | $7E:DD3D | 54 IDs classificados, um byte por equipe |
+| $7E:DD50 | $7E:DD85 | pênaltis das 27 partidas da rodada |
+| $7E:DD98 | $7E:DDCD | placares das 27 partidas da rodada |
+
+A memória de metadados $7E:DD00, $7E:DD02, $7E:DD04, $7E:DD06,
+$7E:DD07 e $7E:DDE0 fica fora dos novos arrays. O reset original
+$80:89E6 zera $7E:DC26–$7E:DCFC, portanto também os registros ampliados.
+A tabela compacta não deve coexistir com os escritores de palavras
+originais $8B:9F19 e $8B:9F83; é necessário substituir ambos e migrar
+a inicialização e as rotas de retomada. O layout ainda precisa de
+validação de vida útil durante partidas, senha, transições e outros
+modos antes de ser usado no jogo.
+
+Foram identificados e preparados leitores 65816 para $8B:95DF,
+$8B:A1CE, $8B:9E3C e $8B:9ED7, com preservação dos registradores e
+semântica N/Z da carga original. Os consumidores de pênaltis em
+$8B:9871 e $8B:9AA7 precisam apontar à nova área; os bytes esperados
+das seis chamadas foram confirmados na ROM USA. A função de plano
+retorna os patches, sem escrevê-los ou ligá-los à exportação.
+
+Validação:
+- Teste em Snes9x/libretro da rotina emitida, em execução isolada
+  de CPU 65816. Para 54 IDs não contíguos, em rodada 53, o classificador
+  retornou os 54 IDs na ordem esperada e as posições corretas.
+- Teste automatizado das 53 rodadas com os incrementadores **originais**
+  de vitórias/derrotas ($8B:9B06/$8B:9B12) e o novo classificador,
+  executados no harness de opcodes. Cada equipe terminou com exatamente
+  53 resultados, 1.431 vitórias e 1.431 derrotas no conjunto; nenhuma
+  equipe secreta recebeu resultados.
+- Teste de proteção de metadados, posições empatadas, IDs ampliados,
+  chamadas de leitura e assinaturas da ROM.
+- Nenhuma mudança foi ativada no fluxo do jogo ou no projeto salvo.
+
+Próximos pontos de integração: trocar os consumidores do calendário e o
+limite da rodada; adaptar as seis páginas nativas de seis equipes para
+nove páginas, inclusive os indicadores/posições e as tabelas de offsets
+em $81:F0E3 e $8B:F137. O contador de rodadas e o estado de conclusão
+consomem comparações distintas (por exemplo $8B:9A32, $8B:9CF8,
+$8B:9DBA e $8B:A29D), que devem ser alteradas conjuntamente. A etapa
+de final especial e o segundo turno passam pelos estados em $8B:A1CA,
+$8B:A1DA e $8B:A27D. As rotinas de senha e retomada em $83:F7A6 e
+seguintes precisam ser analisadas separadamente: o formato nativo não
+deve ser assumido capaz de representar os 54 registros ampliados.
