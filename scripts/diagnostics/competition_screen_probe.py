@@ -97,14 +97,14 @@ class Capture:
         self.records.append(record)
         print(json.dumps(record), flush=True)
 
-    def navigate(self, actions, prefix):
+    def navigate(self, actions, prefix, capture=True):
         for action in actions.split():
             if ':' in action:
                 button, frames = action.split(':')
                 self.emu.press(button, int(frames))
             else:
                 self.emu.frames(int(action))
-            if self.emu.state()[0]:
+            if capture and self.emu.state()[0]:
                 self.snap(prefix)
 
     def advance_to_prematch(self, prefix):
@@ -196,34 +196,17 @@ class Capture:
     def league(self, calendar, final=False, seed=None):
         e = self.emu
         p = Probe(e, calendar)
-        self.navigate('100 start:160 start:180 down:20 down:20 a:180 down:20 down:20 a:180 a:180 a:220', 'league-start')
+        self.navigate('100 start:160 start:180 down:20 down:20 a:180 down:20 down:20 a:180 a:180 a:220', 'league-start', capture=False)
         if seed is not None:
             # Diagnostic only: select a reproducible valid schedule before rebuilding history.
             e.write(0xdc24,seed)
         p.jump(calendar.rounds if final else 1, winning=True)
         e.press('a',220)
-        self.snap('league-prematch')
         p.assert_fixture()
-        before = [e.read(0xdc26+2*i) for i in range(60)]
-        completed, seed = e.read(0x1652), e.read(0xdc24)
-        # The first post-match task may be a native transition rather
-        # than a result menu. Use guarded clock acceleration, then wait
-        # for the normal result processor before inspecting records.
-        finish_match(e)
+        # The league has its own result-state and balanced-record checks.
+        # Do not use the cup-specific forced-win helper for these fixtures.
+        print(json.dumps(p.finish_round()), flush=True)
         self.snap('league-result')
-        for _ in range(16):
-            if e.state() == (0x8b,0x9496):
-                break
-            e.press('a',240)
-            self.snap('league-result')
-        else:
-            raise RuntimeError('League results not reached')
-        after = [e.read(0xdc26+2*i) for i in range(60)]
-        if (e.read(0x1652), e.read(0xdc24)) != (completed+1, seed):
-            raise AssertionError('Incorrect league round or seed')
-        for i, (a,b) in enumerate(zip(before,after)):
-            if b-a not in ((1,256) if i*2 in calendar.teams else (0,)):
-                raise AssertionError('Incorrect league record delta')
         for _ in range(24):
             e.press('a',240)
             self.snap('league-next')

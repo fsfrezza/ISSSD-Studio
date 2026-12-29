@@ -48,7 +48,7 @@ export function textLayers(model){
 function words(ctx,t,max){const arr=t.split(/\s+/),lines=[];let l='';for(const w of arr){const q=l?l+' '+w:w;if(l&&ctx.measureText(q).width>max){lines.push(l);l=w;}else l=q;}if(l)lines.push(l);return lines;}
 // The renderer and simulated directional navigation share the same grid dimensions.
 export function designColumns(id,layout,count){
- if(id==='scenarios')return layout==='quatro-colunas'?4:3;
+ if(id==='scenarios')return ['quatro-colunas','jornal'].includes(layout)?4:3;
  if(id==='07'&&layout==='duas-colunas')return 2;
  if(id==='01'&&['duas-colunas','original','optimized'].includes(layout))return 2;
  if(id==='04'&&layout==='grade')return Math.ceil(count/2);

@@ -7,7 +7,7 @@ export const DESIGN_SCREENS = {
   'training-practice':{title:'Treinos · exercício',layouts:['lista','lateral']},
   options:{title:'Opções',layouts:['painel-lateral','empilhado','compacto']},
   rules:{title:'Regras e árbitro',layouts:['painel-lateral','empilhado','compacto']},
-  scenarios:{title:'Cenários',layouts:['grade','quatro-colunas']},
+  scenarios:{title:'Cenários',layouts:['grade','quatro-colunas','jornal']},
   '01': {title:'Menu principal', layouts:['duas-colunas','lista']},
   '02': {title:'Jogatina',layouts:['lista','lateral','tres-colunas']},
   '04': {title:'Número de jogadores',layouts:['grade','lista','faixa']},
@@ -26,6 +26,7 @@ export const SELECTION_STAT_COLORS={gk:'#a552d8',df:'#28b94d',mf:'#f1d342',fw:'#
 export const SELECTION_STAT_COLOR_LABELS={gk:'Goleiro (GK)',df:'Defesa (DF)',mf:'Meio-campo (MF)',fw:'Ataque (FW)'};
 const RETIRED_DESIGNS = {'03':{layouts:['letreiro']},'11':{layouts:['letreiro']}};
 export const DESIGN_PALETTES = {
+ jornal:{background:'#eadbbd',header:'#f7efda',panel:'#f2e4ca',border:'#99846d',accent:'#a64830',title:'#24221d',text:'#342c22',selected:'#fff8df',icon:'#a64830',shadow:'#c5ae90'},
  estadio:{background:'#092b26',header:'#102e35',panel:'#164840',border:'#5ca797',accent:'#e9cd66',title:'#f2f3dd',text:'#e4f4e9',selected:'#132321',icon:'#8bd6b5',shadow:'#061915'},
  transmissao:{background:'#111d36',header:'#233650',panel:'#263e5e',border:'#6187b1',accent:'#51d6df',title:'#ffffff',text:'#d5e7f9',selected:'#102c40',icon:'#8ac9fe',shadow:'#080e1b'},
  arcade:{background:'#20172c',header:'#482253',panel:'#372342',border:'#bc5ab4',accent:'#ffcc47',title:'#fff3c5',text:'#f2e2f8',selected:'#341a41',icon:'#ff8ab3',shadow:'#110b17'},

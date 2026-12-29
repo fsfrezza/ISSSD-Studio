@@ -1,3 +1,4 @@
+import {renderScenarioWithinBudget} from './deluxe-scenario-renderer.mjs';
 import {isTrainingDesign} from './deluxe-training-designs.mjs';
 import {designModel,renderDesign,nextDesignSelection} from './deluxe-menu-design-renderer.mjs';
 import {effectiveDesign,isExperimentalScreenLayout} from './deluxe-screen-designs.mjs';
@@ -40,8 +41,8 @@ export async function menuFrames(project,options={},base){
    const raw=options.canvasFactory?options.canvasFactory(256,224).getContext('2d'):rasterCanvas();
    const ctx=priority&&options.canvasFactory?crispTextContext(raw,options.canvasFactory):raw;
    const state=['options','rules','scenarios'].includes(s.id)?priorityFrameState(s.id,n,project.changes):{selected:menuModelIndex(s,n),sim:{connected:variant+1}};
-   renderDesign(ctx,s.id,designModel(s.id,project,state.selected,s.context,{...state.sim,base}),design,image);
-   result[s.offset+variant*s.count+n]=encodeGradeFrame({rgba:ctx.getImageData(0,0,256,224).data,sources:[],design});
+   const model=designModel(s.id,project,state.selected,s.context,{...state.sim,base});
+   try{if(s.id==='scenarios')result[s.offset+variant*s.count+n]=renderScenarioWithinBudget(ctx,model,design,image).frame;else{renderDesign(ctx,s.id,model,design,image);result[s.offset+variant*s.count+n]=encodeGradeFrame({rgba:ctx.getImageData(0,0,256,224).data,sources:[],design});}}catch(error){throw Error(`Tela ${s.id}, quadro ${n+1}: ${error.message}`,{cause:error});}
   }}finally{image?.close();}
  }
  return result;

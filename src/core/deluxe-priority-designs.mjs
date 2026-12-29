@@ -53,19 +53,33 @@ export function drawPriorityDesign(ctx,id,m,d,box,label,drawn){
  const p=d.palette,by=k=>m.layers.find(l=>l.id===k);
  const put=(k,x,y,w,h,extra={})=>{const a=by(k);if(a)label({...a,x,y,...extra},w,h);};
  const selectedRect=(x,y,w,h,on)=>box(x,y,w,h,on?p.accent:p.panel,on?p.title:p.border);
- box(6,5,244,23,p.header);put('title',id==='scenarios'?111:128,16,id==='scenarios'?185:238,20);
  if(id==='scenarios'){
-  const columns=d.layout==='quatro-colunas'?4:3,rows=12/columns,areaH=79,ch=areaH/rows,cw=240/columns;
+  const journal=d.layout==='jornal',columns=['quatro-colunas','jornal'].includes(d.layout)?4:3;
+  // Integer, tile-aligned geometry keeps borders and rating glyphs reusable
+  // across cells, and leaves a dedicated region for the native description.
+  const cw=columns===4?64:80,ch=columns===4?24:16,left=columns===4?0:8;
+  const line=(x,y,w,c=p.border)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,1);};
+  box(8,0,240,28,p.header);
+  put('title',108,13,192,24,{size:journal?19:16,shadow:!journal});
+  if(journal){line(8,28,240,p.title);line(8,30,240,p.title);}
+  selectedRect(208,4,40,20,m.selected===12);put('item12',228,14,34,16,{singleLine:true});Object.assign(drawn.at(-1),{left:208,top:4,width:40,height:20});
+  // A five-point, five-pixel bitmap star: no font dependence or resampling.
+  const star=(x,y,filled,color)=>{const bits=filled?[4,4,31,14,10]:[4,4,27,10,10];ctx.fillStyle=color;bits.forEach((b,dy)=>{for(let dx=0;dx<5;dx++)if(b&(16>>dx))ctx.fillRect(x+dx,y+dy,1,1);});};
   for(let i=0;i<12;i++){
-   const x=8+i%columns*cw,y=31+Math.floor(i/columns)*ch,w=cw-3,h=ch-2;
-   selectedRect(x,y,w,h,m.selected===i);put('item'+i,x+13,y+h/2,22,h-2,{singleLine:true});
-   // Five small rating marks; separate from the selection cursor.
-   for(let j=0;j<5;j++){ctx.fillStyle=j<m.stars[i]?(m.selected===i?p.selected:p.accent):p.border;ctx.fillRect(Math.round(x+w-28+j*5),Math.round(y+h/2-2),3,4);}
+   const x=left+i%columns*cw,y=32+Math.floor(i/columns)*ch,w=cw,h=ch;
+   const active=m.selected===i;
+   selectedRect(x,y,w,h,active);
+   put('item'+i,x+12,y+h/2,20,h-2,{singleLine:true,size:11});
+   for(let j=0;j<5;j++)star(x+w-42+j*8,y+Math.floor((h-5)/2),j<m.stars[i],j<m.stars[i]?(active?p.selected:p.accent):p.border);
    Object.assign(drawn.at(-1),{left:x,top:y,width:w,height:h});
   }
-  selectedRect(210,7,38,19,m.selected===12);put('item12',229,16,35,14,{singleLine:true});Object.assign(drawn.at(-1),{left:210,top:7,width:38,height:19});
-  box(8,112,240,94,p.header);put('row0',128,122,230,14);put('row1',128,137,230,13);put('description',128,173,228,59);
+  box(8,112,240,96,p.header);
+  put('row0',128,123,230,18,{size:journal?14:12,singleLine:true});
+  put('row1',128,140,230,14,{size:10,singleLine:true});
+  if(journal)line(16,150,224,p.title);
+  put('description',journal?16:128,178,224,50,{size:10,align:journal?'left':'center',shadow:false});
  }else{
+  box(6,5,244,23,p.header);put('title',128,16,238,20);
   const rowH=id==='rules'?24:35;
   m.rows.forEach(([name,choices],i)=>{
    const referee=id==='rules'&&i===4,exit=id==='rules'&&i===5;const y=exit?185:32+i*rowH,h=referee?54:exit?19:rowH-3,active=i===m.selected;

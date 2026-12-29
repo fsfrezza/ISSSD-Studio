@@ -25,7 +25,7 @@ test('priority menus keep every choice and preserve custom layers through save a
  assert.deepEqual(pendingPriorityDesigns(p.changes),['options','rules','scenarios']);
 });
 test('scenario navigation follows rows and columns and reaches exit',()=>{
- for(const [layout,cols] of [['grade',3],['quatro-colunas',4]]){
+ for(const [layout,cols] of [['grade',3],['quatro-colunas',4],['jornal',4]]){
   assert.equal(nextDesignSelection('scenarios',layout,13,0,'ArrowRight'),1);
   assert.equal(nextDesignSelection('scenarios',layout,13,0,'ArrowDown'),cols);
   assert.equal(nextDesignSelection('scenarios',layout,13,cols,'ArrowUp'),0);
@@ -83,4 +83,20 @@ test('real project compiles all priority and existing designs together in 4 MiB'
  const result=await buildDeluxeProject(rom,p);
  for(const id of ['options','rules','scenarios'])assert.ok(result.appliedMenuScreens.includes(id));
  assert.equal(result.rom.length,0x400000);
+});
+
+test('scenario layouts remain within the 384-tile budget at large font sizes',async()=>{
+ const {renderScenarioWithinBudget}=await import('../src/core/deluxe-scenario-renderer.mjs');
+ const base=process.env.ISSSD_DELUXE_ROM?new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM)):null;
+ const p=fixture();
+ for(const layout of ['grade','quatro-colunas','jornal']){
+  writeScreenDesign(p.changes,'scenarios',{...screenDesign(p.changes,'scenarios'),layout,theme:layout==='jornal'?'jornal':'classico',font:layout==='jornal'?'Georgia':'Courier New',size:140});
+  for(let i=0;i<13;i++){
+   const d=effectiveDesign(p.changes,'scenarios'),m=designModel('scenarios',p,i,'league',{base});
+   const result=renderScenarioWithinBudget(rasterCanvas(),m,d,null);
+   assert.ok(result.frame.count<=384);
+   assert.equal(result.hit.filter(h=>/^item(?:[0-9]|1[012])$/.test(h.id)).length,13);
+   assert.equal(p.changes.screenDesigns.scenarios.size,140);
+  }
+ }
 });
