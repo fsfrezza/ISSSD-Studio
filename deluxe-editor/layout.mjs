@@ -4,6 +4,7 @@ const pages={
  rules:['Regras e árbitro','Personalize faltas, cartões, impedimento, prorrogação e arbitragem.'],
  training:['Treinos','Personalize a escolha do modo e exercícios, mantendo o desafio e os recordes originais.'],
  championship:['Campeonato','Defina as 32 equipes e seus quatro potes de sorteio.'],
+ megacup:['Megacopa','Escolha turno único ou turno e returno.'],
  scenarios:['Cenários','Edite as equipes, placares, tempo e descrição dos 12 desafios.'],
  'match-announcement':['Anúncio da partida','Edite os rótulos; Brasil, Inglaterra e U.S.A. permanecem como exemplos.'],
  'match-intro':['Apresentação da partida','Configure os elementos exibidos na apresentação das equipes.'],
@@ -41,6 +42,7 @@ function selectPage(id){
  if(id==='title-screen')document.dispatchEvent?.(new CustomEvent('deluxe:title-screen-open'));
  if(id==='team-selection')document.dispatchEvent?.(new CustomEvent('deluxe:team-selection-open'));
  if(id==='championship')document.dispatchEvent?.(new CustomEvent('deluxe:championship-open'));
+ if(id==='megacup')document.dispatchEvent?.(new CustomEvent('deluxe:megacup-open'));
  if(id==='scenarios')document.dispatchEvent?.(new CustomEvent('deluxe:scenarios-open'));
  for(const button of buttons){if(button.dataset.page===id)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
  document.getElementById('pageTitle').textContent=pages[id][0];

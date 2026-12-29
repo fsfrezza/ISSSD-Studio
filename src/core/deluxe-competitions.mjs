@@ -4,6 +4,18 @@ import {deluxeTeamIdentity} from './deluxe-team-identity.mjs';
 // These are project-only specifications until the competition runtime is adapted.
 // They deliberately do not modify ROM bytes or the existing group/roster tables.
 export const MEGACUP_SINGLE_ROUND=Object.freeze({format:'single-round',order:'random',secretFinal:false});
+export const MEGACUP_DOUBLE_ROUND=Object.freeze({format:'double-round',order:'random',secretFinal:false});
+export function megaCupSettings(changes){return changes.megaCup??MEGACUP_DOUBLE_ROUND;}
+export function megaCupFormatSummary(changes){
+ const teams=championshipTeams(changes).length,legs=megaCupSettings(changes).format==='single-round'?1:2;
+ const rounds=(teams-1)*legs;
+ return {teams,legs,rounds,matchesPerRound:teams/2,totalMatches:rounds*teams/2};
+}
+export function setMegaCupFormat(changes,format){
+ if(!['single-round','double-round'].includes(format))throw Error('Megacopa: formato de competição inválido.');
+ changes.megaCup={...(format==='single-round'?MEGACUP_SINGLE_ROUND:MEGACUP_DOUBLE_ROUND)};
+ return changes.megaCup;
+}
 export function championshipTeams(changes){
  const s=changes.structure,slots=s?s.groups.flat():DELUXE_TEAMS.map((_,i)=>i);
  return slots.map(slot=>({id:deluxeTeamIdentity(slot,s).plusId,slot,name:s?.teams[slot]?.name??DELUXE_TEAMS[slot]}));
@@ -29,10 +41,10 @@ export function setChampionshipTeam(changes,pot,slot,id){
 export function validateCompetitionSettings(changes){
  validateChampionshipPots(changes);
  const m=changes.megaCup;
- if(m!==undefined&&(!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).length!==3||Object.entries(MEGACUP_SINGLE_ROUND).some(([k,v])=>m[k]!==v)))throw Error('Megacopa: formato de competição inválido.');
+ if(m!==undefined&&(!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).length!==3||!['single-round','double-round'].includes(m.format)||m.order!=='random'||m.secretFinal!==false))throw Error('Megacopa: formato de competição inválido.');
 }
 export function pendingCompetitionSettings(changes){
- return [...(changes.championshipPots?['Campeonato (32 equipes e quatro potes)']:[]),...(changes.megaCup?['Megacopa (53 rodadas, sem returno)']:[])];
+ return [...(changes.championshipPots?['Campeonato (32 equipes e quatro potes)']:[]),...(changes.megaCup?['Megacopa ('+megaCupFormatSummary(changes).rounds+' rodadas, '+(megaCupSettings(changes).format==='single-round'?'turno único':'turno e returno')+')']:[])];
 }
 
 // Reference algorithms for the future SNES integration. Kept independent of
@@ -63,5 +75,6 @@ export function createMegaCupRounds(changes,random=Math.random){
   });
   rounds.push(matches);ring.splice(1,0,ring.pop());
  }
- return shuffle(rounds,random);
+ const first=shuffle(rounds,random);
+ return megaCupSettings(changes).format==='single-round'?first:[...first,...first.map(row=>row.map(([a,b])=>[b,a]))];
 }

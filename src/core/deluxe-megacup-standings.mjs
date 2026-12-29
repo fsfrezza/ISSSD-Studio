@@ -5,23 +5,23 @@ export const MEGACUP_WRAM=Object.freeze({
  records:0x7edc26,recordBytes:120, // runtime ID is the byte offset; W in high byte, L in low byte
  ranks:0x7edca0,rankBytes:60,    // indexed by runtime ID / 2
  scratch:0x7edcdc,scratchBytes:16,
- sorted:0x7edd08,sortedBytes:54, // one runtime ID per position
- penalties:0x7edd50,penaltyBytes:54,
- scores:0x7edd98,scoreBytes:54,
+ sorted:0x7edd08,sortedBytes:60, // one runtime ID per position
+ penalties:0x7edd50,penaltyBytes:60,
+ scores:0x7edd98,scoreBytes:60,
  player:0x7e19a6,
 });
 const validateIds=ids=>{
- if(!Array.isArray(ids)||ids.length!==54||new Set(ids).size!==54||ids.some(id=>!Number.isInteger(id)||id<0||id>=120||id%2))throw Error('Megacopa: são necessários 54 IDs regulares distintos.');
+ if(!Array.isArray(ids)||ids.length<2||ids.length>60||ids.length%2||new Set(ids).size!==ids.length||ids.some(id=>!Number.isInteger(id)||id<0||id>=120||id%2))throw Error('Megacopa: quantidade par de IDs regulares distintos necessária (até 60).');
 };
 export function megaCupStandingsReference(ids,records,player){
  validateIds(ids);
- const key=id=>records[id/2]&0x3f3f;
+ const key=id=>records[id/2]&0x7f7f;
  const sorted=[...ids].sort((a,b)=>key(b)-key(a)||Number(b===player)-Number(a===player)||a-b);
  return {sorted,ranks:sorted.map(id=>1+ids.filter(other=>key(other)>key(id)).length)};
 }
 const le16=n=>[n&255,n>>>8&255],le24=n=>[...le16(n),n>>>16&255];
 // Isolated 65816 routine for calculating native-style classification.
-// Input: 54 runtime IDs in a ROM table of words (sorted ascending),
+// Input: N runtime IDs in a ROM table of words (sorted ascending),
 // current player's ID in $7E19A6, packed win/loss records in $7EDC26.
 // Output: rank by slot and compact sorted team IDs. Preserves A/X/Y/P/DB/DP.
 // The native displayed rank counts all strictly greater records (not a
@@ -29,7 +29,7 @@ const le16=n=>[n&255,n>>>8&255],le24=n=>[...le16(n),n>>>16&255];
 // record, with slot order as deterministic fallback for the expanded list.
 export function compileMegaCupStandingsRoutine(ids,teamTableCpu){
  validateIds(ids);
- if(!Number.isInteger(teamTableCpu)||teamTableCpu<0x808000||teamTableCpu>0xffffff||(teamTableCpu&0xffff)<0x8000||(teamTableCpu&0xffff)+108>0x10000)throw Error('Megacopa: tabela de equipes fora do banco.');
+ if(!Number.isInteger(teamTableCpu)||teamTableCpu<0x808000||teamTableCpu>0xffffff||(teamTableCpu&0xffff)<0x8000||(teamTableCpu&0xffff)+ids.length*2>0x10000)throw Error('Megacopa: tabela de equipes fora do banco.');
  const table=Uint8Array.from([...ids].sort((a,b)=>a-b).flatMap(le16)), bytes=[],labels=new Map(),branches=[];
  const emit=(...v)=>bytes.push(...v),label=n=>labels.set(n,bytes.length);
  const branch=(op,target)=>{emit(op,0);branches.push({at:bytes.length-1,target});};
@@ -40,19 +40,19 @@ export function compileMegaCupStandingsRoutine(ids,teamTableCpu){
  const inc=a=>{lda(a);emit(0x1a);sta(a);};
  emit(0x08,0xc2,0x30,0x48,0xda,0x5a,0xd8); // PHP REP #$30 PHA PHX PHY CLD
  imm(0);sta(outer);
- label('outer');lda(outer);emit(0xaa);long(0xbf,teamTableCpu);sta(team);emit(0xaa);long(0xbf,w.records);word(0x29,0x3f3f);sta(key);
+ label('outer');lda(outer);emit(0xaa);long(0xbf,teamTableCpu);sta(team);emit(0xaa);long(0xbf,w.records);word(0x29,0x7f7f);sta(key);
  imm(1);sta(rank);imm(0);sta(position);sta(inner);
- label('inner');lda(inner);emit(0xaa);long(0xbf,teamTableCpu);sta(other);emit(0xaa);long(0xbf,w.records);word(0x29,0x3f3f);cmp(key);
+ label('inner');lda(inner);emit(0xaa);long(0xbf,teamTableCpu);sta(other);emit(0xaa);long(0xbf,w.records);word(0x29,0x7f7f);cmp(key);
  branch(0x90,'next');branch(0xd0,'better');
  // Tie: player's team first; otherwise ascending original slot.
  lda(other);cmp(team);branch(0xf0,'next');cmp(w.player);branch(0xf0,'before');
  lda(team);cmp(w.player);branch(0xf0,'next');lda(other);cmp(team);branch(0x90,'before');branch(0x80,'next');
  label('better');inc(rank);
  label('before');inc(position);
- label('next');lda(inner);emit(0x1a,0x1a);sta(inner);word(0xc9,108);branch(0x90,'inner');
+ label('next');lda(inner);emit(0x1a,0x1a);sta(inner);word(0xc9,ids.length*2);branch(0x90,'inner');
  lda(team);emit(0x4a,0xaa);lda(rank);emit(0xe2,0x20);long(0x9f,w.ranks);emit(0xc2,0x20);
  lda(position);emit(0xaa);lda(team);emit(0xe2,0x20);long(0x9f,w.sorted);emit(0xc2,0x20);
- lda(outer);emit(0x1a,0x1a);sta(outer);word(0xc9,108);
+ lda(outer);emit(0x1a,0x1a);sta(outer);word(0xc9,ids.length*2);
  // backwards jump exceeds a relative byte; exit via conditional skip + BRL.
  branch(0xb0,'done');emit(0x82,0,0);const at=bytes.length-2,delta=labels.get('outer')-bytes.length;bytes[at]=delta&255;bytes[at+1]=(delta>>8)&255;
  label('done');emit(0x7a,0xfa,0x68,0x28,0x6b);

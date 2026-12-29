@@ -39,7 +39,7 @@ test('reference draw keeps exactly one team from each pot in each of eight group
 test('reference MegaCup schedule: 54 regular teams, 53 distinct opponents, no secret team',async()=>{
  const {createMegaCupRounds}=await import('../src/core/deluxe-competitions.mjs');
  const structure={teams:Array.from({length:60},(_,i)=>({name:'Team '+i})),groups:Array.from({length:9},(_,i)=>Array.from({length:6},(_,j)=>i*6+j)),secret:[54,55,56,57,58,59]};
- const changes={structure};
+ const changes={structure,megaCup:{...MEGACUP_SINGLE_ROUND}};
  for(let seed=1;seed<=10;seed++){
   let state=seed;const rng=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/2**32);
   const rounds=createMegaCupRounds(changes,rng),seen=new Set();
@@ -49,4 +49,23 @@ test('reference MegaCup schedule: 54 regular teams, 53 distinct opponents, no se
   }
   assert.equal(seen.size,1431);
  }
+});
+
+test('MegaCup format only persists choice and dynamically derives round count; module is roster-independent',async()=>{
+ const {megaCupFormatSummary,setMegaCupFormat,megaCupSettings,MEGACUP_DOUBLE_ROUND,pendingCompetitionSettings,createMegaCupRounds}=await import('../src/core/deluxe-competitions.mjs');
+ const p=fixture();assert.deepEqual(megaCupSettings(p.changes),MEGACUP_DOUBLE_ROUND);
+ for(const n of [36,42,48,54,60]){
+  const c=n===36?{}:{structure:{teams:Array.from({length:60},(_,i)=>({name:'Team '+i})),groups:Array.from({length:n/6},(_,i)=>Array.from({length:6},(_,j)=>i*6+j))}};
+  setMegaCupFormat(c,'single-round');assert.equal(megaCupFormatSummary(c).rounds,n-1);
+  assert.equal(createMegaCupRounds(c).length,n-1);
+  setMegaCupFormat(c,'double-round');assert.equal(megaCupFormatSummary(c).rounds,2*(n-1));
+  assert.match(pendingCompetitionSettings(c)[0],new RegExp(String(2*(n-1))+' rodadas'));
+  const schedule=createMegaCupRounds(c);assert.equal(schedule.length,2*(n-1));assert.deepEqual(schedule[n-1],schedule[0].map(([a,b])=>[b,a]));
+  assert.deepEqual(Object.keys(c.megaCup).sort(),['format','order','secretFinal']);
+  validateCompetitionSettings(c);
+ }
+ setMegaCupFormat(p.changes,'single-round');const payload=exportDeluxeModule(p,'megacup');
+ assert.ok(!payload.roster);const q=fixture();setMegaCupFormat(q.changes,'double-round');
+ const result=importDeluxeModule(q,'megacup',payload);assert.deepEqual(result,p);
+ const invalid=structuredClone(payload);invalid.data.megaCup.rounds=53;assert.throws(()=>importDeluxeModule(q,'megacup',invalid));
 });

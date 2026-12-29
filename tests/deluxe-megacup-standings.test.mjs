@@ -95,3 +95,19 @@ test('native win/loss writes and expanded 65816 classification cover all 53 roun
  assert.equal(ids.reduce((sum,id)=>sum+mem[w.records+id],0),1431);
  for(const id of all.filter(id=>!ids.includes(id)))assert.equal(mem[w.records+id]|mem[w.records+id+1]<<8,0);
 });
+
+test('ranking code uses the actual roster size and supports 118 rounds without six-bit rollover',()=>{
+ for(const n of [36,42,48,54,60]){
+  const teams=all.slice(0,n),compiled=compileMegaCupStandingsRoutine(teams,cpu);
+  const mem=new Uint8Array(0x1000000);mem.set(compiled.table,cpu);mem.set(compiled.code,codeCpu);mem.fill(0xa5,w.sorted,w.sorted+w.sortedBytes);
+  const rounds=2*(n-1),records=new Uint16Array(60);
+  for(const id of teams){const wins=(id*13+rounds*7)%(rounds+1);records[id/2]=wins*256+(rounds-wins);mem[w.records+id]=records[id/2]&255;mem[w.records+id+1]=records[id/2]>>>8;}
+  mem[w.player]=teams.at(-1);
+  executeHook(mem,codeCpu,{},new Set(),200000);
+  const expected=megaCupStandingsReference(teams,records,teams.at(-1));
+  assert.deepEqual([...mem.subarray(w.sorted,w.sorted+n)],expected.sorted);
+  expected.sorted.forEach((id,i)=>assert.equal(mem[w.ranks+id/2],expected.ranks[i]));
+  assert.ok(mem.subarray(w.sorted+n,w.sorted+w.sortedBytes).every(v=>v===0xa5));
+  const winMax=Math.max(...teams.map(id=>records[id/2]>>>8));assert.equal(records[expected.sorted[0]/2]>>>8,winMax);
+ }
+});

@@ -44,6 +44,7 @@ export const DELUXE_MODULES=Object.freeze({
  rules:def('Regras e árbitro','rules',screen('rules','menuTexts.rules-native')),
  training:def('Treinos','training',['screenDesigns.training-mode','screenDesigns.training-practice','menuTexts.training-native','trainingHud','preMatchLabels.trainingStart','preMatchLabels.challengeStart']),
  championship:def('Campeonato','campeonato',['championshipPots'],true),
+ megacup:def('Megacopa','megacopa',['megaCup']),
  scenarios:def('Cenários','scenarios',screen('scenarios','scenarios','menuTexts.scenario-native'),true),
  stadiums:def('Estádios','stadiums',['stadiums','stadiumUnits']),
  sounds:def('Sons e vozes','sounds',['sounds']),

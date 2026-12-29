@@ -1,3 +1,4 @@
+import {renderMegaCup} from './megacup-editor.mjs';
 import {renderChampionship} from './championship-editor.mjs';
 import {validateCompetitionSettings} from '../src/core/deluxe-competitions.mjs';
 import {installModuleTransfer} from './module-transfer.mjs';
@@ -68,6 +69,8 @@ function showProjectRomRequest(value,name='Projeto Deluxe'){$('projectRomRequest
 function download(data,name,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function refreshChampionship(){renderChampionship($('championshipFields'),project,()=>{refreshChampionship();fileActions.clearDownload();status('Campeonato atualizado no projeto; salve o projeto para gravar.');});}
 document.addEventListener('deluxe:championship-open',refreshChampionship);
+function refreshMegaCup(){renderMegaCup($('megaCupFields'),project,()=>{fileActions.clearDownload();status('Megacopa atualizada no projeto; salve o projeto para gravar.');});}
+document.addEventListener('deluxe:megacup-open',refreshMegaCup);
 function render(){
   document.dispatchEvent?.(new CustomEvent('deluxe:editor-ready',{detail:!!(file&&project)}));
   if(project){ensureDeluxeTeamPhotos(project);ensureDeluxeTeamAbbreviations(project);migrateScreenAdjustments(project.changes);}
@@ -79,6 +82,7 @@ function render(){
   openingEditors.render();
   scenarioEditor.render();
   refreshChampionship();
+  refreshMegaCup();
   let tacticsWarning='';
   try{tacticsEditor.render();}catch(error){tacticsWarning='As táticas contêm um valor incompatível: '+error.message+'. O projeto foi preservado; revise as táticas antes de gerar a ROM.';$('tacticsStatus').textContent=tacticsWarning;}
   if(!project)renderTextActions();

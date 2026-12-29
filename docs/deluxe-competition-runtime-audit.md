@@ -137,3 +137,36 @@ de final especial e o segundo turno passam pelos estados em $8B:A1CA,
 $8B:A1DA e $8B:A27D. As rotinas de senha e retomada em $83:F7A6 e
 seguintes precisam ser analisadas separadamente: o formato nativo não
 deve ser assumido capaz de representar os 54 registros ampliados.
+
+## Retificação: formato independente da quantidade de equipes
+
+54 equipes é a configuração do projeto atual, não uma restrição da
+Megacopa. A aba **Megacopa** contém duas opções: **TURNO ÚNICO** e
+**TURNO E RETURNO**. A quantidade de equipes é derivada dos grupos
+regulares do projeto, excluindo o grupo secreto, sem gravar um número
+fixo de equipes/rodadas no projeto. Projetos anteriores com
+`megaCup.format: "single-round"` continuam compatíveis; a nova opção
+é `"double-round"`. Na ausência do campo, o padrão apresentado é
+turno e returno (formato original). O módulo independente
+`.issdmegacopa` transporta apenas a configuração, sem exigir a
+mesma estrutura de equipes.
+
+Para N participantes, o calendário tem N−1 rodadas por turno,
+N/2 confrontos por rodada e N(N−1)/2 confrontos por turno. O returno
+consulta novamente os mesmos pares, invertendo seus mandos. O compilador
+binário mantém uma tabela de um turno, evitando duplicar a área na ROM.
+O tamanho das tabelas, a última rodada, os limites de varredura e
+paginação devem ser derivados de N e do número de turnos na integração.
+Foram testados os algoritmos com 36, 42, 48, 54 e 60 participantes
+regulares (60 é capacidade do código, não uma nova estrutura de
+equipes habilitada no Editor).
+
+A classificação 65816 também passou a usar N fornecido pelo
+compilador, com espaço para até 60 IDs e contagens de sete bits
+(máximo de 118 jogos por equipe para N=60 em dois turnos). O formato
+de registros segue vitórias/derrotas nativos; o limite de seis bits
+anterior não basta para dois turnos. Os buffers compactos de IDs,
+placares e pênaltis agora têm capacidade de 60 bytes cada: os fins
+inclusivos são $7E:DD43, $7E:DD8B e $7E:DDD3 respectivamente;
+não atingem os metadados fixos. O runtime ainda está em preparação,
+não foi ativado pela mudança de configuração no Editor.
