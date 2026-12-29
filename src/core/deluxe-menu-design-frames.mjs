@@ -1,3 +1,4 @@
+import {REFEREE_BUST_COLORS} from './deluxe-referee-busts.mjs';
 import {renderScenarioWithinBudget} from './deluxe-scenario-renderer.mjs';
 import {isTrainingDesign} from './deluxe-training-designs.mjs';
 import {designModel,renderDesign,nextDesignSelection} from './deluxe-menu-design-renderer.mjs';
@@ -42,7 +43,7 @@ export async function menuFrames(project,options={},base){
    const ctx=priority&&options.canvasFactory?crispTextContext(raw,options.canvasFactory):raw;
    const state=['options','rules','scenarios'].includes(s.id)?priorityFrameState(s.id,n,project.changes):{selected:menuModelIndex(s,n),sim:{connected:variant+1}};
    const model=designModel(s.id,project,state.selected,s.context,{...state.sim,base});
-   try{if(s.id==='scenarios')result[s.offset+variant*s.count+n]=renderScenarioWithinBudget(ctx,model,design,image).frame;else{renderDesign(ctx,s.id,model,design,image);result[s.offset+variant*s.count+n]=encodeGradeFrame({rgba:ctx.getImageData(0,0,256,224).data,sources:[],design});}}catch(error){throw Error(`Tela ${s.id}, quadro ${n+1}: ${error.message}`,{cause:error});}
+   try{if(s.id==='scenarios')result[s.offset+variant*s.count+n]=renderScenarioWithinBudget(ctx,model,design,image).frame;else{renderDesign(ctx,s.id,model,design,image);result[s.offset+variant*s.count+n]=encodeGradeFrame({rgba:ctx.getImageData(0,0,256,224).data,sources:[],design,extraColors:s.id==='rules'&&design.layout!=='personalizada'?REFEREE_BUST_COLORS:[]});}}catch(error){throw Error(`Tela ${s.id}, quadro ${n+1}: ${error.message}`,{cause:error});}
   }}finally{image?.close();}
  }
  return result;

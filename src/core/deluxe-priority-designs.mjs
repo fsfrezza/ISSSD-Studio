@@ -1,5 +1,6 @@
 // Visual drafts for interactive menus. Their native gameplay routines remain
 // authoritative until a state-aware ROM renderer is implemented.
+import {drawRefereeBust} from './deluxe-referee-busts.mjs';
 import {DELUXE_MENU_SECTIONS} from './deluxe-menu-text.mjs';
 import {readDeluxeScenario,scenarioTeamNames,scenarioClock,scenarioDescriptionId,scenarioTextField,SCENARIO_RESTARTS} from './deluxe-scenarios.mjs';
 
@@ -89,7 +90,7 @@ export function drawPriorityDesign(ctx,id,m,d,box,label,drawn){
    const x=stack?12:compact?90:118,w=stack?232:248-x,cell=w/choices.length;if(d.layout==='painel-lateral'&&!stack)box(9,y+1,x-11,h-2,p.header,active?p.accent:p.border);
    put('item'+i,stack?128:14,stack?y+7:y+h/2,stack?226:x-19,stack?12:h-4,{align:stack?'center':'left',color:active?p.accent:p.text,singleLine:true});
    Object.assign(drawn.at(-1),{left:8,top:y,width:240,height:h});
-   choices.forEach((value,j)=>{const xx=x+j*cell,yy=stack?y+14:y+4,hh=stack?h-16:h-8,on=m.values[i]===j;selectedRect(xx,yy,cell-2,hh,on);if(referee){const cx=Math.round(xx+(cell-2)/2);ctx.fillStyle=on?p.selected:p.icon;if(j===3){ctx.fillRect(cx-3,yy+4,6,2);ctx.fillRect(cx+2,yy+6,2,5);ctx.fillRect(cx-1,yy+11,5,2);ctx.fillRect(cx-1,yy+16,2,2);}else{ctx.fillRect(cx-3,yy+3,6,6);ctx.fillRect(cx-6,yy+10,12,9);ctx.fillRect(cx-3,yy+19,2,6);ctx.fillRect(cx+1,yy+19,2,6);}}
+   choices.forEach((value,j)=>{const xx=x+j*cell,yy=stack?y+14:y+4,hh=stack?h-16:h-8,on=m.values[i]===j;selectedRect(xx,yy,cell-2,hh,on);if(referee){const cx=Math.round(xx+(cell-2)/2);ctx.fillStyle=on?p.selected:p.icon;if(j===3){ctx.fillRect(cx-3,yy+4,6,2);ctx.fillRect(cx+2,yy+6,2,5);ctx.fillRect(cx-1,yy+11,5,2);ctx.fillRect(cx-1,yy+16,2,2);}else{drawRefereeBust(ctx,j,cx,yy+2);}}
     label({id:'choice'+i+'_'+j,text:value,x:xx+(cell-2)/2,y:referee?yy+hh-8:yy+hh/2,size:referee?8:10,align:'center',active:on,singleLine:true},cell-5,hh-2);Object.assign(drawn.at(-1),{left:xx,top:yy,width:cell-2,height:hh,priorityRow:i,priorityChoice:j});});
   });
  }

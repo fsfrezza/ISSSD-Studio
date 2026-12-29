@@ -100,3 +100,34 @@ test('scenario layouts remain within the 384-tile budget at large font sizes',as
   }
  }
 });
+
+test('rules draw three distinct referee busts with fixed portrait colors and retain the four native choices',async()=>{
+ const {REFEREE_BUST_COLORS}=await import('../src/core/deluxe-referee-busts.mjs');
+ const {encodeGradeFrame}=await import('../src/core/deluxe-grade-scene.mjs');
+ const p=fixture(),colorSet=new Set(REFEREE_BUST_COLORS);
+ const rgb555=hex=>[1,3,5].reduce((out,pos,i)=>out|(Math.round(parseInt(hex.slice(pos,pos+2),16)*31/255)<<(i*5)),0);
+ const portraits=[];
+ for(let selected=0;selected<4;selected++){
+  writeScreenDesign(p.changes,'rules',{...screenDesign(p.changes,'rules'),layout:'compacto'});
+  const d=effectiveDesign(p.changes,'rules'),model=designModel('rules',p,4,'league',{row4:selected});
+  const ctx=rasterCanvas(),hits=renderDesign(ctx,'rules',model,d),rgba=ctx.getImageData().data;
+  const cards=hits.filter(h=>h.priorityRow===4);assert.equal(cards.length,4);
+  assert.deepEqual(model.rows[4][1],['CARLOS','HEINZ','HASEGAWA','ALEATÓRIO']);
+  const marks=cards.map(card=>{
+   const out=[];
+   for(let y=card.top+2;y<card.top+25;y++)for(let x=Math.round(card.left+card.width/2)-11;x<Math.round(card.left+card.width/2)+11;x++){
+    const i=(y*256+x)*4,hex='#'+Array.from(rgba.slice(i,i+3),v=>v.toString(16).padStart(2,'0')).join('');
+    if(colorSet.has(hex))out.push(hex);else out.push('.');
+   }
+   return out.join(',');
+  });
+  assert.equal(new Set(marks.slice(0,3)).size,3);
+  assert.ok(marks.slice(0,3).every(mark=>REFEREE_BUST_COLORS.filter(c=>mark.includes(c)).length>=4));
+  assert.ok(REFEREE_BUST_COLORS.every(c=>!marks[3].includes(c)));
+  if(!selected)portraits.push(...marks.slice(0,3));else assert.deepEqual(marks.slice(0,3),portraits);
+  const frame=encodeGradeFrame({rgba,sources:[],design:d,extraColors:REFEREE_BUST_COLORS});
+  assert.ok(frame.count<=384);
+  const palette=Array.from({length:16},(_,i)=>frame.palette[i*2]|frame.palette[i*2+1]<<8);
+  assert.ok(REFEREE_BUST_COLORS.every(c=>palette.includes(rgb555(c))));
+ }
+});

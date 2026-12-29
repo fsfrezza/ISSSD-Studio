@@ -66,8 +66,8 @@ export function gradeFramePixels(base,playerBase,project,group,team,{canvasFacto
  renderSelectionDesign(ctx,{group,team,ratings,compactDecorations,footer:'A: CONFIRMAR  B: CANCELAR'},d,{artwork:makeArtwork(mainSource,null),getArtwork:t=>artwork[group.teams.indexOf(t)]});
  return {rgba:ctx.getImageData(0,0,W,H).data,sources,mainSource,design:d};
 }
-export function encodeGradeFrame({rgba,sources,mainSource,design}){
- const common=unique(PALETTE_KEYS.filter(k=>design.palette[k]).map(k=>hex555(design.palette[k])));
+export function encodeGradeFrame({rgba,sources,mainSource,design,extraColors=[]}){
+ const common=unique([...PALETTE_KEYS.filter(k=>design.palette[k]).map(k=>hex555(design.palette[k])),...extraColors.map(hex555)]);
  // Tile palettes are independent of the native flag palette. Keep the exact
  // main flag colors wherever possible; merge the least noticeable near-duplicate
  // colors instead of evicting a less frequent but distinctive color.
