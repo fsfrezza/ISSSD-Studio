@@ -224,3 +224,7 @@
 .scoreboard-font-sizes small {grid-column:1/-1}
 .scoreboard-font-sizes + .design-simulation {grid-column:1/-1}
 @media(max-width:620px){.scoreboard-font-sizes{grid-template-columns:1fr}}
+
+.module-transfer{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;padding:12px 16px;margin-bottom:14px}
+.module-transfer-actions{display:flex;gap:8px;flex-wrap:wrap}
+.module-transfer small{flex-basis:100%;color:var(--muted,#586978)}

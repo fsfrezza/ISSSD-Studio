@@ -1,5 +1,5 @@
 import {nativeTitleStyle} from '../src/core/deluxe-title-native-style.mjs';
-import {TITLE_LAYOUTS,TITLE_EFFECTS,titlePresentation,titlePresentationPalette,titleTimeline,titleTrackAt,hasTitlePresentationDraft,animateTitleStripe} from '../src/core/deluxe-title-presentation.mjs';
+import {TITLE_LAYOUTS,TITLE_EFFECTS,titlePresentation,titlePresentationPalette,titleTimeline,titleTrackAt,hasTitlePresentationDraft,animateTitleStripe,titleStripeContinuous} from '../src/core/deluxe-title-presentation.mjs';
 import {effectiveDesign} from '../src/core/deluxe-screen-designs.mjs';
 import {designFontFamily} from '../src/core/deluxe-design-fonts.mjs';
 import {createDesignFontSelect} from './design-font-select.mjs';
@@ -70,7 +70,7 @@ export function installTitlePresentation({host,playHost,getProject,getBase,getMo
  const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=0;};
  function resetPlayback(){stop();time=null;transitionAt=null;layers=null;menuCanvas=null;}
  function redraw(){onRedraw();}
- function loop(ts){if(!getProject()){resetPlayback();return;}time=Math.max(0,ts-started);redraw();const t=titleTimeline(titlePresentation(getProject().changes));if(transitionAt!==null?time<transitionAt+t.transitionDuration:time<t.total||titlePresentation(getProject().changes).effects.stripe!=='none'&&getModel()?.elements.some(e=>e.role==='stripe'&&e.visible&&e.opacity))raf=requestAnimationFrame(loop);else{raf=0;}}
+ function loop(ts){if(!getProject()){resetPlayback();return;}time=Math.max(0,ts-started);redraw();const t=titleTimeline(titlePresentation(getProject().changes));if(transitionAt!==null?time<transitionAt+t.transitionDuration:time<t.total||titleStripeContinuous(titlePresentation(getProject().changes).effects.stripe)&&getModel()?.elements.some(e=>e.role==='stripe'&&e.visible&&e.opacity))raf=requestAnimationFrame(loop);else{raf=0;}}
  play.onclick=()=>{resetPlayback();time=0;started=performance.now();raf=requestAnimationFrame(loop);redraw();};
  pause.onclick=()=>stop();finish.onclick=()=>{resetPlayback();redraw();};slider.oninput=()=>{stop();transitionAt=null;time=Number(slider.value);redraw();};
  start.onclick=()=>{const d=titlePresentation(getProject().changes),t=titleTimeline(d);if(time!==null&&time<t.finish&&!d.skip)return;stop();time=Math.max(0,time??t.finish);transitionAt=time;started=performance.now()-time;raf=requestAnimationFrame(loop);redraw();};
@@ -80,7 +80,7 @@ export function installTitlePresentation({host,playHost,getProject,getBase,getMo
   for(const [key,e]of controls){if(e.type==='checkbox')e.checked=d[key];else e.value=d[key];}
   for(const [k,e]of Object.entries(effectFields))e.value=d.effects[k];for(const q of pos)q.e.value=d.credits[q.i][q.k];const palette=titlePreviewPalette(getBase(),p.changes,d);for(const [k,e]of Object.entries(colorFields))e.value=palette[k];
   fit.disabled=!d.image;clear.disabled=!d.image;
-  help.textContent=hasTitlePresentationDraft(p.changes)?'Nova apresentação salva como rascunho. As animações, o novo layout e o tema ainda não são executados pela ROM; a composição nativa permanece disponível.':'Modelo atual: as cores compatíveis dos créditos e do fundo são aplicadas na geração da ROM. O efeito clássico da faixa é preservado.';
+  help.textContent=hasTitlePresentationDraft(p.changes)?'Nova apresentação salva como rascunho. As animações, o novo layout e o tema ainda não são executados pela ROM; a composição nativa permanece disponível.':'Modelo atual: as cores compatíveis dos créditos e do fundo são aplicadas na geração da ROM. A chama clássica é uma animação de entrada da faixa; a tela final fica estática. A prévia da entrada é aproximada.';
   if(imageSrc!==d.image){imageSrc=d.image;image=null;if(d.image){const src=d.image,im=new Image();im.onload=()=>{if(imageSrc===src){image=im;redraw();}};im.src=src;}}
  }
  function drawBackground(ctx,d,palette){ctx.fillStyle=palette.background;ctx.fillRect(0,0,256,224);
@@ -90,7 +90,7 @@ export function installTitlePresentation({host,playHost,getProject,getBase,getMo
  function photoFrame(ctx,d,palette,e){if(!['panels','focus'].includes(d.layout)||!e.role.startsWith('photo')||!e.visible||e.photoStyle)return;ctx.save();ctx.strokeStyle=palette.border;if(e.maskPoints){ctx.beginPath();e.maskPoints.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.stroke();}else ctx.strokeRect(e.clipX-.5,e.clipY-.5,e.clipW+1,e.clipH+1);ctx.restore();}
  function paint(ctx,model,base,changes,frame,reference=false){
   const d=titlePresentation(changes),palette=titlePreviewPalette(base,changes,d),timeline=titleTimeline(d),animated=time!==null;
-  slider.max=Math.round(timeline.total);slider.value=Math.min(timeline.total,time??timeline.total);clock.textContent=time!==null&&time>=timeline.total&&transitionAt===null&&d.effects.stripe!=='none'?'Tela final · faixa animada':((time??timeline.total)/1000).toFixed(1)+' s';start.disabled=animated&&time<timeline.finish&&!d.skip;
+  slider.max=Math.round(timeline.total);slider.value=Math.min(timeline.total,time??timeline.total);clock.textContent=time!==null&&time>=timeline.total&&transitionAt===null&&titleStripeContinuous(d.effects.stripe)?'Tela final · faixa animada':((time??timeline.total)/1000).toFixed(1)+' s';start.disabled=animated&&time<timeline.finish&&!d.skip;
   drawBackground(ctx,d,palette);
   if(reference&&!animated){const c=canvas();put(c.getContext('2d'),titleCompositePixels(base).rgba);ctx.save();ctx.globalAlpha=.25;ctx.drawImage(c,0,0);ctx.restore();}
   if(!animated){
@@ -103,7 +103,7 @@ export function installTitlePresentation({host,playHost,getProject,getBase,getMo
   }
   if(!layers){const playbackModel=model.prepared&&d.layout==='current'?createTitleComposer(base,changes.titleScreen):model;layers=playbackModel.elements.filter(e=>e.visible&&e.opacity).slice().sort((a,b)=>a.priority-b.priority).map(e=>{const c=canvas(),rgba=renderTitleComposer(playbackModel,{onlyId:e.id,photoBorder:d.layout==='current'&&!!changes.titleScreen?.photoBorder}).rgba;put(c.getContext('2d'),rgba);return {e,c,rgba,phase:-1};});}
   for(const layer of layers){const {e,c,rgba}=layer,{effect,progress:p}=titleTrackAt(timeline,e.role,time);if(p<=0)continue;ctx.save();ctx.imageSmoothingEnabled=false;
-   if(e.role==='stripe'){const start=timeline.tracks.find(t=>t.role==='stripe').start,phase=Math.floor(Math.max(0,time-start)*d.speed/100/40)*40;if(effect!=='none'&&phase!==layer.phase){put(c.getContext('2d'),animateTitleStripe(rgba,effect,phase));layer.phase=phase;}ctx.globalAlpha=effect==='none'?1:p;}
+   if(e.role==='stripe'){const start=timeline.tracks.find(t=>t.role==='stripe').start,phase=Math.floor(Math.max(0,time-start)*d.speed/100/40)*40;const nativeFinished=effect==='native'&&p>=1,framePhase=nativeFinished?-2:phase;if(effect!=='none'&&framePhase!==layer.phase){put(c.getContext('2d'),nativeFinished?rgba:animateTitleStripe(rgba,effect,phase));layer.phase=framePhase;}ctx.globalAlpha=effect==='none'?1:p;}
    else if(['fade','shine','native'].includes(effect))ctx.globalAlpha=p;
    if(effect==='slide'){const dx=(e.x+e.width/2<128?-1:1)*256*(1-p);ctx.translate(Math.round(dx),0);}
    if(effect==='vertical')ctx.translate(0,Math.round(-224*(1-p)));

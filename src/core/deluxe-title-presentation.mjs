@@ -89,7 +89,10 @@ export function titleTrackAt(timeline,role,time){
  return {effect:track.effect,progress:time<track.start?0:track.duration===0?1:Math.min(1,(time-track.start)/track.duration)};
 }
 
-// Simulated continuous modulation. Work on existing stripe pixels only;
+// The classical native flame reveals the stripe once, rather than
+// animating indefinitely on the final title. Only alternative effects loop.
+export const titleStripeContinuous=effect=>['pulse','wave','shine'].includes(effect);
+// Simulated modulation. Work on existing stripe pixels only;
 // opacity, silhouette, position and base hue never change. Native flame
 // timing/palette writes remain the ROM's own routine.
 export function animateTitleStripe(rgba,effect,elapsed,width=256,height=224){

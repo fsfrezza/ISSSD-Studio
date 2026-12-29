@@ -121,3 +121,9 @@ test('Native title background, credit colors and pixel shadows compile; original
  assert.deepEqual([...values].sort(),[0,1,2]);
  p.changes.titlePresentation.effects.photos='fade';assert.equal(hasTitlePresentationDraft(p.changes),true);
 });
+
+test('classic flame is entrance-only; alternative stripe effects may loop on final title',async()=>{
+ const {titleStripeContinuous}=await import('../src/core/deluxe-title-presentation.mjs');
+ assert.equal(titleStripeContinuous('native'),false);assert.equal(titleStripeContinuous('none'),false);
+ for(const effect of ['pulse','wave','shine'])assert.equal(titleStripeContinuous(effect),true);
+});
