@@ -36,7 +36,7 @@ export const DESIGN_DEFAULT = {layout:'original',theme:'estadio',inherit:false,c
 const LAYOUT_MIGRATION = {scoreboard:{'canto-esquerdo':'compacto','canto-direito':'compacto',inferior:'compacto',separado:'segmentado'},'01':{lateral:'lista',cartoes:'duas-colunas',classico:'lista',placar:'duas-colunas'},'02':{grade:'lista',abas:'tres-colunas'},'04':{'duas-colunas':'grade',painel:'grade'}};
 function supportedLayout(id,layout){const m=LAYOUT_MIGRATION[id];return m&&Object.hasOwn(m,layout)?m[layout]:layout;}
 export const PRIORITY_DESIGNS=['options','rules','scenarios'];
-export const pendingPriorityDesigns=changes=>PRIORITY_DESIGNS.filter(id=>screenDesign(changes,id).layout!=='original');
+export const pendingPriorityDesigns=(changes,applied=[])=>PRIORITY_DESIGNS.filter(id=>screenDesign(changes,id).layout!=='original'&&!applied.includes(id));
 export const MATCH_DESIGN_SCREENS=Object.freeze({'06':'handicap','07':'pre-match','08':'stadium-screen','09':'match-announcement'});
 export const MATCH_HUD_DESIGNS=Object.freeze(['match-intro','scoreboard','match-statistics']);
 export const isMatchDesign=id=>Object.hasOwn(MATCH_DESIGN_SCREENS,id)||MATCH_HUD_DESIGNS.includes(id);

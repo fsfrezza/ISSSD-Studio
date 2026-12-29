@@ -1,4 +1,4 @@
-import {friendlyControlNavigation,gridNavigation} from './deluxe-menu-design-renderer.mjs';
+import {friendlyControlNavigation,gridNavigation,nextDesignSelection} from './deluxe-menu-design-renderer.mjs';
 import {HANDICAP_SCENE,handicapSceneActive,compileHandicapComposition} from './deluxe-handicap-composition.mjs';
 import {ANNOUNCEMENT_SCENE,announcementSceneActive,compileAnnouncementComposition} from './deluxe-announcement-composition.mjs';
 import {allocateCompactScene,COMPACT_RECORD_TILES,COMPACT_RECORD_MAP,COMPACT_MAP_CHUNK} from './deluxe-scene-compact-packing.mjs';
@@ -26,7 +26,7 @@ const startRecord=SCENE_RECORD_HEADER,owner=0x7e1f24,pending=0x7e1f26,shownPlaye
 // Co-locate tiles shared across teams, so whole contiguous DMA runs can
 // be reused from ROM. Flip-normalization keeps physically identical tiles
 // identical even if their first occurrence in the screen used another flip.
-export function prepareGradePages(frames,families=[],gradeCount=0){
+export function prepareGradePages(frames,families=[],gradeCount=0,stableFamilies=new Set()){
  const reverse=Uint8Array.from({length:256},(_,v)=>{let n=0;for(let i=0;i<8;i++)n=(n<<1)|(v>>i&1);return n;});
  const keys=new Map(),frequency=new Map(),familyFrequency=new Map(),slotMap=new Map(GRADE_TILE_SLOTS.map((slot,i)=>[slot,i]));
  const all=frames.map((f,frameIndex)=>{
@@ -42,9 +42,34 @@ export function prepareGradePages(frames,families=[],gradeCount=0){
   }
   return {f,tiles,family};
  });
+ const stable=new Map();
+ // Priority menus vary independent controls. Assign a shared tile slot to
+ // mutually exclusive graphics; a tile keeps the same index across all
+ // compatible states, so unchanged map regions remain byte-identical.
+ for(const family of stableFamilies){
+  const local=familyFrequency.get(family);if(!local)continue;
+  const rows=all.filter(r=>r?.family===family),used=rows.map(()=>new Set()),occurs=new Map();
+  rows.forEach((r,i)=>r.tiles.forEach(t=>{if(!occurs.has(t.key))occurs.set(t.key,[]);occurs.get(t.key).push(i);}));
+  const entries=[...local.keys()].sort((a,b)=>local.get(b)-local.get(a)||a.localeCompare(b)),index=new Map(),defaults=[];
+  for(const k of entries){
+   const locations=occurs.get(k);let slot=0;
+   while(locations.some(i=>used[i].has(slot)))slot++;
+   index.set(k,slot);if(defaults[slot]===undefined)defaults[slot]=k;
+   locations.forEach(i=>used[i].add(slot));
+  }
+  if(defaults.length>GRADE_TILE_SLOTS.length)continue;
+  const bytes=new Uint8Array(defaults.length*32);defaults.forEach((k,i)=>bytes.set(keys.get(k),i*32));stable.set(family,{index,bytes,count:defaults.length});
+ }
  const total=all.filter(Boolean).length,common=[...frequency.values()].filter(n=>n===total).length;
  return {common,frames:all.map((row,frameIndex)=>{
   if(!row)return null;const {f,tiles,family}=row,local=familyFrequency.get(family);
+  const fixed=stable.get(family);
+  if(fixed){
+   const map=f.tilemap.slice(0,1792);
+   for(let j=0;j<map.length;j+=2){const v=map[j]|map[j+1]<<8,t=tiles[slotMap.get(v&1023)],n=((v&0xfc00)^t.flip)|fixed.index.get(t.key);map.set(w(n),j);}
+   const bytes=fixed.bytes.slice();for(const t of tiles)bytes.set(t.bytes,fixed.index.get(t.key)*32);
+   return {map,bytes,count:fixed.count,palette:f.palette};
+  }
   // Global common tiles must remain identical on both VRAM pages. Then
   // cluster the common tiles of each menu/group, making their DMA blocks
   // exactly reusable even if the rest of the screen changes.
@@ -140,11 +165,11 @@ export function allocateScene(input,frames,chunk,{extra=[]}={}){
 }
 export async function applyDeluxeGradeScene(input,base,playerBase,project,options,gradeActive=true){
  const menus=activeMenuScenes(project.changes),stadium=stadiumSceneActive(project.changes),preMatch=preMatchSceneActive(project.changes),announcement=announcementSceneActive(project.changes),handicap=handicapSceneActive(project.changes),raw=gradeActive?gradeFrames(base,playerBase,project,options):[];
- const gradeCount=raw.length;const menu=await menuFrames(project,options);menu.forEach((f,i)=>{raw[i]=f;});
+ const gradeCount=raw.length;const menu=await menuFrames(project,options,base);menu.forEach((f,i)=>{raw[i]=f;});
  const families=[];
  if(gradeActive)deluxeGroupView(base,project).forEach((g,i)=>g.teams.forEach(t=>{families[t.projectSlot]=i+10;}));
- for(const m of menus)for(let i=0;i<m.count*(m.variants??1);i++)families[m.offset+i]=m.owner;
- const prepared=prepareGradePages(raw,families,gradeCount),frames=prepared.frames;
+ for(const m of menus)for(let i=0;i<m.count*(m.variants??1);i++)families[m.offset+i]=['options','rules','scenarios'].includes(m.id)?100+m.owner:m.owner;
+ const prepared=prepareGradePages(raw,families,gradeCount,new Set([112,113])),frames=prepared.frames;
  if(stadium){prepared.common=0;stadiumDesignFrames(base,project,options).forEach((f,i)=>{frames[i]=f;});menus.push(STADIUM_SCENE);}
  let headers=[];
  if(preMatch){prepared.common=0;const primary=prepareGradePages(preMatchRawFrames(project,options)).frames;preMatchVariants(primary,project).forEach((f,i)=>{frames[i]=f;});headers=compilePreMatchHeaders(base,project,options);menus.push(PREMATCH_SCENE);}
@@ -167,8 +192,8 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   const marker=new Uint8Array(2*32);marker.set(hc.faces.markers);hcFaceHeaders.push(marker);
  }
  let state,chunk,compact=false;
- for(const n of announcement||handicap?[]:[8,4,2,1]){try{state=allocateScene(input,frames,n,{extra:headers.flat()});chunk=n;break;}catch(e){if(!/espaço de ROM/.test(e.message))throw e;}}
- if(!state){state=allocateCompactScene(input,frames,gradeFreeSpans(input),{headerRecords:[...headers.flat(),...annHeaders,...hcHeaders,...hcFaceHeaders],extraRecords:[...annMaps,...hcMaps],runtimeReserve:handicap?21504:announcement?14336:6144});chunk=1;compact=true;}
+ for(const n of announcement||handicap||menus.some(m=>m.id==='options'||m.id==='rules')?[]:[8,4,2,1]){try{state=allocateScene(input,frames,n,{extra:headers.flat()});chunk=n;break;}catch(e){if(!/espaço de ROM/.test(e.message))throw e;}}
+ if(!state){state=allocateCompactScene(input,frames,gradeFreeSpans(input),{headerRecords:[...headers.flat(),...annHeaders,...hcHeaders,...hcFaceHeaders],extraRecords:[...annMaps,...hcMaps],runtimeReserve:(handicap?21504:announcement?14336:6144)+(menus.some(m=>['options','rules','scenarios'].includes(m.id))?2048:0)});chunk=1;compact=true;}
  const commonChunks=compact?0:Math.floor(prepared.common/chunk),commonOffset=startRecord+commonChunks*4,commonWords=commonChunks*chunk*16;
  const {out,alloc,tableAt}=state;
  const headerTables=headers.map((row,side)=>alloc(Uint8Array.from(state.extraAddresses.slice(side*row.length,(side+1)*row.length).flatMap(a=>[...l(a),0]))));
@@ -257,6 +282,19 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  c.branch(0x80,'display');
  c.label('gradeKey');lda(0x7e1526);cmp(gradeCount*2);c.branch(0xb0,'display');c.branch(0x80,'keyReady');
  for(const m of menus){c.label('key'+m.owner);
+  if(m.id==='options'){
+   // Native ordinal × 40 + level × 8 + duration × 2 + sound.
+   lda(0x7e1574);cmp(5);c.branch(0xb0,'display');c.put(0x0a,0x0a,0x0a);sta(wantedPlayer);c.put(0x0a,0x0a,0x18,0x6f,...l(wantedPlayer));sta(wantedPlayer);
+   lda(0x7e1f9c);c.put(0x29,7,0);cmp(5);c.branch(0xb0,'display');c.put(0x0a,0x0a,0x0a,0x18,0x6f,...l(wantedPlayer));sta(wantedPlayer);
+   lda(0x7e1f88);c.put(0x29,3,0,0x0a,0x18,0x6f,...l(wantedPlayer));sta(wantedPlayer);
+   lda(0x7e1f90);c.put(0x29,1,0,0x18,0x6f,...l(wantedPlayer),0x0a,0x18,0x69,...w(m.offset*2));c.branch(0x80,'keyReady');continue;
+  }
+  if(m.id==='rules'){
+   // Focus × 64 + four rule bits + native referee index. No native state writes.
+   lda(0x7e1570);cmp(6);c.branch(0xb0,'display');for(let j=0;j<6;j++)c.put(0x0a);sta(wantedPlayer);
+   for(const [a,shift] of [[0x7e1f98,5],[0x7e1f9a,4],[0x7e1f92,3],[0x7e1fe0,2]]){lda(a);c.put(0x29,1,0);for(let j=0;j<shift;j++)c.put(0x0a);c.put(0x18,0x6f,...l(wantedPlayer));sta(wantedPlayer);}
+   lda(0x7e1fa0);c.put(0x29,3,0,0x18,0x6f,...l(wantedPlayer),0x0a,0x18,0x69,...w(m.offset*2));c.branch(0x80,'keyReady');continue;
+  }
   if(m.id==='09'||m.id==='06'){c.put(0xa9,...w(m.offset*2));c.branch(0x80,'keyReady');continue;}
   if(m.id==='07'){
    lda(0x7e151c);cmp(10);c.branch(0xb0,'display');c.put(0x0a);sta(wantedPlayer);c.put(0x0a,0x0a,0x18,0x6f,...l(wantedPlayer));sta(wantedPlayer);
@@ -541,6 +579,23 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   const at=(m.bank&0x7f)*0x8000+(m.dispatch&0x7fff),expect=[0x22,...l(m.input)];
   if(expect.some((v,i)=>out[at+i]!==v))throw Error('Entrada incompatível no menu '+m.id);
   out.set([0x22,...l(alloc(n.finish()))],at);
+ }
+ // Scenario selection: only intercept directional input. The native
+ // confirmation, cancellation, scenario launch and exit remain unchanged.
+ for(const m of menus.filter(m=>m.id==='scenarios')){
+  const layout=effectiveDesign(project.changes,m.id).layout;
+  const keys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+  const table=alloc(Uint8Array.from(keys.flatMap(key=>Array.from({length:16},(_,i)=>i<13?nextDesignSelection(m.id,layout,13,i,key):i)).flatMap(w)));
+  const columns=alloc(Uint8Array.from(Array.from({length:13},(_,i)=>i===12?0:i%3).flatMap(w)));
+  const n=new Code();
+  n.put(0x22,...l(0x858115),0xe0,8,0).branch(0x90,'done');
+  n.put(0xe0,16,0).branch(0xb0,'done');
+  n.put(0x48,0x8a,0x38,0xe9,8,0,0x0a,0x0a,0x0a,0x0a,0x48);
+  n.put(0xaf,...l(m.cursor),0x0a,0x18,0x63,1,0xaa,0xbf,...l(table),0x8f,...l(m.cursor),0x0a,0xaa,0xbf,...l(columns),0x8f,...l(0x7e156a));
+  n.put(0x68,0x68,0xa2,16,0);n.label('done').put(0x6b);
+  const pc=0x5211e;
+  if([0x22,...l(0x858115)].some((v,i)=>out[pc+i]!==v))throw Error('Entrada incompatível no menu Cenários.');
+  out.set([0x22,...l(alloc(n.finish()))],pc);
  }
  // Friendly distribution and pre-match have their own native input
  // dispatchers. Preserve confirm/cancel and locked controllers, but replace

@@ -13,7 +13,7 @@ export function priorityRows(id,c){
  const t=k=>safe(text(c,id,'data_'+k));
  if(id==='options')return [
   [t('87dde8'),['1','2','3','4','5'],2],
-  [t('87ddf2'),c.improvements?.includes('one-minute')?['1','3','5','7','9']:['3','5','7'],c.improvements?.includes('one-minute')?2:1],
+  [t('87ddf2'),c.improvements?.includes('one-minute')?['1','3','5','7']:['3','5','7'],c.improvements?.includes('one-minute')?2:1],
   [t('87de03'),[t('87de08'),t('87de0e')],1],
   [t('87de12'),[],0],['EXIT',[],0]];
  const onOff=t('87ddaf').split(/\s+/);return [
@@ -33,7 +33,7 @@ export function priorityScreenModel(id,project,selected=0,sim={}){
    add('item'+i,name,choices.length?14:128,y,11,{align:choices.length?'left':'center',active:i===selected});
    if(choices.length){const v=Math.max(0,Math.min(choices.length-1,sim['row'+i]??initial));choices.forEach((value,j)=>add('choice'+i+'_'+j,value,id==='rules'&&i===4?12+(j+.5)*232/choices.length:118+(j+.5)*130/choices.length,id==='rules'&&i===4?170:y,10,{active:v===j,singleLine:true}));}
   });
-  add('footer',footer,128,216,8);
+  add('footer',footer,128,211,8);
   return {title,footer,items,rows,values:rows.map((r,i)=>Math.max(0,Math.min(r[1].length-1,sim['row'+i]??r[2]))),selected,layers};
  }
  const items=Array.from({length:12},(_,i)=>String(i+1)).concat('EXIT');selected=Math.max(0,Math.min(12,selected));
@@ -43,10 +43,10 @@ export function priorityScreenModel(id,project,selected=0,sim={}){
  const native=sim.base?readDeluxeScenario(sim.base,i):null,edited=sim.scenarioDraft?.index===i?sim.scenarioDraft.value:c.scenarios?.[i],v=edited?{...native,...edited}:native;
  const description=edited?.description??c.menuTexts?.['scenario-native']?.[scenarioDescriptionId(i)]??scenarioTextField(scenarioDescriptionId(i))[1];
  const header=v?[names[v.team1]??'?',v.score1+' – '+v.score2,names[v.team2]??'?'].join('  '):'—';
- add('row0',header,128,123,11,{singleLine:true});
- add('row1',v?scenarioClock(v.seconds)+'  ·  '+SCENARIO_RESTARTS[i]:'—',128,137,10,{singleLine:true});
- add('description',safe(description),128,173,9);
- add('footer',footer,128,216,8);
+ add('row0',selected===12?'':header,128,123,11,{singleLine:true});
+ add('row1',selected===12?'':v?scenarioClock(v.seconds)+'  ·  '+SCENARIO_RESTARTS[i]:'—',128,137,10,{singleLine:true});
+ add('description',selected===12?'':safe(description),128,173,9);
+ add('footer',footer,128,211,8);
  return {title,footer,items,selected,layers,scenario:v,scenarioIndex:i,stars:SCENARIO_STARS};
 }
 export function drawPriorityDesign(ctx,id,m,d,box,label,drawn){
@@ -75,9 +75,9 @@ export function drawPriorityDesign(ctx,id,m,d,box,label,drawn){
    const x=stack?12:compact?90:118,w=stack?232:248-x,cell=w/choices.length;if(d.layout==='painel-lateral'&&!stack)box(9,y+1,x-11,h-2,p.header,active?p.accent:p.border);
    put('item'+i,stack?128:14,stack?y+7:y+h/2,stack?226:x-19,stack?12:h-4,{align:stack?'center':'left',color:active?p.accent:p.text,singleLine:true});
    Object.assign(drawn.at(-1),{left:8,top:y,width:240,height:h});
-   choices.forEach((value,j)=>{const xx=x+j*cell,yy=stack?y+14:y+4,hh=stack?h-16:h-8,on=m.values[i]===j;selectedRect(xx,yy,cell-2,hh,on);if(referee&&m.original){ctx.imageSmoothingEnabled=false;const sx=[23,79,135,191][j];ctx.drawImage(m.original,sx,143,40,55,Math.round(xx+(cell-2-20)/2),yy+2,20,24);}
-    label({id:'choice'+i+'_'+j,text:value,x:xx+(cell-2)/2,y:referee?yy+hh-5:yy+hh/2,size:referee?8:10,align:'center',active:on,singleLine:true},cell-5,hh-2);Object.assign(drawn.at(-1),{left:xx,top:yy,width:cell-2,height:hh,priorityRow:i,priorityChoice:j});});
+   choices.forEach((value,j)=>{const xx=x+j*cell,yy=stack?y+14:y+4,hh=stack?h-16:h-8,on=m.values[i]===j;selectedRect(xx,yy,cell-2,hh,on);if(referee){const cx=Math.round(xx+(cell-2)/2);ctx.fillStyle=on?p.selected:p.icon;if(j===3){ctx.fillRect(cx-3,yy+4,6,2);ctx.fillRect(cx+2,yy+6,2,5);ctx.fillRect(cx-1,yy+11,5,2);ctx.fillRect(cx-1,yy+16,2,2);}else{ctx.fillRect(cx-3,yy+3,6,6);ctx.fillRect(cx-6,yy+10,12,9);ctx.fillRect(cx-3,yy+19,2,6);ctx.fillRect(cx+1,yy+19,2,6);}}
+    label({id:'choice'+i+'_'+j,text:value,x:xx+(cell-2)/2,y:referee?yy+hh-8:yy+hh/2,size:referee?8:10,align:'center',active:on,singleLine:true},cell-5,hh-2);Object.assign(drawn.at(-1),{left:xx,top:yy,width:cell-2,height:hh,priorityRow:i,priorityChoice:j});});
   });
  }
- put('footer',128,216,244,13);
+ put('footer',128,211,244,13);
 }

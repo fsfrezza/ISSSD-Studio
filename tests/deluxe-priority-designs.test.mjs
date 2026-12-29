@@ -40,3 +40,47 @@ test('scenario preview reads actual native data and reflects draft edits',{skip:
  const draft=designModel('scenarios',p,0,'league',{base,scenarioDraft:{index:0,value:edited}});
  assert.match(draft.layers.find(l=>l.id==='row0').text,/3 – 2/);assert.equal(draft.layers.find(l=>l.id==='description').text,'NOVO');
 });
+test('native priority state indexing covers every cursor and settings combination',async()=>{
+ const {priorityFrameState,SCENARIO_SCENE,OPTIONS_SCENE,RULES_SCENE,activeMenuScenes}=await import('../src/core/deluxe-menu-design-frames.mjs');
+ assert.equal(SCENARIO_SCENE.offset+SCENARIO_SCENE.count,OPTIONS_SCENE.offset);
+ assert.equal(OPTIONS_SCENE.offset+OPTIONS_SCENE.count,RULES_SCENE.offset);
+ assert.equal(new Set(Array.from({length:200},(_,n)=>JSON.stringify(priorityFrameState('options',n,{improvements:['one-minute']})))).size,200);
+ assert.equal(new Set(Array.from({length:384},(_,n)=>JSON.stringify(priorityFrameState('rules',n)))).size,384);
+ assert.deepEqual(priorityFrameState('options',40+2*8+2+1),{selected:0,sim:{row0:2,row1:1,row2:1}});
+ assert.deepEqual(priorityFrameState('rules',64+63),{selected:0,sim:{row0:1,row1:1,row2:1,row3:1,row4:3}});
+ const p=fixture();for(const id of ['options','rules','scenarios'])writeScreenDesign(p.changes,id,{...screenDesign(p.changes,id),layout:'optimized'});
+ assert.deepEqual(activeMenuScenes(p.changes).map(s=>s.id),['scenarios','options','rules']);
+ assert.deepEqual(pendingPriorityDesigns(p.changes,['scenarios','options','rules']),[]);
+});
+test('all priority designs compile together without requiring the grade',{skip:!process.env.ISSSD_DELUXE_ROM},async()=>{
+ const {createDeluxeProject,buildDeluxeProject}=await import('../src/core/deluxe-project.mjs');
+ const rom=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM)),p=await createDeluxeProject(rom);
+ for(const id of ['options','rules','scenarios'])writeScreenDesign(p.changes,id,{...screenDesign(p.changes,id),layout:id==='scenarios'?'quatro-colunas':'compacto'});
+ const result=await buildDeluxeProject(rom,p);
+ assert.deepEqual(result.appliedMenuScreens,['scenarios','options','rules']);
+ assert.equal(result.rom.length,0x400000);
+ assert.deepEqual(pendingPriorityDesigns(p.changes,result.appliedMenuScreens),[]);
+});
+test('stable menu slots preserve rendered pixels across mutually exclusive tiles',async()=>{
+ const {prepareGradePages}=await import('../src/core/deluxe-grade-runtime.mjs');
+ const {menuFrames,OPTIONS_SCENE}=await import('../src/core/deluxe-menu-design-frames.mjs');
+ const p=fixture();writeScreenDesign(p.changes,'options',{...screenDesign(p.changes,'options'),layout:'compacto'});
+ const frames=await menuFrames(p),families=frames.map(()=>112),normal=prepareGradePages(frames,families).frames,stable=prepareGradePages(frames,families,0,new Set([112])).frames;
+ for(let i=OPTIONS_SCENE.offset;i<OPTIONS_SCENE.offset+OPTIONS_SCENE.count;i++){
+  const a=normal[i],b=stable[i];assert.ok(b.count<=384);
+  assert.deepEqual(a.palette,b.palette);
+  for(let j=0;j<a.map.length;j+=2){
+   const x=a.map[j]|a.map[j+1]<<8,y=b.map[j]|b.map[j+1]<<8;
+   assert.equal(x&0xfc00,y&0xfc00);
+   assert.deepEqual(a.bytes.slice((x&1023)*32,((x&1023)+1)*32),b.bytes.slice((y&1023)*32,((y&1023)+1)*32));
+  }
+ }
+});
+test('real project compiles all priority and existing designs together in 4 MiB',{skip:!process.env.ISSSD_DELUXE_ROM||!process.env.ISSSD_DELUXE_PROJECT},async()=>{
+ const {buildDeluxeProject}=await import('../src/core/deluxe-project.mjs');
+ const rom=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM)),p=JSON.parse(fs.readFileSync(process.env.ISSSD_DELUXE_PROJECT));
+ for(const id of ['options','rules','scenarios'])writeScreenDesign(p.changes,id,{...screenDesign(p.changes,id),layout:id==='scenarios'?'quatro-colunas':'compacto'});
+ const result=await buildDeluxeProject(rom,p);
+ for(const id of ['options','rules','scenarios'])assert.ok(result.appliedMenuScreens.includes(id));
+ assert.equal(result.rom.length,0x400000);
+});
