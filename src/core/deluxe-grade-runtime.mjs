@@ -212,6 +212,7 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   colorAt=alloc(Uint8Array.from(GRADE_PARTICIPANTS.flatMap((_,i)=>w(hex555(gradeParticipantColor(p.background,i))))));
  }
  out[0x7fd6]=out[0x7fd6]===2?2:1;out[0x7fd8]=Math.max(out[0x7fd8],GRADE_SRAM_SIZE);
+ const alternateFadeMenus=menus.filter(m=>m.fadeTask===0x86d7);
  const c=new Code(),lda=a=>c.put(0xaf,...l(a)),sta=a=>c.put(0x8f,...l(a)),set=(a,v)=>c.put(0xa9,...w(v),0x8f,...l(a)),cmp=v=>c.put(0xc9,...w(v));
  const reg8=(a,v)=>c.put(0xe2,0x20,0xa9,v,0x8f,...l(a),0xc2,0x20);
  const dma=()=>reg8(0x00420b,1);
@@ -238,11 +239,11 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  lda(0x7e153a);cmp(0x85);c.branch(0xd0,'checkSetup');
  lda(0x7e1538);
  if(gradeActive){cmp(GRADE_ENTRY_TASK);c.branch(0xf0,'gradeEnter');cmp(0xacc4);c.branch(0xf0,'gradeEnter');}
- if(preMatch){cmp(0x86d7);c.branch(0xf0,'preMatchFade');}
+ if(alternateFadeMenus.length){cmp(0x86d7);c.branch(0xf0,'alternateFade');}
  cmp(0x86dd);c.branch(0xd0,'clearPending');lda(pending);
  for(const m of menus.filter(m=>!m.fadeTask)){cmp(m.owner);c.branch(0xf0,'menuEnter');}
  c.branch(0x80,'end');
- if(preMatch){c.label('preMatchFade');lda(pending);cmp(PREMATCH_SCENE.owner);c.branch(0xd0,'clearPending');c.branch(0x80,'menuEnter');}
+ if(alternateFadeMenus.length){c.label('alternateFade');lda(pending);for(const m of alternateFadeMenus){cmp(m.owner);c.branch(0xf0,'menuEnter');}c.branch(0x80,'clearPending');}
  c.label('checkSetup');
  for(const m of menus){
   const skip='setupSkip'+m.owner;
@@ -260,7 +261,7 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  c.branch(0x80,'idle');
  c.label('already');
  lda(0x7e153a);cmp(0x85);c.branch(0xd0,'activeNative');lda(0x7e1538);cmp(0x86dd);c.branch(0xf0,'continue');
- if(preMatch){cmp(0x86d7);c.branch(0xd0,'notPrematchFade');lda(owner);cmp(PREMATCH_SCENE.owner);c.branch(0xf0,'continue');c.branch(0x80,'leave');c.label('notPrematchFade');}
+ if(alternateFadeMenus.length){cmp(0x86d7);c.branch(0xd0,'notAlternateFade');lda(owner);for(const m of alternateFadeMenus){cmp(m.owner);c.branch(0xf0,'continue');}c.branch(0x80,'leave');c.label('notAlternateFade');}
  if(gradeActive){lda(owner);cmp(5);c.branch(0xd0,'leave');lda(0x7e1538);
  for(const t of GRADE_NAVIGATION_TASKS){cmp(t);c.branch(0xf0,'gradeNavigate');}
  c.branch(0x80,'leave');c.label('gradeNavigate');cmp(0xacc4);c.branch(0xd0,'continue');c.branch(0x80,'idle');}

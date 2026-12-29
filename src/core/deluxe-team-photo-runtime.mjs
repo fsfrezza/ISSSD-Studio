@@ -202,7 +202,7 @@ export function applyDeluxeFormationPhotos(input,base,project,drafts=project.cha
  // Custom: skip native photo DMA and palette script. Preserve caller DP/DB.
  code.put(...(splitArtwork?suspendNmi:[]),0x0b,0x48,0xa9,0,0,0x5b,0x68,0xda);
  if(blueBand){
-  // A normal poster update uses a shorter forced-blank window. Keep the longer
+  // A normal poster update uses a shorter forced-blank interval. Keep the longer
   // window already requested by a group change. The NMI decrements $3E
   // before deciding whether to blank the display.
   code.put(0xda,0x48,0xa5,0x3e,0xc9,2,0).branch(0xb0,'photoTransfer');

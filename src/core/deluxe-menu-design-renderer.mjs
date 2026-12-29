@@ -1,3 +1,4 @@
+import {trainingDesignModel,isTrainingDesign} from './deluxe-training-designs.mjs';
 import {PRIORITY_IDS,priorityScreenModel,drawPriorityDesign} from './deluxe-priority-designs.mjs';
 import {hudOptions,HUD_FONT_SCALE_KEYS} from './deluxe-hud-options.mjs';
 import {drawPreviewButtonFooter} from './deluxe-preview-button-footer.mjs';
@@ -25,6 +26,7 @@ export function gridNavigation(count,columns,index,key){
 }
 export function friendlyControlNavigation(index,key){return gridNavigation(9,2,index,key);}
 export function designModel(id,project,selected=0,context='league',sim={}){
+ if(isTrainingDesign(id))return trainingDesignModel(id,project,selected);
  if(PRIORITY_IDS.includes(id))return priorityScreenModel(id,project,selected,sim);
  if(MATCH_HUD_DESIGNS.includes(id))return matchHudModel(id,project,selected,sim);
  if(Object.hasOwn(MATCH_DESIGN_SCREENS,id))return matchDesignModel(id,project,selected,sim);
@@ -38,7 +40,7 @@ export function designModel(id,project,selected=0,context='league',sim={}){
 export function textLayers(model){
  if(model.layers)return model.layers;
  const out=[{id:'title',text:model.title,x:128,y:23,size:15,align:'center'}];
- model.items.forEach((t,i)=>out.push({id:'item'+i,text:t,x:128,y:59+i*(model.items.length>4?17:35),size:11,align:'center',active:i===model.selected}));
+ model.items.forEach((t,i)=>out.push({id:'item'+i,text:t,x:128,y:59+i*(model.training?27:model.items.length>4?17:35),size:11,align:'center',active:i===model.selected}));
  if(model.description)out.push({id:'description',text:model.description,x:128,y:174,size:10,align:'center'});
  if(model.items.length)out.push({id:'footer',text:model.footer??'A: CONFIRMA    B: CANCELA',x:128,y:211,size:9,align:'center'});
  return out;
@@ -130,6 +132,6 @@ export function renderDesign(ctx,id,model,d,image){
 
  const w=areaW/cols,h=Math.min(layout==='tres-colunas'?70:id==='04'&&layout==='grade'?55:38,areaH/rows),gap=4;
  items.forEach((l,i)=>{const col=i%cols,row=Math.floor(i/cols),x=left+col*w,y=top+row*h;box(x,y,w-gap,h-gap,l.active?p.accent:p.panel,l.active?p.title:p.border);if(d.theme==='placar'&&w>40){ctx.fillStyle=l.active?p.selected:p.icon;ctx.fillRect(x+3,y+4,3,h-gap-8);}label({...l,x:x+(w-gap)/2,y:y+(h-gap)/2,size:id==='04'&&layout==='grade'?20:id==='04'&&layout==='faixa'?14:n>5?10:12},w-gap-(d.theme==='placar'&&w>40?13:5),h-gap-5);const hit=drawn.at(-1);if(hit)Object.assign(hit,{left:x,top:y,width:w-gap,height:h-gap});});
- if(model.description&&!(id==='02'&&layout==='lateral')){box(12,158,232,42,p.header);label({...layers.find(l=>l.id==='description'),y:179},220,34);}
+ if(model.description&&!(layout==='lateral'&&(id==='02'||isTrainingDesign(id)))){box(12,158,232,42,p.header);label({...layers.find(l=>l.id==='description'),y:179},220,34);}
  const f=layers.find(l=>l.id==='footer');if(f)label(f,240,18);return drawn;
 }

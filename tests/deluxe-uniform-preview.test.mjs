@@ -47,12 +47,12 @@ test('reserve palette and editor selections notify the player preview without ch
  assert.notDeepEqual(deluxePlayerPalette(row,0,false,0),deluxePlayerPalette(row,0,false,1));
  class Element{
   constructor(){this.children=[];this.style={};}
-  append(...items){this.children.push(...items);}
+  append(...items){this.children.push(...items);}insertBefore(item,before){this.children.splice(this.children.indexOf(before),0,item);}
   replaceChildren(){this.children=[];}
   setAttribute(){}
-  getContext(){return{createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}};}
+  getContext(){return{createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},drawImage(){},clearRect(){}};}
  }
- const previous=globalThis.document;globalThis.document={createElement:()=>new Element()};
+ const previous=globalThis.document;globalThis.document={createElement:()=>new Element(),createTextNode:t=>t};
  try{
   const root=new Element(),uniformRoot=new Element(),project={changes:{structure:{teams:[{plusId:0}]},teamVisuals:{teams:{0:row}}}},events=[];
   appendTeamPixelEditors(root,{base:new Uint8Array(0x200000),getProject:()=>project,team:0,uniformRoot,onChange:()=>assert.fail('selection must not edit project'),onStatus:()=>{},onUniformPreview:e=>events.push(e)});
@@ -63,8 +63,8 @@ test('reserve palette and editor selections notify the player preview without ch
  }finally{globalThis.document=previous;}
 });
 test('uniform eraser clears the selected frame with drag and supports undo and redo',()=>{
- class Element{constructor(){this.children=[];this.style={};}append(...items){this.children.push(...items);}replaceChildren(){this.children=[];}setAttribute(){}getBoundingClientRect(){return{left:0,top:0,width:80,height:80};}getContext(){return{createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}};}}
- const previous=globalThis.document;globalThis.document={createElement:()=>new Element()};
+ class Element{constructor(){this.children=[];this.style={};}append(...items){this.children.push(...items);}insertBefore(item,before){this.children.splice(this.children.indexOf(before),0,item);}replaceChildren(){this.children=[];}setAttribute(){}getBoundingClientRect(){return{left:0,top:0,width:80,height:80};}getContext(){return{createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},drawImage(){},clearRect(){}};}}
+ const previous=globalThis.document;globalThis.document={createElement:()=>new Element(),createTextNode:t=>t};
  try{const row={home:Array(34).fill(0),away:Array(34).fill(0),pattern:editIndependentPattern({data:{}},Array(512).fill(15)).data.pattern,flag:Array(10).fill(0),selectionFlags:Array(192).fill(0),fieldFlags:Array(192).fill(0)},root=new Element(),uniformRoot=new Element();let project={changes:{structure:{teams:[{plusId:0}]},teamVisuals:{teams:{0:row}}}};
  appendTeamPixelEditors(root,{base:new Uint8Array(0x200000),getProject:()=>project,team:0,uniformRoot,onChange:p=>project=p,onStatus:()=>{},onUniformPreview:()=>{}});
  const body=uniformRoot.children[0].children[0].children[1],controls=body.children[0],canvas=body.children[1],frame=controls.children[1].children[0],tool=controls.children[2].children[0];frame.value='1';frame.onchange();assert.ok(tool.children.some(o=>o.value==='eraser'));tool.value='eraser';tool.onchange();canvas.onpointerdown({clientX:5,clientY:5});canvas.onpointermove({clientX:25,clientY:5,buttons:1});canvas.onpointerup();const pixels=()=>independentPatternPixels({data:{pattern:project.changes.teamVisuals.teams[0].pattern}});assert.deepEqual(pixels().slice(64,68),[0,0,0,15]);assert.equal(pixels()[0],15);controls.children[3].onclick();assert.deepEqual(pixels().slice(64,68),[15,15,15,15]);controls.children[4].onclick();assert.deepEqual(pixels().slice(64,68),[0,0,0,15]);

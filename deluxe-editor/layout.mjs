@@ -2,6 +2,7 @@ const pages={
  tactics:['Táticas e formações','Edite posições, funções e Atacar de forma independente para cada equipe.'],
  options:['Opções','Personalize os campos de nível, duração, som e acesso às regras.'],
  rules:['Regras e árbitro','Personalize faltas, cartões, impedimento, prorrogação e arbitragem.'],
+ training:['Treinos','Personalize a escolha do modo e exercícios, mantendo o desafio e os recordes originais.'],
  scenarios:['Cenários','Edite as equipes, placares, tempo e descrição dos 12 desafios.'],
  'match-announcement':['Anúncio da partida','Edite os rótulos; Brasil, Inglaterra e U.S.A. permanecem como exemplos.'],
  'match-intro':['Apresentação da partida','Configure os elementos exibidos na apresentação das equipes.'],

@@ -97,7 +97,7 @@ const fitScale=(v,min,max)=>Math.max(min,Math.min(max,v));
 export function fitTitleLayerReplacement(e,asset,{allowUpscale=false}={}){
  const {width:w,height:h}=asset,box={x:e.clipX,y:e.clipY,w:e.clipW,h:e.clipH},bounds=titleAssetBounds(asset);
  // Prefer the full source rectangle. Transparent margins need not force a
- // reduction if the visible pixels already fit in the target window.
+ // reduction if the visible pixels already fit in the target area.
  const full=w<=box.w&&h<=box.h,visibleFits=bounds.w<=box.w&&bounds.h<=box.h;
  const b=full||!visibleFits&&!isTitleGraphic(e)?{x:0,y:0,w,h}:bounds;
  let sx=box.w/b.w,sy=box.h/b.h;

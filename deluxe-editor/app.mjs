@@ -81,7 +81,7 @@ function render(){
   for(const id of ['playerTeam','playerSelection','resetPlayer','resetPlayerTeam'])$(id).disabled=!project;
   if($('rosterTools'))$('rosterTools').hidden=!project;
   $('playerFields').replaceChildren();$('playerAppearance').replaceChildren();$('playerStatus').textContent='';if(!project){$('playerTeam').replaceChildren();$('playerSelection').replaceChildren();}
-  for(const id of ['texts','stadiums','stadiumData','nativeTexts','cursorHelp','menuTexts','optionsTextFields','rulesTextFields','mainMenu','trainingHud','matchAnnouncements','matchStatistics','titleTexts','titlePalettes'])$(id).replaceChildren();
+  for(const id of ['texts','stadiums','stadiumData','nativeTexts','cursorHelp','menuTexts','optionsTextFields','rulesTextFields','trainingTextFields','mainMenu','trainingHud','matchAnnouncements','matchStatistics','titleTexts','titlePalettes'])$(id).replaceChildren();
   for(const id of ['menuScale','menuSelection','resetMenu'])$(id).disabled=!project;
   if(!project){$('menuPreview').getContext('2d').clearRect(0,0,256,224);menuComparison?.setAvailable(false);$('menuStatus').textContent='';}
   $('title').value='';$('title').disabled=!project;$('resetTitle').disabled=!project;
@@ -172,7 +172,7 @@ function renderNative(rom){
  $('title').value=project.changes.internalTitle??project.base.title;
  for(const section of DELUXE_MENU_SECTIONS){
   if(screenEditors.ownsSection(section.id))continue;
-  const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=section.title+' · '+section.fields.length+' campos';details.append(summary);const priorityPage=section.id==='options-native'?'options':section.id==='rules-native'?'rules':null;(priorityPage?$(priorityPage+'TextFields'):$('menuTexts')).append(details);
+  const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=section.title+' · '+section.fields.length+' campos';details.append(summary);const priorityPage=section.id==='options-native'?'options':section.id==='rules-native'?'rules':section.id==='training-native'?'training':null;(priorityPage?$(priorityPage+'TextFields'):$('menuTexts')).append(details);
   for(const f of section.fields){
    if(section.id==='scenario-native'&&Array.from({length:12},(_,i)=>[scenarioHeaderId(i),scenarioDescriptionId(i)]).flat().includes(f[0]))continue;
    const original=f[1],segments=f[3].pool.segments;
@@ -181,7 +181,7 @@ function renderNative(rom){
     if(v===original)delete entries[f[0]];else entries[f[0]]=v;
     if(!Object.keys(entries).length)delete menus[section.id];
     if(!Object.keys(menus).length)delete project.changes.menuTexts;
-    if(priorityPage)screenDesigns.draw(priorityPage);
+    if(priorityPage==='training'){screenDesigns.draw('training-mode');screenDesigns.draw('training-practice');}else if(priorityPage)screenDesigns.draw(priorityPage);
    }});
   }
   const actions=document.createElement('div');actions.className='preset-toolbar';addPresetButtons(actions,section.id);details.append(actions);
