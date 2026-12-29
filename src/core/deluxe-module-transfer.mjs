@@ -1,3 +1,4 @@
+import {validateCompetitionSettings} from './deluxe-competitions.mjs';
 // Partial project snapshots. Paths are a fixed allowlist; never merge arbitrary
 // objects from an external file into the project. Missing entries mean reset
 // that field to its ROM/default value, not a merge of stale overrides.
@@ -42,6 +43,7 @@ export const DELUXE_MODULES=Object.freeze({
  options:def('Opções','options',screen('options','menuTexts.options-native')),
  rules:def('Regras e árbitro','rules',screen('rules','menuTexts.rules-native')),
  training:def('Treinos','training',['screenDesigns.training-mode','screenDesigns.training-practice','menuTexts.training-native','trainingHud','preMatchLabels.trainingStart','preMatchLabels.challengeStart']),
+ championship:def('Campeonato','campeonato',['championshipPots'],true),
  scenarios:def('Cenários','scenarios',screen('scenarios','scenarios','menuTexts.scenario-native'),true),
  stadiums:def('Estádios','stadiums',['stadiums','stadiumUnits']),
  sounds:def('Sons e vozes','sounds',['sounds']),
@@ -92,5 +94,6 @@ export function importDeluxeModule(project,scope,payload){
  if(m.flags.length)next.changes.improvements=[...next.changes.improvements.filter(id=>!m.flags.includes(id)||payload.flags.includes(id)),...payload.flags.filter(id=>!next.changes.improvements.includes(id))];
  next.changes.strategyTexts??={};next.changes.improvements??=[];
  if(next.changes.mainMenu)next.changes.mainMenu.texts??={};
+ validateCompetitionSettings(next.changes);
  return next;
 }
