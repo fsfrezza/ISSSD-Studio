@@ -1,0 +1,56 @@
+// Native group-table style. The four-team matrix and standings remain the
+// original state machine. Only BG palette slots are edited; team OBJ palettes,
+// score/effect colors and other scenes are untouched.
+import {DESIGN_PALETTES} from './deluxe-screen-designs.mjs';
+export const CUP_GROUP_STYLES={original:'Original corrigida',textured:'Painéis com textura',clean:'Painéis limpos'};
+export const CUP_GROUP_COLOR_NAMES={background:'Fundo',panel:'Painéis',border:'Bordas',text:'Textos da tabela',accent:'Destaque',shadow:'Sombra dos textos'};
+export const CUP_GROUP_VISUAL_DEFAULT=Object.freeze({style:'original',theme:'estadio',inherit:false,colors:{}});
+export function validateCupGroupVisual(v){
+ if(v===undefined)return;
+ if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!Object.hasOwn(CUP_GROUP_VISUAL_DEFAULT,k))||!Object.hasOwn(CUP_GROUP_STYLES,v.style)||!Object.hasOwn(DESIGN_PALETTES,v.theme)||typeof v.inherit!=='boolean'||!v.colors||typeof v.colors!=='object'||Array.isArray(v.colors)||Object.entries(v.colors).some(([k,c])=>!Object.hasOwn(CUP_GROUP_COLOR_NAMES,k)||typeof c!=='string'||!/^#[0-9a-f]{6}$/i.test(c)))throw Error('Copa do Mundo: configuração visual da fase de grupos inválida.');
+}
+export function cupGroupVisual(changes){return {...CUP_GROUP_VISUAL_DEFAULT,...changes.cupGroupVisual,colors:{...changes.cupGroupVisual?.colors}};}
+export function cupGroupColors(changes){
+ const v=cupGroupVisual(changes),root=changes.screenDesigns?.['01'],theme=v.inherit?(root?.theme??'estadio'):v.theme;
+ return Object.fromEntries(Object.keys(CUP_GROUP_COLOR_NAMES).map(k=>[k,v.colors[k]??(v.inherit?root?.colors?.[k]:null)??DESIGN_PALETTES[theme][k]]));
+}
+const components=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
+const rgb555=(r,g,b)=>Math.round(r*31/255)|(Math.round(g*31/255)<<5)|(Math.round(b*31/255)<<10);
+const shade=(s,t)=>rgb555(...components(s).map(v=>Math.round(v*t)));
+export const cupRgbHex=v=>'#'+[0,5,10].map(i=>Math.round(((v>>>i)&31)*255/31).toString(16).padStart(2,'0')).join('');
+export const cupGroupVisualActive=changes=>cupGroupVisual(changes).style!=='original';
+export function cupGroupPalette(changes){
+ const v=cupGroupVisual(changes);
+ if(v.style==='original')return [];
+ const p=cupGroupColors(changes),entries=new Map(),set=(i,c,t=1)=>entries.set(i,shade(c,t));
+ // BG1 wallpaper palette. Flat mode deliberately removes its pattern
+ // without changing the logo sprites or the layer layout.
+ for(let i=0x11;i<=0x1f;i++)set(i,p.background,v.style==='clean'?1:1-(i-0x11)*.035);
+ set(0,p.background);
+ // BG2 blue panel fill and name/score frames; maintain selected gradient.
+ for(const start of [0x40,0x50,0x60]){
+  for(let i=1;i<=7;i++)set(start+i,p.panel, v.style==='clean'?1:1-(i-1)*.045);
+  set(start+8,p.panel);
+ }
+ // The common 2bpp overlay uses palette 0 for the text and its shadow.
+ set(1,p.text);set(2,p.text,.76);set(3,p.shadow);
+ // Native gold frames (palette 7), and the shaded selection cells.
+ for(let i=0x71;i<=0x77;i++)set(i,p.border,1-(i-0x71)*.065);
+ for(let i=0x78;i<=0x7b;i++)set(i,p.border,1-(i-0x78)*.045);
+ for(let i=0x7c;i<=0x7f;i++)set(i,p.accent,1-(i-0x7c)*.12);
+ return [...entries];
+}
+// Both shadow banks receive the same colors before the fade. Never change
+// OBJ indices 0x80...0xff (flags, team names and native result symbols).
+export function compileCupGroupPalette(changes){
+ const words=cupGroupPalette(changes);
+ const code=[],word=n=>[n&255,n>>>8&255];
+ for(const[i,v]of words){
+  code.push(0xa9,...word(v));
+  for(const base of [0x2c00,0x2e00])code.push(0x8f,...word(base+i*2),0x7e);
+ }
+ // Request native palette DMA during VBlank. The screen task has its own
+ // direct page; address the shared flag explicitly.
+ if(words.length)code.push(0xaf,0x40,0,0x7e,0x09,0,0x80,0x8f,0x40,0,0x7e);
+ return code;
+}

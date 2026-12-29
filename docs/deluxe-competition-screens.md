@@ -113,3 +113,35 @@ na matriz de confrontos quanto na classificação após cada rodada.
 A nova composição ainda não inclui estilos personalizáveis ou uma
 nova prévia no Editor. A revisão do chaveamento e das telas da Liga
 continua na etapa seguinte.
+
+## Estilos da fase de grupos
+
+Nesta etapa, a entrada **Copa · fase de grupos** no Editor ganhou três
+opções: Original corrigida, Painéis com textura e Painéis limpos. Os
+dois últimos usam um título centralizado, preservam a geometria da
+matriz/classificação e permitem escolher tema ou seis cores (inclusive
+herdadas do menu principal). O projeto mantém as escolhas em
+`changes.cupGroupVisual`, com importação/exportação `.issdcupgroup`
+independente dos potes e do formato da Liga. Projetos antigos continuam
+com Original corrigida.
+
+Na compilação, a rotina de cabeçalho reaproveita a fonte nativa e
+atualiza as duas cópias da paleta de BG, sinalizando o DMA de paleta
+nativo. As paletas OBJ, incluindo bandeiras, nomes das equipes e
+marcadores, não são editadas. O modo limpo neutraliza a textura
+decorativa, sem criar telas ou estados de jogo novos. A prévia é
+interativa em 256 × 224, utiliza recursos da ROM aberta e simula os
+resultados; não é uma captura pixel a pixel da ROM. Fonte alternativa,
+imagem de fundo importada e deslocamento livre dos componentes ainda
+não são opções implementadas.
+
+Validação com o projeto de referência: ambos os temas compilam e
+aparecem no emulador; matriz e classificação mantêm bandeiras e
+adversários. O tema limpo percorreu três partidas de grupos, oitavas,
+quartas, semifinal e final por diagnóstico acelerado, alcançando o menu
+posterior à final. Essa execução não verifica todos os frames
+intermediários de transição nem todos os casos de desempate. Testes
+automatizados também cobrem os registradores, limites do tilemap,
+paletas OBJ preservadas e importação independente. Três falhas da suíte
+geral foram reproduzidas na árvore anterior: dois testes de restauração
+de menus e um teste de UI com DOM simulado.

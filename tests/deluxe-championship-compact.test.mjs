@@ -108,3 +108,31 @@ test('both next-match flag tasks use the local slot of the current four-team gro
   for(let slot=0;slot<32;slot++)assert.equal(executeHook(memory,address,{a:slot}).r.a,(slot%4)*2);
  }
 });
+
+test('custom group palette uses only BG colors and replaces the decorative header without touching flags',async()=>{
+ const {cupGroupPalette}=await import('../src/core/deluxe-cup-group-visual.mjs');
+ const base=fixture(),memory=new Uint8Array(0x1000000),entry=0xc09600;
+ for(const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ '){
+  const n=NATIVE_MENU_FONTS.TallMenuText[c];
+  base[0x3be6a+n*2]=c===' '?0:1+c.charCodeAt(0)-65;
+  base[0x3be6b+n*2]=c===' '?0:33+c.charCodeAt(0)-65;
+ }
+ const changes={cupGroupVisual:{style:'clean',theme:'estadio',inherit:false,colors:{}}};
+ const code=compileCupGroupHeader(base,entry,changes);assert.ok(code.length<=0x600);
+ memory.set(code,entry);memory.fill(0x55,0x7fd000,0x7fe800);memory.fill(0x55,0x7e2c00,0x7e3000);
+ memory[0x7e1662]=2;memory[0x7e165e]=14;
+ memory[0x7e0040]=0x12;memory[0x7e0041]=0x01;
+ const r=executeHook(memory,entry,{a:123,x:321,y:456,p:1},new Set([0x85c929]));
+ assert.equal(r.r.a,123);assert.equal(r.r.x,321);assert.equal(r.r.y,456);assert.equal(r.r.p,1);
+ const read=a=>memory[a]|memory[a+1]<<8;
+ const words=new Map(cupGroupPalette(changes));
+ for(const b of [0x7e2c00,0x7e2e00])for(let i=0;i<256;i++)assert.equal(read(b+i*2),words.get(i)??0x5555);
+ assert.equal(read(0x7e0040),0x8112);
+ const map=(x,y)=>0x7fe000+2*(32*y+x);
+ for(let y=1;y<=2;y++){
+  for(let x=1;x<=18;x++)assert.equal(read(0x7fd000+2*(32*y+x)),0);
+  for(const [i,c] of [...'COPA DO MUNDO'].entries())assert.equal(read(map(9+i,y)),0x2000|(c===' '?0:1+c.charCodeAt(0)-65+(y-1)*32));
+  assert.equal(read(0x7fd000+2*(32*y+19)),0x5555);
+ }
+ assert.equal(read(map(11,8)),0x2008);assert.equal(read(map(2,10)),0x5555);
+});

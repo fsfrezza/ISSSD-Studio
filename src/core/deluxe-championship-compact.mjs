@@ -1,5 +1,6 @@
 // Experimental native World Cup runtime. Retain the native
 // records and ranking semantics; compact the group stride from six to four.
+import {cupGroupVisualActive} from './deluxe-cup-group-visual.mjs';
 import {compileCupGroupHeader,CUP_HEADER_CALL,CUP_HEADER_ORIGINAL,CUP_HEADER_WORKSPACE} from './deluxe-championship-header.mjs';
 import {compileChampionshipSave,CHAMPIONSHIP_SAVE} from './deluxe-championship-save.mjs';
 import {compileMegaCupEligibility} from './deluxe-megacup-eligibility.mjs';
@@ -74,11 +75,12 @@ export function applyChampionshipDiagnostic(input,base,changes,{megaHooks,batter
  const add=(address,before,after)=>{const at=pc(address);if(before.length!==after.length||before.some((v,i)=>base[at+i]!==v))throw Error('Campeonato: assinatura incompatível '+address.toString(16));patches.push({at,before:Uint8Array.from(before),after:Uint8Array.from(after)});};
  // Native routine initialization, then draw into transient statistics
  // area (cleared immediately after copying 32 byte IDs). No new screen.
+ const reserveSize=cupGroupVisualActive(changes)?0x1c00:0x1800;
  let free=-1;
- for(let at=0x200000;at+0x1800<=out.length;at+=16){
+ for(let at=0x200000;at+reserveSize<=out.length;at+=16){
   if(at>=0x380000&&at<0x3a0000){at=0x3a0000-16;continue;}
-  if((at&32767)+0x1800>32768){at=(at|32767)-15;continue;}
-  if(out.subarray(at,at+0x1800).every(v=>v===255)){free=at;break;}
+  if((at&32767)+reserveSize>32768){at=(at|32767)-15;continue;}
+  if(out.subarray(at,at+reserveSize).every(v=>v===255)){free=at;break;}
  }
  if(free<0)throw Error('Campeonato: sem espaço.');
  const draw=compileChampionshipDraw(changes,cpu(free),0x7edc24),drawCpu=cpu(free+64);
@@ -108,8 +110,8 @@ export function applyChampionshipDiagnostic(input,base,changes,{megaHooks,batter
 
  // The fixed qualifying header is not valid for the eight-group format.
  // Use the native tilemap after its original draw, before the fade-in.
- const headerAt=free+CUP_HEADER_WORKSPACE,headerCpu=cpu(headerAt),header=compileCupGroupHeader(base,headerCpu);
- if(headerAt+header.length>free+0x1800||out.subarray(headerAt,headerAt+header.length).some(v=>v!==255))throw Error('Copa do Mundo: reserva de cabeçalho ocupada.');
+ const headerAt=free+CUP_HEADER_WORKSPACE,headerCpu=cpu(headerAt),header=compileCupGroupHeader(base,headerCpu,changes);
+ if(headerAt+header.length>free+reserveSize||out.subarray(headerAt,headerAt+header.length).some(v=>v!==255))throw Error('Copa do Mundo: reserva de cabeçalho ocupada.');
  out.set(header,headerAt);
  add(CUP_HEADER_CALL,CUP_HEADER_ORIGINAL,[0x22,...le24(headerCpu)]);
  // Next-match icons must index the four flags loaded for this group,
