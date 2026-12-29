@@ -103,7 +103,7 @@ const LOWER_TAIL_FLOORS=new Map([
  [0x2c8000,0x2cc000], // close-up code and palette records
  [0x2d8000,0x2d8000], // relocated crest directory and other dynamic assets
 ]);
-export function gradeFreeSpans(out){
+export function gradeFreeSpans(out,tailPadding=0x1000){
  const free=[];
  for(let bank=0x3f0000;bank>=0x200000;bank-=0x8000){
   if(bank>=0x380000&&bank<0x3a0000)continue;
@@ -114,7 +114,7 @@ export function gradeFreeSpans(out){
   // tails too. Leave 4 KiB past the last occupied byte for padding/sentinels.
   const floor=LOWER_TAIL_FLOORS.get(bank)??(bank>=0x2f0000?bank:null);
   if(floor===null)continue;
-  const start=Math.max(floor,(last+0x1000+1)&~1);
+  const start=Math.max(floor,(last+tailPadding+1)&~1);
   if(end-start>=2048)free.push({start,end});
  }
  return free;
@@ -193,7 +193,13 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  }
  let state,chunk,compact=false;
  for(const n of announcement||handicap||menus.some(m=>m.id==='options'||m.id==='rules')?[]:[8,4,2,1]){try{state=allocateScene(input,frames,n,{extra:headers.flat()});chunk=n;break;}catch(e){if(!/espaço de ROM/.test(e.message))throw e;}}
- if(!state){state=allocateCompactScene(input,frames,gradeFreeSpans(input),{headerRecords:[...headers.flat(),...annHeaders,...hcHeaders,...hcFaceHeaders],extraRecords:[...annMaps,...hcMaps],runtimeReserve:(handicap?21504:announcement?14336:6144)+(menus.some(m=>['options','rules','scenarios'].includes(m.id))?2048:0)});chunk=1;compact=true;}
+ if(!state){const packing={headerRecords:[...headers.flat(),...annHeaders,...hcHeaders,...hcFaceHeaders],extraRecords:[...annMaps,...hcMaps],runtimeReserve:(handicap?21504:announcement?14336:6144)+(menus.some(m=>['options','rules','scenarios'].includes(m.id))?2048:0)};
+  try{state=allocateCompactScene(input,frames,gradeFreeSpans(input),packing);}catch(e){
+   // The scene writer runs last. Keep every documented fixed-array floor,
+   // mapper-bank boundary and SRAM exclusion; reduce only unused tail padding.
+   if(!/espaço de ROM/.test(e.message))throw e;
+   state=allocateCompactScene(input,frames,gradeFreeSpans(input,0x400),packing);
+  }chunk=1;compact=true;}
  const commonChunks=compact?0:Math.floor(prepared.common/chunk),commonOffset=startRecord+commonChunks*4,commonWords=commonChunks*chunk*16;
  const {out,alloc,tableAt}=state;
  const headerTables=headers.map((row,side)=>alloc(Uint8Array.from(state.extraAddresses.slice(side*row.length,(side+1)*row.length).flatMap(a=>[...l(a),0]))));

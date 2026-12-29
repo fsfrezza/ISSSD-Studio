@@ -19,6 +19,10 @@ test('grade packing reclaims bounded lower bank tails without touching populated
  // F0–F3 may look empty but must never be used (ZSNES).
  input.fill(255,0x380000,0x3a0000);
  const spans=gradeFreeSpans(input);
+ const tight=gradeFreeSpans(input,0x400);
+ assert.ok(tight.reduce((n,s)=>n+s.end-s.start,0)>spans.reduce((n,s)=>n+s.end-s.start,0));
+ assert.ok(tight.every(s=>s.start>=0x200000&&!(s.start>=0x380000&&s.start<0x3a0000)&&input.subarray(s.start,s.end).every(v=>v===255)));
+ assert.ok(tight.some(s=>s.end===0x208000&&s.start>=0x204000));
  assert.ok(spans.some(s=>s.start>=0x204000&&s.end===0x208000));
  assert.ok(spans.every(s=>s.start>=0x200000&&s.end-s.start<=bank&&!(s.start>=0x380000&&s.start<0x3a0000)));
  // 85 frames with unique maps, palettes and 96 unique tiles each. The

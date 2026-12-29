@@ -22,3 +22,12 @@ test('training menu layouts persist independently, render all native cursor stat
  assert.equal(nextDesignSelection('training-practice','lista',4,0,'ArrowDown'),1);
  assert.equal(nextDesignSelection('training-practice','lateral',4,1,'ArrowRight'),1);
 });
+test('real project builds the two training layouts together with active prior menus',{skip:!process.env.ISSSD_DELUXE_ROM||!process.env.ISSSD_DELUXE_PROJECT},async()=>{
+ const fs=await import('node:fs');
+ const {buildDeluxeProject}=await import('../src/core/deluxe-project.mjs');
+ const rom=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM));
+ const p=JSON.parse(fs.readFileSync(process.env.ISSSD_DELUXE_PROJECT));
+ for(const [id,layout] of [['training-mode','lista'],['training-practice','lateral'],['options','compacto'],['rules','compacto'],['scenarios','quatro-colunas']])writeScreenDesign(p.changes,id,{...screenDesign(p.changes,id),layout});
+ const result=await buildDeluxeProject(rom,p);
+ for(const id of [...TRAINING_DESIGNS,'options','rules','scenarios'])assert.ok(result.appliedMenuScreens.includes(id),id);
+});
