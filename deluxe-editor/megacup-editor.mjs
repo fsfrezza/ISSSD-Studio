@@ -15,5 +15,5 @@ export function renderMegaCup(root,project,onChange){
  };
  update();select.onchange=()=>{setMegaCupFormat(changes,select.value);update();onChange();};
  label.append(select);root.append(label,summary);
- const hint=el('p','A quantidade de equipes é calculada a partir dos grupos regulares do projeto. O formato é salvo no projeto; a integração com a ROM está pendente.');hint.className='hint';root.append(hint);
+ const hint=el('p','A quantidade de equipes é calculada a partir dos grupos regulares do projeto. O formato escolhido é aplicado experimentalmente na ROM. A retomada usa a bateria do cartucho (SRAM), não uma senha portátil.');hint.className='hint';root.append(hint);
 }

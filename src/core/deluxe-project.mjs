@@ -1,3 +1,4 @@
+import {stageMegaCupPrototype} from './deluxe-megacup-prototype.mjs';
 import {applyExpandedChampionshipEntry} from './deluxe-competition-runtime.mjs';
 import {validateCompetitionSettings,pendingCompetitionSettings} from './deluxe-competitions.mjs';
 import {hudSkinEnabled} from './deluxe-hud-skin.mjs';
@@ -137,7 +138,9 @@ export async function buildDeluxeProject(file,project,options){
   out=applyDeluxePlayerHair(out,rom,project,playerBase);
   out=applyDeluxeGoalkeeperColors(out,rom,project);
   out=applyDeluxePlayerCloseups(out,rom,project);
-  out=applyDeluxeGameplay(out,rom,changes.improvements);
+  const megaCupApplied=changes.megaCup!==undefined&&!options?.skipMegaCupRuntime;
+  const megaCupBatteryAdded=megaCupApplied&&!changes.improvements.includes('password-save');
+  out=applyDeluxeGameplay(out,rom,megaCupBatteryAdded?[...changes.improvements,'password-save']:changes.improvements);
   if(changes.improvements.includes(SHIRT_NUMBER_COLOR_ID))out=applyShirtNumberColors(out,rom,changes.shirtNumberColors,numberTeamCount);
   applyDeluxeAnnouncementLayout(out,rom,changes);
   applyDeluxeHandicapLabels(out,rom,changes.handicapLabels);
@@ -168,6 +171,7 @@ export async function buildDeluxeProject(file,project,options){
   const digitalHudApplied=applyDeluxeSevenSegmentHud(out,rom,changes,options);
   const expandedChampionshipEntryApplied=applyExpandedChampionshipEntry(out,rom,changes.structure);
   if(gradeActive||activeMenuScenes(changes).length||stadiumSceneActive(changes)||preMatchSceneActive(changes)||announcementSceneActive(changes)||handicapSceneActive(changes))out=await applyDeluxeGradeScene(out,rom,playerBase,project,options,gradeActive);
+  if(megaCupApplied)out=stageMegaCupPrototype(out,rom,changes).rom;
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){
     // For the supported 2 MB power-of-two ROM the checksum quartet contributes
@@ -178,5 +182,5 @@ export async function buildDeluxeProject(file,project,options){
   }
   const output=new Uint8Array(header.length+out.length);
   output.set(header);output.set(out,header.length);
-  return {expandedChampionshipEntryApplied,pendingCompetitions:pendingCompetitionSettings(changes),richHudApplied:verticalScoreboardApplied&&digitalHudApplied&&liveClockApplied&&hudSkinEnabled(changes),statisticsHeaderThemed,digitalHudApplied,verticalScoreboardApplied,statisticsTableApplied,liveClockApplied,appliedMenuScreens:[...new Set([...activeMenuScenes(changes).map(s=>s.id),...(stadiumSceneActive(changes)?['08']:[]),...(preMatchSceneActive(changes)?['07']:[]),...(announcementSceneActive(changes)?['09']:[]),...(handicapSceneActive(changes)?['06']:[])])],rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
+  return {megaCupApplied,megaCupBatteryAdded,expandedChampionshipEntryApplied,pendingCompetitions:pendingCompetitionSettings(megaCupApplied?{...changes,megaCup:undefined}:changes),richHudApplied:verticalScoreboardApplied&&digitalHudApplied&&liveClockApplied&&hudSkinEnabled(changes),statisticsHeaderThemed,digitalHudApplied,verticalScoreboardApplied,statisticsTableApplied,liveClockApplied,appliedMenuScreens:[...new Set([...activeMenuScenes(changes).map(s=>s.id),...(stadiumSceneActive(changes)?['08']:[]),...(preMatchSceneActive(changes)?['07']:[]),...(announcementSceneActive(changes)?['09']:[]),...(handicapSceneActive(changes)?['06']:[])])],rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
 }

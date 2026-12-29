@@ -10,7 +10,7 @@ import sys
 
 SCREEN_BANK, SCREEN_STATE = 0x153a, 0x1538
 ROUND, PLAYER, SEED, RECORDS = 0x1652, 0x19a6, 0xdc24, 0xdc26
-CLOCK, ELAPSED = 0x16d2, 0x16e8
+CLOCK, ELAPSED, MATCH_CLOCK = 0x16d2, 0x16e8, 0x16d0
 FIXTURE_SCREEN = (0x8b, 0x9414)
 PREMATCH_SCREEN = (0xa4, 0xbe46)
 BUTTONS = dict(start=3, a=8, b=0, x=9, y=1, up=4, down=5,
@@ -57,13 +57,13 @@ class Calendar:
         return next(b if a == player else a for a, b in self.pairs(seed, round_index)
                     if player in (a, b))
 
-    def history(self, seed, completed):
+    def history(self, seed, completed, force_winner=None):
         if not 0 <= completed <= self.rounds:
             raise ValueError('Invalid number of completed rounds')
         records = [0] * 60
         for r in range(completed):
             for a, b in self.pairs(seed, r):
-                winner, loser = (a, b) if (a*17+b*3+r) % 11 < 5 else (b, a)
+                winner, loser = (a, b) if (force_winner == a or (force_winner != b and (a*17+b*3+r) % 11 < 5)) else (b, a)
                 records[winner//2] += 256
                 records[loser//2] += 1
         return records
@@ -132,6 +132,12 @@ class Emulator:
     def write(self, addr, value):
         C.c_uint16.from_address(self.ram + addr).value = value
 
+    def battery(self, offset):
+        ptr = self.lib.retro_get_memory_data(0)
+        if not ptr or self.lib.retro_get_memory_size(0) < offset+2:
+            return None
+        return C.c_uint16.from_address(ptr+offset).value
+
     def state(self):
         return self.read(SCREEN_BANK), self.read(SCREEN_STATE)
 
@@ -164,6 +170,10 @@ class Emulator:
         self.frame = frame
         self.current = 0
 
+    def reset(self):
+        self.current = 0
+        self.lib.retro_reset()
+
     def close(self):
         self.lib.retro_unload_game()
         self.lib.retro_deinit()
@@ -179,9 +189,12 @@ class Probe:
         e = self.emu
         return dict(frame=e.frame, screen='%02x:%04x' % e.state(), round=e.read(ROUND),
                     player=e.read(PLAYER), seed=e.read(SEED), home=e.read(0xda0),
-                    away=e.read(0xea0), clock=e.read(CLOCK), elapsed=e.read(ELAPSED))
+                    away=e.read(0xea0), clock=e.read(CLOCK), elapsed=e.read(ELAPSED),
+                    match_clock=e.read(MATCH_CLOCK), period=e.read(0xa8),
+                    page=e.read(0x19a8), competition_state=e.read(0x1642), mode=e.read(0x1648), battery_signature=e.battery(0x1100) if hasattr(e,"battery") else None,
+                    battery_round=e.battery(0x11c6) if hasattr(e,"battery") else None)
 
-    def jump(self, one_based):
+    def jump(self, one_based, winning=False):
         """Only at initialized fixture screen; rebuild coherent prior records."""
         e, c = self.emu, self.calendar
         r = one_based - 1
@@ -190,14 +203,14 @@ class Probe:
         player, seed = e.read(PLAYER), e.read(SEED)
         if player not in c.teams or not 0 <= seed < 8:
             raise RuntimeError('Invalid competition player/seed')
-        records = c.history(seed, r)
+        records = c.history(seed, r, player if winning else None)
         # Do not touch metadata, seed, player, or unrelated gameplay memory.
         for slot, record in enumerate(records):
             e.write(RECORDS + slot*2, record)
         e.write(ROUND, r)
         self.expected = (player, c.opponent(seed, r, player))
         return dict(action='jump', round=one_based, player=player, opponent=self.expected[1],
-                    simulated_matches=r*c.n//2)
+                    simulated_matches=r*c.n//2, winning_history=winning)
 
     def assert_fixture(self):
         e = self.emu
@@ -207,6 +220,86 @@ class Probe:
         if set(actual) != set(self.expected):
             raise AssertionError('Expected %r; emulator has %r' % (self.expected, actual))
         return dict(action='fixture-confirmed', home=actual[0], away=actual[1])
+
+    def finish_round(self):
+        """Accelerate both halves, simulate a non-draw score only if needed,
+        then let the native round processor execute. Stop on result screen."""
+        e, c = self.emu, self.calendar
+        self.assert_fixture()
+        round_index, seed = e.read(ROUND), e.read(SEED)
+        before = [e.read(RECORDS + 2*i) for i in range(60)]
+        simulated = False
+        for period in (0, 1):
+            # Advance preparation/announcement and perform kickoff. The
+            # period and elapsed-clock guard prevents skipping an unknown menu.
+            for i in range(45):
+                if e.state() == (0, 0) and e.read(0xa8) == period and e.read(ELAPSED) and e.read(MATCH_CLOCK) > 1:
+                    break
+                if e.state() not in ((0, 0), PREMATCH_SCREEN, (0x86, 0xc3eb)):
+                    raise RuntimeError('Unexpected screen while starting period: %r' % (e.state(),))
+                button = 'a' if e.state() != (0, 0) else ('y', 'b', 'a')[i % 3]
+                e.press(button, 180)
+            else:
+                raise RuntimeError('Period did not start')
+            if period == 1 and e.read(0xda2) == e.read(0xea2):
+                e.write(0xda2, e.read(0xda2)+1)
+                simulated = True
+            self.shorten()
+            wanted = PREMATCH_SCREEN if period == 0 else (0x8b, 0x9496)
+            for i in range(40):
+                if e.state() == wanted:
+                    break
+                if e.state() not in ((0, 0), (0x85, 0x86d7), (0x8b, 0xa0b2)):
+                    raise RuntimeError('Unexpected screen after whistle: %r' % (e.state(),))
+                if e.state() == (0, 0):
+                    e.press('a', 120)
+                else:
+                    e.frames(60)
+            else:
+                raise RuntimeError('Native result transition did not complete')
+        after = [e.read(RECORDS + 2*i) for i in range(60)]
+        if e.read(ROUND) != round_index + 1 or e.read(SEED) != seed:
+            raise AssertionError('Native counter/seed incorrect after match')
+        for i in range(60):
+            delta = after[i] - before[i]
+            if delta not in ((1, 256) if i*2 in c.teams else (0,)):
+                raise AssertionError('Unexpected result delta for team %d: %d' % (i*2, delta))
+        if sum(y-x for x,y in zip(before,after)) != c.n//2 * 257:
+            raise AssertionError('Wins/losses not balanced')
+        return dict(action='round-processed', completed=round_index+1,
+                    simulated_score=simulated, fixtures=c.n//2)
+
+    def assert_battery_resume(self):
+        e, c = self.emu, self.calendar
+        if e.state() != FIXTURE_SCREEN or e.battery(0x1100) != 0x4d47:
+            raise RuntimeError('Requires resumed fixture screen and expanded battery snapshot')
+        player, seed, completed = e.read(PLAYER), e.read(SEED), e.read(ROUND)
+        if completed != e.battery(0x11c6) or player != e.battery(0x11d2) or seed != e.battery(0x11ca):
+            raise AssertionError('Resume metadata mismatch')
+        for i in range(60):
+            record = e.read(RECORDS+i*2)
+            if record != e.battery(0x1144+i*2):
+                raise AssertionError('Resume record mismatch for team %d' % (i*2))
+            if (record>>8)+(record&255) != (completed if i*2 in c.teams else 0):
+                raise AssertionError('Resume result count invalid')
+        self.expected=(player,c.opponent(seed,completed,player))
+        return dict(action='battery-resume-confirmed', completed=completed, teams=c.n)
+
+    def assert_standings(self):
+        e, c = self.emu, self.calendar
+        if e.state() != (0x8b, 0x94ee):
+            raise RuntimeError('Classification assertion requires classification screen')
+        player = e.read(PLAYER)
+        records = {id: e.read(RECORDS+id)&0x7f7f for id in c.teams}
+        expected = sorted(c.teams, key=lambda id: (-records[id], id != player, id))
+        actual = [e.read(0xdd08+i)&255 for i in range(c.n)]
+        if actual != expected:
+            raise AssertionError('Native sorted table differs from reference')
+        for id in expected:
+            expected_rank = 1+sum(value>records[id] for value in records.values())
+            if e.read(0xdca0+id//2)&255 != expected_rank:
+                raise AssertionError('Rank differs for team %d' % id)
+        return dict(action='standings-confirmed', teams=c.n, leader=actual[0])
 
     def checkpoint(self, name):
         if not name or name in self.checkpoints:
@@ -227,20 +320,21 @@ class Probe:
         e = self.emu
         if e.state() != (0, 0) or not e.read(ELAPSED):
             raise RuntimeError('Clock shortcut requires active gameplay with elapsed time')
-        old = e.read(CLOCK)
+        old, match_old = e.read(CLOCK), e.read(MATCH_CLOCK)
         e.frames(120)
-        now = e.read(CLOCK)
-        if not 1 < now < old or e.state() != (0, 0):
+        now, match_now = e.read(CLOCK), e.read(MATCH_CLOCK)
+        if not (1 < now < old and 1 < match_now < match_old) or e.state() != (0, 0):
             raise RuntimeError('Clock did not count down; refusing write')
         e.write(CLOCK, 1)
-        return dict(action='clock-shortened', previous=now)
+        e.write(MATCH_CLOCK, 1)
+        return dict(action='clock-shortened', previous=now, match_previous=match_now)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--core', required=True)
     p.add_argument('--calendar', required=True)
-    p.add_argument('actions', nargs='+', help='frames, button:frames, jump:ROUND, assert-fixture, shorten, checkpoint:NAME, restore:NAME')
+    p.add_argument('actions', nargs='+', help='frames, button:frames, jump:ROUND, assert-fixture, finish-round, shorten, checkpoint:NAME, restore:NAME')
     args = p.parse_args()
     rom = sys.stdin.buffer.read()  # producer writes metadata before streaming ROM
     with open(args.calendar) as handle:
@@ -253,14 +347,24 @@ def main():
     try:
         for action in args.actions:
             event = None
-            if action == 'assert-fixture':
+            if action == 'reset':
+                emulator.reset()
+            elif action == 'assert-fixture':
                 event = probe.assert_fixture()
+            elif action == 'assert-resume':
+                event = probe.assert_battery_resume()
+            elif action == 'assert-standings':
+                event = probe.assert_standings()
+            elif action == 'finish-round':
+                event = probe.finish_round()
             elif action == 'shorten':
                 event = probe.shorten()
             elif action.startswith('checkpoint:'):
                 event = probe.checkpoint(action.split(':', 1)[1])
             elif action.startswith('restore:'):
                 event = probe.restore(action.split(':', 1)[1])
+            elif action.startswith('jump-win:'):
+                event = probe.jump(int(action.split(':')[1]), winning=True)
             elif action.startswith('jump:'):
                 event = probe.jump(int(action.split(':')[1]))
             elif ':' in action:

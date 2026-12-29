@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {buildDeluxeProject} from '../../src/core/deluxe-project.mjs';
-import {stageMegaCupPrototype} from '../../src/core/deluxe-megacup-prototype.mjs';
+import {compileExpandedMegaCupCalendar} from '../../src/core/deluxe-megacup-calendar.mjs';
 import {setMegaCupFormat} from '../../src/core/deluxe-competitions.mjs';
 const [basePath,projectPath,calendarPath,format]=process.argv.slice(2);
 if(!basePath||!projectPath||!calendarPath||!['single-round','double-round'].includes(format)){
@@ -15,6 +15,7 @@ const base=raw.length%32768===512?raw.subarray(512):raw;
 const project=JSON.parse(fs.readFileSync(projectPath,'utf8'));
 setMegaCupFormat(project.changes,format);
 const built=await buildDeluxeProject(base,project);
-const {rom,calendar}=stageMegaCupPrototype(built.rom,base,project.changes);
+if(!built.megaCupApplied)throw Error('Megacopa não aplicada pelo fluxo do Editor');
+const rom=built.rom,calendar=compileExpandedMegaCupCalendar(project.changes);
 fs.writeFileSync(calendarPath,JSON.stringify({...calendar,romSha256:createHash('sha256').update(rom).digest('hex'),fixtures:[...calendar.fixtures],orders:[...calendar.orders]}));
 process.stdout.write(rom);

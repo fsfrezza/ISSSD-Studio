@@ -256,3 +256,77 @@ O salto simula histórico; não substitui teste da execução nativa das
 rodadas anteriores. Próximos diagnósticos: confirmar apito/intervalo,
 fim de partida e observar a
 passagem real de uma rodada para a seguinte, classificação e último jogo.
+
+## Integração experimental no Editor — Megacopa
+
+A regra de interface é explícita: nenhuma tela intermediária nova na ROM
+para Campeonato ou Megacopa. O Campeonato sorteará os grupos internamente
+ao selecionar a equipe, sem tela de sorteio. As telas nativas existentes
+serão editáveis pelo Editor. A aba Campeonato no Editor só define potes;
+a aba Megacopa define o formato, não representa uma tela adicional no jogo.
+
+O fluxo normal de geração passa a aplicar a Megacopa quando o projeto
+contém uma escolha explícita em `megaCup`. Projetos sem esse campo mantêm
+o comportamento anterior. A geração é experimental, 4 MB, com proteção
+de assinaturas e reserva em banco livre; bancos F0–F3 são evitados por
+compatibilidade com mapeamentos de SRAM no ZSNES. Não foi criado arquivo
+de ROM para distribuição. O Campeonato de 32 equipes continua pendente
+de implementação na ROM.
+
+Correções verificadas:
+- O relógio exibido ($16D2) e o relógio autoritativo ($16D0) são distintos.
+  O diagnóstico reduz os dois durante o jogo, aguarda o apito nativo,
+  executa ambos os tempos e, se necessário para evitar prorrogação no
+  teste, simula um placar não empatado. Nenhum atalho é incluído na ROM.
+- Na rodada 54 do formato duplo, o processamento nativo ($8B:9984)
+  registrou os resultados e avançou para a rodada 55. Na rodada 53,
+  avançou para a 54 (returno), preservando o estado de competição.
+- Nos limites finais 53 (único) e 106 (duplo), os 27 confrontos da última
+  rodada foram processados e todos os 54 registros avançaram exatamente
+  um resultado. A classificação coincidiu com a referência, e as nove
+  páginas ficaram navegáveis com limite correto. Os testes não são
+  substitutos de uma competição inteira jogada normalmente.
+- O dispatcher em $8B:A29D agora compara o total de rodadas compilado e
+  salta para a saída nativa $8B:A2A8, sem rota All Star. Verificou-se o
+  encerramento inclusive com Brasil na liderança e retorno à apresentação
+  inicial. Nenhuma tela intermediária foi adicionada.
+- A confirmação compartilhada $85:AD5B valida os IDs do calendário quando
+  o modo é Megacopa. No emulador, uma tentativa com ID 108 (secreto no
+  projeto) foi bloqueada e a confirmação regular ID 60 funcionou. A
+  validação não reorganiza o catálogo visual; a equipe inelegível não
+  pode ser confirmada.
+
+### Salvamento e retomada
+
+A senha original tem campo de rodada de seis bits e uma tabela limitada
+de registros em $81:B2E4. Ela não representa 106 rodadas nem os dados
+completos de 54 equipes. A extensão experimental utiliza SRAM
+$70:1100–11D3, separada da senha nativa e dos buffers gráficos. A senha
+exibida serve de identificador do estado salvo no próprio cartucho.
+O formato não é uma senha portátil para outra ROM/cartucho/emulador
+sem seu arquivo SRAM: um código nativo sem snapshot não pode recuperar
+a Megacopa ampliada. As senhas dos outros modos continuam usando o
+decodificador original. Para o modo ampliado, a bateria existente é
+habilitada automaticamente na geração se não selecionada; o projeto
+salvo não sofre alterações nas preferências.
+
+O snapshot contém os 60 registros alocados, metadados da competição,
+identificador do calendário, verificação de integridade e o token
+completo da senha. O teste real pelo fluxo normal do Editor compilou o
+projeto de 54 equipes em turno/returno, concluiu a rodada 53, chegou à
+tela nativa de senha, reiniciou o core e retomou pelo menu SENHA + START.
+Os 60 registros (inclusive espaços de equipes inelegíveis), seed,
+jogador, rodada e o próximo adversário foram comparados com sucesso.
+
+### Limites atuais
+
+Os testes de jogo usaram Snes9x e o projeto de 54 equipes, com histórico
+simulado para chegar aos pontos críticos; as quantidades 36–60 e ambos
+os formatos foram exercitadas pelas rotinas 65816 e testes binários.
+Ainda é preciso validar em jogo outros tamanhos de elenco e outros
+emuladores, além das transições visuais internas. A orientação do mando
+é invertida na tabela de pares do returno, porém a disposição visual
+da equipe controlada segue o comportamento nativo e não foi validada
+como mando alternado. O sorteio escolhe entre oito ordens compiladas
+como no mecanismo nativo, em vez de uma nova permutação arbitrária a
+cada início. Não há senha portátil ampliada nesta versão.

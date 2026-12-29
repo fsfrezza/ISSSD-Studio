@@ -1,5 +1,5 @@
 import unittest
-from megacup_probe import Calendar, Probe, FIXTURE_SCREEN, PREMATCH_SCREEN, ROUND, PLAYER, SEED, RECORDS, CLOCK, ELAPSED
+from megacup_probe import Calendar, Probe, FIXTURE_SCREEN, PREMATCH_SCREEN, ROUND, PLAYER, SEED, RECORDS, CLOCK, ELAPSED, MATCH_CLOCK
 
 def calendar(n, legs):
     ring=list(range(0,2*n,2))
@@ -24,6 +24,7 @@ class Memory:
     def frames(self,n):
         self.frame+=n
         self.words[CLOCK]-=2
+        self.words[MATCH_CLOCK]-=2
 
 class ProbeTests(unittest.TestCase):
     def test_histories(self):
@@ -64,9 +65,9 @@ class ProbeTests(unittest.TestCase):
         e=Memory(); p=Probe(e,calendar(54,1))
         with self.assertRaises(RuntimeError):p.shorten()
         e.screen=(0,0)
-        e.words.update({CLOCK:0x0310,ELAPSED:1})
+        e.words.update({CLOCK:0x0310,MATCH_CLOCK:0x0310,ELAPSED:1})
         p.shorten()
         self.assertEqual(e.read(CLOCK),1)
-        self.assertEqual(e.writes,[CLOCK])
+        self.assertEqual(e.writes,[CLOCK,MATCH_CLOCK])
 
 if __name__=='__main__':unittest.main()
