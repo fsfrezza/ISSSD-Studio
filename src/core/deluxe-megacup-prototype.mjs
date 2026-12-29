@@ -42,10 +42,11 @@ export function stageMegaCupPrototype(input,base,changes){
  add(0x85ad5b,[0xa6,0x2c,0xa5,0x26],[0x5c,...le24(eligibleCpu)]);
  // Expanded battery continuation is opt-in with the existing password
  // save improvement. Only stage this on the exact existing battery hook.
+ let saveCpu,loadCpu;
  const batteryAt=pc(0x8af205),batterySig=Uint8Array.of(0x22,0,0xce,0x86);
  if(batterySig.every((v,i)=>out[batteryAt+i]===v)){
   if([0x22,0x64,0xcb,0x86].some((v,i)=>base[batteryAt+i]!==v))throw Error('Megacopa: assinatura de bateria divergente.');
-  const battery=compileMegaCupSave(calendar),saveCpu=write(battery.save),loadCpu=write(battery.load);
+  const battery=compileMegaCupSave(calendar);saveCpu=write(battery.save);loadCpu=write(battery.load);
   patches.push({at:batteryAt,before:batterySig,after:Uint8Array.of(0x22,...le24(saveCpu))});
   add(0x8aeabb,[0x22,0x74,0xf6,0x83],[0x22,...le24(loadCpu)]);
  }
@@ -74,5 +75,5 @@ export function stageMegaCupPrototype(input,base,changes){
  for(const p of patches)out.set(p.after,p.at);
  out[0x7fd7]=12;
  out.set([255,255,0,0],0x7fdc);const check=out.reduce((s,b)=>(s+b)&65535,0);out.set([...le16(check^65535),...le16(check)],0x7fdc);
- return {rom:out,calendar,allocation:{start:begin,end:cursor},patches};
+ return {rom:out,calendar,hooks:{eligibleCpu,saveCpu,loadCpu},allocation:{start:begin,end:cursor},patches};
 }

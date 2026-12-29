@@ -1,5 +1,6 @@
-// Development-only, not wired into buildDeluxeProject. Retain the native
+// Experimental native World Cup runtime. Retain the native
 // records and ranking semantics; compact the group stride from six to four.
+import {compileChampionshipSave,CHAMPIONSHIP_SAVE} from './deluxe-championship-save.mjs';
 import {compileMegaCupEligibility} from './deluxe-megacup-eligibility.mjs';
 import {championshipRuntimePots,compileChampionshipDraw} from './deluxe-championship-draw.mjs';
 const le16=v=>[v&255,v>>>8&255],le24=v=>[...le16(v),v>>>16&255];
@@ -53,27 +54,42 @@ export function planChampionshipCompactTables(base,{tableCpu=0x8bfe60}={}){
  add(0x85b73d,[0x22,0x21,0x84,0x85],[0x80,0x1c,0xea,0xea]);
  return {tables,patches};
 }
-export function applyChampionshipDiagnostic(input,base,changes){
+export function applyChampionshipDiagnostic(input,base,changes,{megaHooks,battery=false}={}){
  const out=new Uint8Array(0x400000).fill(255);out.set(input);
  const {patches,tables}=planChampionshipCompactTables(base);
  const add=(address,before,after)=>{const at=pc(address);if(before.length!==after.length||before.some((v,i)=>base[at+i]!==v))throw Error('Campeonato: assinatura incompatível '+address.toString(16));patches.push({at,before:Uint8Array.from(before),after:Uint8Array.from(after)});};
  // Native routine initialization, then draw into transient statistics
  // area (cleared immediately after copying 32 byte IDs). No new screen.
  let free=-1;
- for(let at=0x200000;at+0x1000<=out.length;at+=16){
+ for(let at=0x200000;at+0x1800<=out.length;at+=16){
   if(at>=0x380000&&at<0x3a0000){at=0x3a0000-16;continue;}
-  if((at&32767)+0x1000>32768){at=(at|32767)-15;continue;}
-  if(out.subarray(at,at+0x1000).every(v=>v===255)){free=at;break;}
+  if((at&32767)+0x1800>32768){at=(at|32767)-15;continue;}
+  if(out.subarray(at,at+0x1800).every(v=>v===255)){free=at;break;}
  }
  if(free<0)throw Error('Campeonato: sem espaço.');
  const draw=compileChampionshipDraw(changes,cpu(free),0x7edc24),drawCpu=cpu(free+64);
- if(draw.code.length+64>0x1000)throw Error('Campeonato: reserva excedida.');
+ if(draw.code.length+64>0x1800)throw Error('Campeonato: reserva excedida.');
  out.set(draw.table,free);out.set(draw.code,free+64);
  const eligibilityAt=free+64+draw.code.length;
- const eligible=compileMegaCupEligibility(championshipRuntimePots(changes).flat(),cpu(eligibilityAt),{modeMask:0x00fe,mode:4});
- if(eligibilityAt+eligible.table.length+eligible.code.length>free+0x1000)throw Error('Campeonato: reserva excedida.');
+ const eligible=compileMegaCupEligibility(championshipRuntimePots(changes).flat(),cpu(eligibilityAt),{modeMask:0x00fe,mode:4,nextCpu:megaHooks?.eligibleCpu});
+ if(eligibilityAt+eligible.table.length+eligible.code.length>free+0x1800)throw Error('Campeonato: reserva excedida.');
  out.set(eligible.table,eligibilityAt);out.set(eligible.code,eligibilityAt+eligible.table.length);
- add(0x85ad5b,[0xa6,0x2c,0xa5,0x26],[0x5c,...le24(cpu(eligibilityAt+eligible.table.length))]);
+ const hook=(address,original,expected,after)=>{
+  add(address,original,after);
+  patches.at(-1).before=Uint8Array.from(expected);
+ };
+ hook(0x85ad5b,[0xa6,0x2c,0xa5,0x26],megaHooks?[0x5c,...le24(megaHooks.eligibleCpu)]:[0xa6,0x2c,0xa5,0x26],[0x5c,...le24(cpu(eligibilityAt+eligible.table.length))]);
+ if(battery){
+  if(megaHooks&&(!megaHooks.saveCpu||!megaHooks.loadCpu))throw Error('Copa do Mundo: batería da Liga Mundial não instalada.');
+  const oldSaveCpu=megaHooks?.saveCpu??0x86ce00,oldLoadCpu=megaHooks?.loadCpu??0x83f674;
+  const snapshot=compileChampionshipSave(changes,{oldSaveCpu,oldLoadCpu});
+  const saveAt=eligibilityAt+eligible.table.length+eligible.code.length,loadAt=saveAt+snapshot.save.length;
+  if(loadAt+snapshot.load.length>free+0x1800)throw Error('Copa do Mundo: reserva de bateria excedida.');
+  out.set(snapshot.save,saveAt);out.set(snapshot.load,loadAt);
+  hook(0x8af205,[0x22,0x64,0xcb,0x86],[0x22,...le24(oldSaveCpu)],[0x22,...le24(cpu(saveAt))]);
+  hook(0x8aeabb,[0x22,0x74,0xf6,0x83],[0x22,...le24(oldLoadCpu)],[0x22,...le24(cpu(loadAt))]);
+ }
+
  // Native RNG supplies the seed. An invalid player is blocked at
  // confirmation; BRK remains an invariant trap in this diagnostic only.
  const wrapper=[
@@ -95,6 +111,24 @@ export function applyChampionshipDiagnostic(input,base,changes){
  const local=0x85fc90;
  add(local,Array(wrapper.length).fill(255),wrapper);
  add(0x85b5b5,[0xa9,1,0,0x22,1,0xc0,0x85,0x20,0xca,0xb5],[0x22,...le24(local),...Array(6).fill(0xea)]);
+ if(battery){
+  // The native password continuation regenerates the first group and
+  // previous fixtures. Our validated snapshot already contains them.
+  const resumeCpu=local+wrapper.length;
+  const resume=[
+   0xad,0x48,0x16,0x89,4,0,0xf0,43,
+   0xad,0x5a,0x16,0xc9,8,0,0xd0,35,
+   0xad,0x5c,0x16,0xc9,4,0,0xd0,27,
+   0xaf,...le24(CHAMPIONSHIP_SAVE.metadata+CHAMPIONSHIP_SAVE.fields.indexOf(0x165e)*2),0x8d,0x5e,0x16,
+   0xad,0x48,0x16,0x89,0x18,0,0xd0,8,
+   0x22,...le24(0x85cf29),0x22,...le24(0x85c249),
+   0x5c,...le24(0x85b7b2),
+   0xad,0x48,0x16,0x89,0x18,0,0x5c,...le24(0x85b770)
+  ];
+  add(resumeCpu,Array(resume.length).fill(255),resume);
+  add(0x85b76a,[0xad,0x48,0x16,0x89,0x18,0],[0x5c,...le24(resumeCpu),0xea,0xea]);
+ }
+
  for(const p of patches)if(p.before.some((v,i)=>out[p.at+i]!==v))throw Error('Campeonato: conflito '+p.at.toString(16));
  for(const p of patches)out.set(p.after,p.at);
  out[0x7fd7]=12;out.set([255,255,0,0],0x7fdc);const sum=out.reduce((s,b)=>(s+b)&65535,0);out.set([...le16(sum^65535),...le16(sum)],0x7fdc);

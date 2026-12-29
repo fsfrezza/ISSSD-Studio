@@ -6,7 +6,7 @@ import argparse
 import ctypes as C
 import json
 import sys
-from megacup_probe import Emulator, Probe, PREMATCH_SCREEN, ELAPSED, MATCH_CLOCK
+from megacup_probe import Emulator, PREMATCH_SCREEN, ELAPSED, MATCH_CLOCK, CLOCK
 
 def snapshot(e):
     return dict(screen=e.state(), player=e.read(0xda0), opponent=e.read(0xea0),
@@ -33,35 +33,71 @@ def next_match(e):
     raise RuntimeError('No next pre-match: '+str(snapshot(e)))
 
 def finish_match(e):
-    p=Probe(e,None)
     for period in (0,1):
         for i in range(45):
-            if e.state()==(0,0) and e.read(0xa8)==period and e.read(ELAPSED) and e.read(MATCH_CLOCK)>1:
+            if e.state()[0]==0 and e.read(0xa8)==period and e.read(ELAPSED) and e.read(MATCH_CLOCK)>1:
                 break
-            if e.state() not in ((0,0),PREMATCH_SCREEN,(0x86,0xc3eb)):
+            if e.state()[0]!=0 and e.state() not in (PREMATCH_SCREEN,(0x86,0xc3eb)):
                 raise RuntimeError('Unexpected start state '+str(e.state()))
-            e.press('a' if e.state()!=(0,0) else ('y','b','a')[i%3],180)
+            e.press('a' if e.state()[0]!=0 else ('y','b','a')[i%3],180)
         else:
             raise RuntimeError('Period did not start')
         if period==1:
             e.write(0xda2, e.read(0xea2)+4)
-        p.shorten()
+        # The screen-state word is reused by active gameplay. Require
+        # bank zero, the same half, elapsed time and both clocks counting
+        # down before shortening; do not write during an actual menu.
+        for retry in range(8):
+            old,match_old=e.read(CLOCK),e.read(MATCH_CLOCK)
+            e.frames(120)
+            now,match_now=e.read(CLOCK),e.read(MATCH_CLOCK)
+            if e.state()[0]==0 and e.read(0xa8)==period and e.read(ELAPSED) and 1<now<old and 1<match_now<match_old:
+                e.write(CLOCK,1);e.write(MATCH_CLOCK,1)
+                break
+            if e.state()[0]!=0 or e.read(MATCH_CLOCK)<=1:raise RuntimeError('Unexpected clock transition')
+            e.press(('a','y','b')[retry%3],120)
+        else:raise RuntimeError('Clock never resumed')
         for _ in range(40):
             if period==0 and e.state()==PREMATCH_SCREEN:
                 break
-            if period==1 and e.state() not in ((0,0),(0x85,0x86d7)):
+            if period==1 and e.state()[0]!=0 and e.state()!=(0x85,0x86d7):
                 break
-            if e.state()==(0,0):
+            if e.state()[0]==0:
                 e.press('a',120)
             else:
                 e.frames(60)
         else:
-            raise RuntimeError('No native whistle transition')
+            raise RuntimeError('No native whistle transition '+str(dict(snapshot(e),period=e.read(0xa8),clock=e.read(CLOCK),match_clock=e.read(MATCH_CLOCK),elapsed=e.read(ELAPSED))))
+
+def resume_from_battery(e):
+    """Re-enter the native password screen and check the saved tournament."""
+    for _ in range(12):
+        if e.state()==(0x8a,0xf275):
+            break
+        e.press('a',240)
+    else:
+        raise RuntimeError('No native password screen: '+str(snapshot(e)))
+    if e.battery(0x1200)!=0x5743:
+        raise AssertionError('Missing World Cup battery signature')
+    expected=snapshot(e)
+    records=bytes(C.string_at(e.ram+0xdc00,0x400))
+    e.reset()
+    for action in '100 start:160 start:180 down:20 down:20 a:180 down:20 down:20 down:20 a:240 start:240'.split():
+        if ':' in action:
+            button, frames=action.split(':')
+            e.press(button,int(frames))
+        else:
+            e.frames(int(action))
+    actual=snapshot(e)
+    assert {k:v for k,v in actual.items() if k!='screen'}=={k:v for k,v in expected.items() if k!='screen'}, (expected,actual)
+    assert bytes(C.string_at(e.ram+0xdc00,0x400))==records
+    print(json.dumps(dict(action='battery-resume-confirmed',**actual)),flush=True)
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--core',required=True)
     parser.add_argument('--knockout',type=int,choices=range(5),default=0)
+    parser.add_argument('--resume',action='store_true',help='Reset and load the battery after the first group round')
     args=parser.parse_args()
     rom=sys.stdin.buffer.read()
     if len(rom)!=0x400000:
@@ -88,6 +124,8 @@ def main():
             stats=bytes(C.string_at(e.ram+0xdc24,192))
             assert all(sum(stats[i+j] for j in (1,2,5))==round_index+1 for i in range(0,192,6))
             print(json.dumps(dict(action='group-result',**snapshot(e))),flush=True)
+            if round_index==0 and args.resume:
+                resume_from_battery(e)
             if round_index<2:
                 next_match(e)
         assert set(played)==set(group)-{player}
@@ -105,6 +143,7 @@ def main():
         assert e.read(0xea0)==bracket[bracket.index(player)^1]
         print(json.dumps(dict(action='round-of-16-prematch',**snapshot(e))),flush=True)
         for n in range(args.knockout):
+            assert e.read(0xea0) in ids, 'Invalid knockout opponent: '+str(snapshot(e))
             finish_match(e)
             print(json.dumps(dict(action='knockout-result',index=n+1,**snapshot(e))),flush=True)
             if n+1<args.knockout:

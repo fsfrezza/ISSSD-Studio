@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {championshipTeams} from '../src/core/deluxe-competitions.mjs';
+import {compileChampionshipSave,CHAMPIONSHIP_SAVE as s} from '../src/core/deluxe-championship-save.mjs';
+import {executeHook} from './65816-hook-harness.mjs';
+const teams=championshipTeams({}),changes={championshipPots:Array.from({length:4},(_,i)=>teams.slice(i*8,i*8+8).map(t=>t.id))};
+test('Copa do Mundo snapshot round-trips all group and bracket records, rejects tampering and final state',()=>{
+ const {save,load}=compileChampionshipSave(changes);
+ const m=new Uint8Array(0x1000000),word=(a,v)=>{m[a]=v&255;m[a+1]=v>>>8;},read=a=>m[a]|m[a+1]<<8;
+ m.set(save,0xc08000);m.set(load,0xc09000);
+ s.fields.forEach((a,i)=>word(0x7e0000+a,i));word(0x7e1648,0x4004);word(0x7e1640,5);word(0x7e1652,3);word(0x7e165a,8);word(0x7e165c,4);
+ for(let i=0;i<0x400;i++)m[0x7edc00+i]=i*13&255;
+ for(let i=0;i<60;i++)m[0x7ee2d0+i]=i;
+ const records=m.slice(0x7edc00,0x7ee000),fields=s.fields.map(a=>read(0x7e0000+a));
+ m[0x701100]=0x4d;m[0x701800]=0x55;
+ executeHook(m,0xc08000,{},new Set([0x86ce00]),50000);assert.equal(read(s.start),0x5743);
+ assert.equal(m[0x701100],0x4d);assert.equal(m[0x701800],0x55);
+ m.fill(0,0x7edc00,0x7ee000);s.fields.forEach(a=>word(0x7e0000+a,0));
+ const loaded=executeHook(m,0xc09000,{p:1},new Set([0x83f674]),50000);assert.equal(loaded.calls.length,0);assert.equal(loaded.r.p&1,0);
+ assert.deepEqual(m.slice(0x7edc00,0x7ee000),records);assert.deepEqual(s.fields.map(a=>read(0x7e0000+a)),fields);
+ m[s.records]^=1;assert.equal(executeHook(m,0xc09000,{},new Set([0x83f674]),50000).calls[0].target,0x83f674);
+ m[s.records]^=1;m[0x7ee2d0]^=1;assert.equal(executeHook(m,0xc09000,{},new Set([0x83f674]),50000).calls[0].target,0x83f674);
+ word(0x7e1640,9);executeHook(m,0xc08000,{},new Set([0x86ce00]),50000);assert.equal(read(s.start),0);
+});
