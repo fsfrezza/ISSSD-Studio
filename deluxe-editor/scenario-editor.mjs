@@ -15,7 +15,8 @@ export function installScenarioEditor({getProject,getFile,onStatus}){
   const a=select('team1','Equipe do jogador',names),b=select('team2','Equipe adversária',names),g1=input('score1','Gols do jogador',0,9),g2=input('score2','Gols do adversário',0,9);
   const restart=document.createElement('input');restart.disabled=true;restart.value=SCENARIO_RESTARTS[index];primary.append(field('Jogada inicial (original)',restart));body.append(secondary);
   const clock=document.createElement('input');clock.type='text';clock.placeholder='1:14';clock.value=scenarioClock(v.seconds);secondary.append(field('Tempo restante (m:ss)',clock));
-  const ref=select('referee','Árbitro',['Árbitro 1','Árbitro 2','Árbitro 3'],secondary);
+  // Cenários gravam o índice do árbitro diretamente no estado da partida.
+  const ref=select('referee','ÁRBITRO',['Heinz','Carlos','Hasegawa'],secondary);
   const at=SCENARIO_BASE+index*15,coord=document.createElement('input');coord.disabled=true;const dv=new DataView(rom.buffer,rom.byteOffset,rom.byteLength);coord.value=`X ${dv.getInt16(at+11,true)} / Y ${dv.getInt16(at+13,true)}`;secondary.append(field('Posição nativa da bola (fixa)',coord));
   const preview=document.createElement('pre');preview.style.whiteSpace='pre-wrap';const heading=field('Cabeçalho automático',preview);heading.className='scenario-header';body.append(heading);
   const desc=document.createElement('textarea');const descId=scenarioDescriptionId(index),sizes=scenarioTextField(descId)[3].pool.segments.map(s=>s.original.length);desc.rows=6;desc.value=saved?.description??p.changes.menuTexts?.['scenario-native']?.[descId]??scenarioTextField(descId)[2];body.append(field('Descrição (limites por linha: '+sizes.join('/')+')',desc));
