@@ -70,9 +70,10 @@ class Calendar:
 
 
 class Emulator:
-    def __init__(self, core, rom):
+    def __init__(self, core, rom, *, video_callback=None):
         self.lib = lib = C.CDLL(core)
         self.current = self.frame = 0
+        self.pixel_format = 0
         self.lib.retro_serialize_size.restype = C.c_size_t
         for name in ("retro_serialize", "retro_unserialize"):
             f = getattr(lib, name)
@@ -86,8 +87,9 @@ class Emulator:
         input_t = C.CFUNCTYPE(C.c_int16, C.c_uint, C.c_uint, C.c_uint, C.c_uint)
 
         def env(cmd, p):
-            if cmd == 10:  # pixel format; no video capture
-                return True
+            if cmd == 10:  # RETRO_ENVIRONMENT_SET_PIXEL_FORMAT
+                self.pixel_format = C.cast(p, C.POINTER(C.c_uint))[0]
+                return self.pixel_format in (0, 1, 2)
             if cmd == 3:  # can duplicate frames
                 C.cast(p, C.POINTER(C.c_bool))[0] = True
                 return True
@@ -100,7 +102,7 @@ class Emulator:
 
         self.callbacks = []
         for name, typ, func in [
-            ('environment', env_t, env), ('video_refresh', video_t, lambda *a: None),
+            ('environment', env_t, env), ('video_refresh', video_t, video_callback or (lambda *a: None)),
             ('audio_sample', audio_t, lambda *a: None), ('audio_sample_batch', batch_t, lambda p, n: n),
             ('input_poll', poll_t, lambda: None), ('input_state', input_t, inp),
         ]:

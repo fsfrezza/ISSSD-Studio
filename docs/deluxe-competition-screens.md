@@ -1,0 +1,90 @@
+# Telas internas das competições — inventário de referência
+
+A Copa do Mundo e a Liga Mundial reutilizam as telas de jogo existentes.
+As abas de composição do Editor continuam restritas aos potes da Copa e
+ao formato (turno único / turno e returno) da Liga. Não há nova tela de
+sorteio, composição ou calendário antes da competição.
+
+## Inventário observado em Snes9x
+
+As referências abaixo são estados do despachante de telas ($153A:$1538),
+não necessariamente os endereços de entrada de um futuro renderer.
+
+| Estado | Tela | Dados e controles a preservar |
+|---|---|---|
+| 8B:953C | Apresentação da fase (ambas) | Competição/fase/rodada corrente, avanço e animação |
+| 85:C37C | Copa: tabela de confrontos e classificação do grupo (duas visualizações) | Quatro equipes, matriz de confrontos, classificação, vitórias/derrotas/empates/pontos, próximo jogo, equipe controlada, alternância nativa |
+| 85:D337 | Copa: chaveamento eliminatório | 16/8/4/2 equipes, emparelhamento, conectores, classificados, paginação e seleção |
+| 8B:9414 | Liga: jogos da rodada | Rodada dinâmica, equipes e bandeiras, confronto do jogador, navegação por página (três confrontos no original) |
+| 8B:9496 | Liga: resultados da rodada | Placares reais, equipes, indicação do jogador, paginação |
+| 8B:94EE | Liga: classificação | Posição nativa, equipes, vitórias/derrotas, distinção do jogador, paginação e classificação final |
+| 8A:F275 | Senha (ambas) | Token nativo completo, confirmação e continuação; 8A:F260 é estado associado |
+| 8B:C4E4 | Celebração da Copa | Campeão, animação e navegação existentes |
+| 8B:C201 | Mensagem de eliminação (a mapear visualmente) | Resultado e saída |
+| 8B:C8C0 | Menu pós-final da Copa | Tabela do torneio e saída |
+
+A seleção de equipe e a pré-partida (A4:BE46) já possuem áreas de edição.
+A pré-partida de eliminatórias inclui a opção adicional **RANKINGS**.
+O layout personalizado comum não deve ser simplesmente forçado nessa
+variante: é necessário manter a 11ª opção, sua ação nativa e o cursor.
+Os estados 85:B31D, 85:B8AE e as telas de fade são transições, não
+novos itens de edição.
+
+## Pendências encontradas nas capturas
+
+- A tabela da Copa mostra o cabeçalho inglês **PRELIMINARY ROUND A
+  GROUP** mesmo quando o índice interno corresponde ao grupo H. O
+  título e a letra devem refletir a fase principal e o grupo efetivo;
+  os resultados da classificação não devem ser recalculados pelo renderer.
+- Na matriz de confrontos, conferir a correspondência das bandeiras do
+  cabeçalho aos IDs e a apresentação de **PRÓX. JOGO**. Há capturas em que
+  o par mostrado não permite identificar claramente o próximo confronto.
+  A correção deve consumir os IDs reais, não uma lista fixa de equipes.
+- As eliminatórias ainda apresentam o menu antigo de pré-partida.
+- As apresentações e tabelas ainda têm a aparência e alguns rótulos
+  nativos em inglês. Nenhuma opção de desenho nova está instalada nelas.
+- Validar navegação, transições sem frames antigos, senha intermediária,
+  vitória/derrota e encerramento em ambos os formatos da Liga. O fluxo
+  de competição já é funcional no diagnóstico acelerado, mas a
+  fidelidade visual ainda não é aprovada.
+
+## Ordem recomendada para implantação
+
+1. Tabela da Copa: corrigir dados exibidos, depois criar opções de aparência
+   para as duas visualizações da mesma tela, sem duplicar o Editor.
+2. Jogos / resultados / classificação da Liga: editor com estilos e cores,
+   aproveitando componentes comuns, sem fixar o número de equipes.
+3. Chaveamento: 16→8→4→2 e navegação nativa; incluir a pré-partida de
+   eliminatórias no editor existente.
+4. Introduções, senha e encerramentos: manter animações e token original.
+5. Integrar as opções no fluxo de projeto, importação/exportação modular
+   e geração de ROM. Para cada layout, usar a mesma composição na prévia
+   e no runtime, respeitar as paletas/tiles do SNES e validar transições.
+
+## Capturas locais
+
+O utilitário `scripts/diagnostics/competition_screen_probe.py` recebe bytes
+da compilação normal pelo stdin. Salva apenas PNGs e um manifesto JSON
+no diretório indicado. Não modifica a ROM-base nem o projeto; não salva
+uma ROM de saída. Requer Snes9x libretro, Python 3 e Node.js, sem pacotes
+Python adicionais. Use a ROM-base e o projeto locais que já possui.
+
+Exemplo (Bash; substitua os caminhos pelos locais):
+
+```sh
+node scripts/diagnostics/championship-build.mjs BASE.sfc PROJETO.issdproj |
+  python scripts/diagnostics/competition_screen_probe.py \
+    --core /caminho/snes9x_libretro.so --mode cup --output /tmp/cup-frames
+node scripts/diagnostics/megacup-build.mjs BASE.sfc PROJETO.issdproj /tmp/calendar.json single-round |
+  python scripts/diagnostics/competition_screen_probe.py \
+    --core /caminho/snes9x_libretro.so --mode league-final \
+    --calendar /tmp/calendar.json --output /tmp/league-frames
+```
+
+Também existem os modos `cup-defeat` e `league` (primeira rodada).
+O diagnóstico foi desenhado para a navegação do projeto de referência,
+não para uma disposição arbitrária do menu principal. As partidas são
+aceleradas e têm resultados controlados; o salto de rodadas só afeta
+a WRAM da sessão de teste. A classificação da Liga é comparada com
+os resultados esperados. Os arquivos de captura não fazem parte do
+repositório.

@@ -1,0 +1,177 @@
+"""Capture existing competition screens from a local diagnostic ROM stream.
+No ROM or game artwork is distributed. The caller chooses a local output folder.
+Accelerated clocks/results are diagnostic only, never persisted to the ROM.
+"""
+import argparse
+import ctypes as C
+import hashlib
+import json
+from pathlib import Path
+import struct
+import sys
+import zlib
+
+from megacup_probe import Calendar, Emulator, Probe, PREMATCH_SCREEN
+from championship_probe import finish_match, snapshot
+
+# Same native state can be displayed in both competitions. Transitions and
+# the team-selection/pre-match screens are tracked, not new screen designs.
+SCREENS = {
+    (0x8b, 0x953c): 'phase-intro',
+    (0x85, 0xc37c): 'cup-group-table',
+    (0x85, 0xd337): 'cup-knockout-bracket',
+    (0x8b, 0x9414): 'league-fixtures',
+    (0x8b, 0x9496): 'league-results',
+    (0x8b, 0x94ee): 'league-standings',
+    (0x8a, 0xf260): 'password-entry-transition',
+    (0x8a, 0xf275): 'password-display',
+    (0x8b, 0xc4e4): 'celebration',
+    (0x8b, 0xc201): 'defeat',
+    (0x8b, 0xc8c0): 'post-final-menu',
+    (0x85, 0xb8ae): 'transition',
+    (0x85, 0xb31d): 'transition',
+    PREMATCH_SCREEN: 'prematch',
+}
+
+
+def png_rgb(data, width, height, pitch, fmt):
+    """Lossless RGB PNG from a libretro pixel buffer (no scaling/filtering)."""
+    bpp = 4 if fmt == 1 else 2
+    if fmt not in (0, 1, 2) or pitch < width*bpp or len(data) < height*pitch:
+        raise ValueError('Invalid video buffer')
+    rows = bytearray()
+    for y in range(height):
+        rows.append(0)
+        for x in range(width):
+            v = int.from_bytes(data[y*pitch+x*bpp:y*pitch+(x+1)*bpp], sys.byteorder)
+            if fmt == 1:
+                rgb = ((v >> 16) & 255, (v >> 8) & 255, v & 255)
+            elif fmt == 2:
+                rgb = (((v >> 11) & 31)*255//31, ((v >> 5) & 63)*255//63, (v & 31)*255//31)
+            else:
+                rgb = (((v >> 10) & 31)*255//31, ((v >> 5) & 31)*255//31, (v & 31)*255//31)
+            rows.extend(rgb)
+    def chunk(kind, payload):
+        return struct.pack('>I', len(payload)) + kind + payload + struct.pack('>I', zlib.crc32(kind+payload))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width,height,8,2,0,0,0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
+
+
+class Capture:
+    def __init__(self, core, rom, output):
+        self.output = Path(output)
+        self.output.mkdir(parents=True, exist_ok=True)
+        self.frame = None
+        self.records = []
+        self.enabled = False
+        self.emu = Emulator(core, rom, video_callback=self.video)
+
+    def video(self, ptr, w, h, pitch):
+        if self.enabled and ptr and w and h and pitch:
+            self.frame = (C.string_at(ptr, h*pitch), w, h, pitch)
+
+    def snap(self, prefix):
+        e = self.emu
+        self.enabled = True
+        self.frame = None
+        try:
+            e.frames(8)
+        finally:
+            self.enabled = False
+        if self.frame is None:
+            raise RuntimeError('No frame returned by emulator')
+        state = e.state()
+        name = '%s-%02d-%02x-%04x.png' % (prefix, len(self.records), *state)
+        (self.output/name).write_bytes(png_rgb(*self.frame, e.pixel_format))
+        record = dict(file=name, kind=SCREENS.get(state, 'other'), **snapshot(e))
+        self.records.append(record)
+        print(json.dumps(record), flush=True)
+
+    def navigate(self, actions, prefix):
+        for action in actions.split():
+            if ':' in action:
+                button, frames = action.split(':')
+                self.emu.press(button, int(frames))
+            else:
+                self.emu.frames(int(action))
+            if self.emu.state()[0]:
+                self.snap(prefix)
+
+    def advance_to_prematch(self, prefix):
+        for _ in range(24):
+            if self.emu.state() == PREMATCH_SCREEN:
+                return
+            self.emu.press('a', 180)
+            self.snap(prefix)
+        raise RuntimeError('No pre-match reached')
+
+    def cup(self, defeat=False):
+        e = self.emu
+        self.navigate('100 start:160 start:180 down:20 down:20 a:180 down:20 a:180 a:180 a:220 a:180', 'cup-start')
+        if e.state() != PREMATCH_SCREEN or (e.read(0x165a),e.read(0x165c)) != (8,4):
+            raise RuntimeError('Expected expanded Cup pre-match')
+        for r in range(3):
+            finish_match(e)
+            self.snap('cup-result%d' % (r+1))
+            self.advance_to_prematch('cup-next%d' % (r+1))
+        for r in range(1 if defeat else 4):
+            finish_match(e, win=not defeat)
+            self.snap('cup-knockout%d' % (r+1))
+            if r < 3 and not defeat:
+                self.advance_to_prematch('cup-next-ko%d' % (r+1))
+        for j in range(24):
+            e.press(('a','start','b')[j%3],240)
+            self.snap('cup-end')
+            if e.read(0x1648)==0:
+                return
+        raise RuntimeError('Cup did not exit')
+
+    def league(self, calendar, final=False):
+        e = self.emu
+        p = Probe(e, calendar)
+        self.navigate('100 start:160 start:180 down:20 down:20 a:180 down:20 down:20 a:180 a:180 a:220', 'league-start')
+        p.jump(calendar.rounds if final else 1, winning=True)
+        e.press('a',220)
+        self.snap('league-prematch')
+        p.finish_round()
+        self.snap('league-result')
+        for _ in range(24):
+            e.press('a',240)
+            self.snap('league-next')
+            if e.state()==(0x8b,0x94ee):
+                p.assert_standings()
+            if e.state()==PREMATCH_SCREEN or e.read(0x1648)==0:
+                return
+        raise RuntimeError('League did not advance')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--core',required=True)
+    parser.add_argument('--output',required=True)
+    parser.add_argument('--mode',choices=('cup','cup-defeat','league','league-final'),required=True)
+    parser.add_argument('--calendar')
+    args = parser.parse_args()
+    rom = sys.stdin.buffer.read()
+    if len(rom)!=0x400000:
+        parser.error('Expected 4 MiB ROM stream')
+    calendar = None
+    if args.mode.startswith('league'):
+        if not args.calendar:
+            parser.error('League requires --calendar')
+        data = json.loads(Path(args.calendar).read_text())
+        if data.get('romSha256')!=hashlib.sha256(rom).hexdigest():
+            parser.error('Calendar does not match ROM stream')
+        calendar = Calendar(data)
+    capture = Capture(args.core,rom,args.output)
+    try:
+        if calendar is not None:
+            capture.league(calendar, final=args.mode=='league-final')
+        else:
+            capture.cup(defeat=args.mode=='cup-defeat')
+    finally:
+        capture.emu.close()
+        (capture.output/'manifest.json').write_text(json.dumps(capture.records,indent=2)+'\n')
+
+
+if __name__=='__main__':
+    main()
