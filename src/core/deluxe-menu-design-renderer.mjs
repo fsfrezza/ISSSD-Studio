@@ -1,3 +1,4 @@
+import {PRIORITY_IDS,priorityScreenModel,drawPriorityDesign} from './deluxe-priority-designs.mjs';
 import {hudOptions,HUD_FONT_SCALE_KEYS} from './deluxe-hud-options.mjs';
 import {drawPreviewButtonFooter} from './deluxe-preview-button-footer.mjs';
 import {designFontFamily} from './deluxe-design-fonts.mjs';
@@ -24,6 +25,7 @@ export function gridNavigation(count,columns,index,key){
 }
 export function friendlyControlNavigation(index,key){return gridNavigation(9,2,index,key);}
 export function designModel(id,project,selected=0,context='league',sim={}){
+ if(PRIORITY_IDS.includes(id))return priorityScreenModel(id,project,selected,sim);
  if(MATCH_HUD_DESIGNS.includes(id))return matchHudModel(id,project,selected,sim);
  if(Object.hasOwn(MATCH_DESIGN_SCREENS,id))return matchDesignModel(id,project,selected,sim);
  const c=project?.changes??{},footer='A: '+(c.buttonLabels?.confirm??'CONFIRMA')+'    B: '+(c.buttonLabels?.cancel??'CANCELA');
@@ -44,6 +46,7 @@ export function textLayers(model){
 function words(ctx,t,max){const arr=t.split(/\s+/),lines=[];let l='';for(const w of arr){const q=l?l+' '+w:w;if(l&&ctx.measureText(q).width>max){lines.push(l);l=w;}else l=q;}if(l)lines.push(l);return lines;}
 // The renderer and simulated directional navigation share the same grid dimensions.
 export function designColumns(id,layout,count){
+ if(id==='scenarios')return layout==='quatro-colunas'?4:3;
  if(id==='07'&&layout==='duas-colunas')return 2;
  if(id==='01'&&['duas-colunas','original','optimized'].includes(layout))return 2;
  if(id==='04'&&layout==='grade')return Math.ceil(count/2);
@@ -52,6 +55,7 @@ export function designColumns(id,layout,count){
 }
 export function nextDesignSelection(id,layout,count,index,key){
  if(!count||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key))return index;
+ if(id==='scenarios'){const columns=designColumns(id,layout,12);if(index===12)return key==='ArrowDown'?0:key==='ArrowUp'?12-columns:index;if(key==='ArrowDown'&&index>=12-columns)return 12;if(key==='ArrowUp'&&index<columns)return 12;return gridNavigation(12,columns,index,key);}
  if(id==='07'&&layout==='duas-colunas'&&index<10)return gridNavigation(Math.min(count,10),2,index,key);
  if(isMatchDesign(id)||layout==='personalizada')return (index+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+count)%count;
  return gridNavigation(count,designColumns(id,layout,count),index,key);
@@ -96,6 +100,7 @@ export function renderDesign(ctx,id,model,d,image){
  else if(d.theme==='transmissao'){for(let i=0;i<224;i+=12){ctx.fillStyle=p.header;ctx.globalAlpha=.22;ctx.fillRect(0,i,256,2);}ctx.globalAlpha=1;}
  else if(d.theme==='arcade'){ctx.fillStyle=p.border;ctx.globalAlpha=.2;for(let x=0;x<256;x+=16)for(let y=0;y<224;y+=16)ctx.fillRect(x,y,2,2);ctx.globalAlpha=1;}
  else if(d.theme==='placar'){ctx.fillStyle=p.header;for(let y=0;y<224;y+=5)ctx.fillRect(0,y,256,1);}
+ if(PRIORITY_IDS.includes(id)){drawPriorityDesign(ctx,id,model,d,box,label,drawn);return drawn;}
  if(model.friendly){
   box(8,8,240,30,p.header);label(layers[0],231,24);
   // Match the native directional geometry: two columns, five rows,

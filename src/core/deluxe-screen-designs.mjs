@@ -3,6 +3,9 @@ import {DESIGN_FONT_VALUES} from './deluxe-design-fonts.mjs';
 // Versioned visual designs. The ROM runtime consumes menus 01, 02, 04 and
 // the applied grade layout of selection 05.
 export const DESIGN_SCREENS = {
+  options:{title:'Opções',layouts:['painel-lateral','empilhado','compacto']},
+  rules:{title:'Regras e árbitro',layouts:['painel-lateral','empilhado','compacto']},
+  scenarios:{title:'Cenários',layouts:['grade','quatro-colunas']},
   '01': {title:'Menu principal', layouts:['duas-colunas','lista']},
   '02': {title:'Jogatina',layouts:['lista','lateral','tres-colunas']},
   '04': {title:'Número de jogadores',layouts:['grade','lista','faixa']},
@@ -32,6 +35,8 @@ export const DESIGN_DEFAULT = {layout:'original',theme:'estadio',inherit:false,c
 // Retired layouts map to the nearest useful arrangement without discarding colors, fonts or images.
 const LAYOUT_MIGRATION = {scoreboard:{'canto-esquerdo':'compacto','canto-direito':'compacto',inferior:'compacto',separado:'segmentado'},'01':{lateral:'lista',cartoes:'duas-colunas',classico:'lista',placar:'duas-colunas'},'02':{grade:'lista',abas:'tres-colunas'},'04':{'duas-colunas':'grade',painel:'grade'}};
 function supportedLayout(id,layout){const m=LAYOUT_MIGRATION[id];return m&&Object.hasOwn(m,layout)?m[layout]:layout;}
+export const PRIORITY_DESIGNS=['options','rules','scenarios'];
+export const pendingPriorityDesigns=changes=>PRIORITY_DESIGNS.filter(id=>screenDesign(changes,id).layout!=='original');
 export const MATCH_DESIGN_SCREENS=Object.freeze({'06':'handicap','07':'pre-match','08':'stadium-screen','09':'match-announcement'});
 export const MATCH_HUD_DESIGNS=Object.freeze(['match-intro','scoreboard','match-statistics']);
 export const isMatchDesign=id=>Object.hasOwn(MATCH_DESIGN_SCREENS,id)||MATCH_HUD_DESIGNS.includes(id);
@@ -70,11 +75,11 @@ export function validateScreenDesigns(value){
   if(id==='05'&&d.gradeFlagSource!==undefined&&!Object.hasOwn(GRADE_FLAG_SOURCES,d.gradeFlagSource))throw Error('Origem das bandeiras inválida.');
   if(id==='05'&&d.gradeComposition!==undefined&&!Object.hasOwn(GRADE_COMPOSITIONS,d.gradeComposition))throw Error('Composição da grade inválida.');
   if(id==='05'&&d.identity!==undefined&&!['auto','flag','crest'].includes(d.identity))throw Error('Identidade de equipe inválida.');
-  if(!['original','personalizada',...(SHARED_NATIVE_DESIGNS.includes(id)||MATCH_HUD_DESIGNS.includes(id)?['optimized']:[]),...s.layouts].includes(supportedLayout(id,d.layout))||!Object.hasOwn(DESIGN_PALETTES,d.theme))throw Error('Layout ou tema inválido.');
+  if(!['original','personalizada',...(SHARED_NATIVE_DESIGNS.includes(id)||MATCH_HUD_DESIGNS.includes(id)||PRIORITY_DESIGNS.includes(id)?['optimized']:[]),...s.layouts].includes(supportedLayout(id,d.layout))||!Object.hasOwn(DESIGN_PALETTES,d.theme))throw Error('Layout ou tema inválido.');
   if(typeof d.inherit!=='boolean'||typeof d.shadow!=='boolean'||!['contain','cover','stretch'].includes(d.fit)||!DESIGN_FONT_VALUES.includes(d.font)||!Number.isInteger(d.size)||d.size<70||d.size>140)throw Error('Configuração visual inválida.');
   if(!obj(d.colors)||Object.entries(d.colors).some(([k,v])=>(!Object.hasOwn(COLOR_LABELS,k)&&!(id==='05'&&Object.hasOwn(SELECTION_STAT_COLORS,k)))||typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v)))throw Error('Cor inválida.');
   if(!obj(d.positions)||Object.keys(d.positions).length>40)throw Error('Posições inválidas.');
-  for(const [k,p] of Object.entries(d.positions)){if(!(id==='05'?/^(title|group|position|identity|gk|df|mf|fw|footer)$/.test(k):isMatchDesign(id)?/^(title|footer|description|item(?:[0-9]|1[01])|team[12]|row[0-9]|value[0-9]|left[0-9]|right[0-9]|stadium|dimensions|hour|weather|judge|duration|versus|clock|period|phase|score[12]|identity[12]|length|width)$/.test(k):/^(title|footer|description|item[0-7])$/.test(k))||!obj(p)||!Number.isInteger(p.x)||p.x<0||p.x>256||!Number.isInteger(p.y)||p.y<0||p.y>224||!Number.isInteger(p.size)||p.size<6||p.size>(id==='05'&&k==='identity'?112:40)||!['left','center','right'].includes(p.align))throw Error('Posição de texto inválida.');}
+  for(const [k,p] of Object.entries(d.positions)){if(!(id==='05'?/^(title|group|position|identity|gk|df|mf|fw|footer)$/.test(k):(isMatchDesign(id)||PRIORITY_DESIGNS.includes(id))?/^(title|footer|description|item(?:[0-9]|1[012])|choice[0-5]_[0-4]|rating(?:[0-9]|1[01])|team[12]|row[0-9]|value[0-9]|left[0-9]|right[0-9]|stadium|dimensions|hour|weather|judge|duration|versus|clock|period|phase|score[12]|identity[12]|length|width)$/.test(k):/^(title|footer|description|item[0-7])$/.test(k))||!obj(p)||!Number.isInteger(p.x)||p.x<0||p.x>256||!Number.isInteger(p.y)||p.y<0||p.y>224||!Number.isInteger(p.size)||p.size<6||p.size>(id==='05'&&k==='identity'?112:40)||!['left','center','right'].includes(p.align))throw Error('Posição de texto inválida.');}
   if(d.image!==null&&(typeof d.image!=='string'||d.image.length>500000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(d.image)))throw Error('Imagem do layout inválida.');
  }
 }
