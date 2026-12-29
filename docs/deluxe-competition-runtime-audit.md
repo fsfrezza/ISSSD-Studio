@@ -195,3 +195,64 @@ as páginas da classificação. A conclusão sem All Star, a retomada por
 senha, a restrição das equipes elegíveis e a transição ao returno no
 jogo ainda exigem validação/integração. Não ativar o protótipo no fluxo
 normal antes desses testes.
+
+## Ferramentas de diagnóstico (sem alterações na ROM final)
+
+`scripts/diagnostics/megacup-build.mjs` compila o projeto e o protótipo
+somente em memória, emite a ROM por stdout e os metadados do calendário
+em JSON (inclui SHA-256 da ROM). `megacup_probe.py` recebe esse fluxo,
+abre o core Snes9x/libretro local e verifica o hash. Não cria uma ROM
+nem modifica o projeto. Os atalhos alteram somente a WRAM da sessão de
+teste; são independentes do Editor.
+
+Exemplo reproduzível (bash, paths de exemplo; as ações de menu abaixo
+foram verificadas com o projeto de 27/12/2026):
+
+```bash
+set -o pipefail
+node scripts/diagnostics/megacup-build.mjs "$BASE" "$PROJETO"   /tmp/megacup-calendar.json single-round |
+python scripts/diagnostics/megacup_probe.py --core "$SNES9X_LIBRETRO"   --calendar /tmp/megacup-calendar.json   100 start:160 start:180 down:20 down:20 a:180 down:20 down:20   a:180 a:180 a:220 jump:53 a:220 assert-fixture
+```
+
+Ações:
+- Número: avançar frames; `a:220`, `y:220` etc.: pressionar botão e
+  esperar a quantidade indicada de frames.
+- `jump:N`: saltar à rodada N (numeração humana, começando em 1) após
+  entrar na tela inicial de confrontos. Preenche os registros de
+  vitórias/derrotas de **todos** os confrontos anteriores por simulação
+  determinística, excluindo equipes não participantes. Não altera seed,
+  ID do jogador ou outras áreas de metadados. O contador e os IDs são
+  validados antes da escrita. A tela já desenhada não é reconstruída
+  pelo salto; confirme para o jogo consultar o novo adversário.
+- `assert-fixture`: compara os dois IDs selecionados na pré-partida
+  com o par esperado. Não prova a orientação do mando (o teste aceita
+  ambos os lados), nem a passagem real entre rodadas.
+- `checkpoint:NOME` / `restore:NOME`: serializa e restaura o estado do
+  emulador em memória, sem criar arquivos de save. Permite explorar
+  várias rodadas a partir da mesma tela inicial.
+- `shorten`: apenas durante gameplay com tempo efetivamente decrescente,
+  acelera o relógio até um segundo restante, deixando o jogo processar
+  seus próprios eventos. Recusa escrever antes do pontapé inicial ou
+  quando o relógio está parado. Não força placar ou apito.
+
+Resultados obtidos em Snes9x, projeto de 54 equipes:
+- Turno único: salto à rodada 53 com 1.404 partidas simuladas anteriores;
+  pré-partida confirmou Brasil (ID 60) contra ID 96, conforme ordem 7.
+- Turno e returno: salto à rodada 54 com 1.431 partidas simuladas;
+  pré-partida confirmou Brasil contra ID 90, conforme ordem 7.
+- Turno e returno: restauração real do checkpoint inicial e salto à
+  rodada 106 com 2.835 partidas simuladas; pré-partida confirmou Brasil
+  contra ID 96.
+- Atalho de relógio: no segundo cenário, após início do jogo, cronômetro
+  confirmado em contagem normal e reduzido a 00:01, atingindo 00:00
+  naturalmente. Ainda não houve confirmação de apito, intervalo, fim
+  da partida ou processamento de resultado. A tentativa de encurtar
+  uma partida sem início foi corretamente bloqueada.
+- Testes unitários Python verificam histórico em 36–60 participantes e
+  ambos os turnos (inclusive 118 rodadas), guardas de tela, limites e
+  endereços de escrita.
+
+O salto simula histórico; não substitui teste da execução nativa das
+rodadas anteriores. Próximos diagnósticos: confirmar apito/intervalo,
+fim de partida e observar a
+passagem real de uma rodada para a seguinte, classificação e último jogo.
