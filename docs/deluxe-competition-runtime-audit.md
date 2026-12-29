@@ -330,3 +330,44 @@ da equipe controlada segue o comportamento nativo e não foi validada
 como mando alternado. O sorteio escolhe entre oito ordens compiladas
 como no mecanismo nativo, em vez de uma nova permutação arbitrária a
 cada início. Não há senha portátil ampliada nesta versão.
+
+## Campeonato 32 — sorteio e calendário isolados
+
+A fase nativa de grupos posterior às qualificatórias já aceita quatro
+participantes (tamanho 4 no índice 2 da tabela $8B:F81E, carregado por
+$85:C001). Entretanto, $8B:F856 e $8B:F862 têm apenas seis entradas, de
+stride 6, para os IDs de equipes em $7E:DC00–DC23. O oitavo grupo nesse
+layout invadiria os registros em $7E:DC24. $85:C1AA também limita a
+busca a 36 bytes; $85:BA02 e $85:BD11 assumem o stride nativo, e
+$85:C1C4 calcula o endereço dos registros a partir de DC24.
+Não é seguro trocar apenas o número de grupos ou a tabela de sorteio.
+
+`deluxe-championship-draw.mjs` compila os IDs estáveis dos quatro potes
+em IDs de runtime (slot vezes dois), e emite uma rotina 65816 relocável
+com A=semente de 16 bits e X=equipe escolhida. O sorteio Fisher–Yates
+independente por pote escreve 32 IDs (palavras, em oito grupos de
+quatro), a semente final e o índice de grupo do jogador. A seleção fora
+dos potes é detectada sem substituir equipe; a rotina retorna FFFF
+nesse campo, preservando o sorteio anterior e os registradores/flags.
+O PRNG interno é um LCG de 16 bits com rejeição de valores fora da
+faixa divisível. Ainda falta alimentar a semente pelo RNG nativo no
+ponto de entrada. A área de trabalho é parametrizada e **não está
+reservada nem instalada na ROM**. O teste de execução usa uma área
+temporária em memória emulada, não um endereço aprovado para produção.
+
+As funções de referência também geram 3 rodadas com 16 confrontos cada
+(48 partidas), recebem os oito grupos *já ordenados pelo classificador
+nativo*, e produzem oitavas, quartas, semifinal e final (15 jogos).
+Não há nova regra de desempate. O chaveamento candidato cruza A1/B2,
+B1/A2 e pares equivalentes, colocando classificados do mesmo grupo em
+metades opostas; ainda precisa ser comparado ao encadeamento nativo.
+A decisão de vencedores permanece responsabilidade do jogo.
+
+Validação: 128 sementes x 32 seleções em execução de opcodes,
+incluindo limites, preservação de estado, elegibilidade e unicidade;
+calendário completo e avanço eliminatório em referência JS. Inclui
+teste opcional com os potes aprovados do projeto de 27/12/2026.
+A aba e o esquema do projeto seguem inalterados. Nenhuma tela adicional
+é necessária. O Editor deve continuar indicando Campeonato pendente
+até a migração dos acessos a grupos/classificação, qualificatórias,
+transição para oitavas, encerramento e salvamento/retomada (senha).
