@@ -15,7 +15,7 @@ test('experimental native integration is isolated, guarded and dynamically sized
   setMegaCupFormat(changes,format);
   const p=stageMegaCupPrototype(input,base,changes);
   assert.equal(p.calendar.teams.length,n);
-  assert.equal(p.patches.length,33);
+  assert.equal(p.patches.length,33+Number((n-1)*(format==='double-round'?2:1)>=100));
   assert.equal(p.allocation.start,0x208000);
   assert.ok(p.allocation.end<=0x20a000);
   assert.deepEqual(p.rom.subarray(0x200000,0x208000),original.subarray(0x200000,0x208000));

@@ -132,8 +132,27 @@ class Capture:
         p.jump(calendar.rounds if final else 1, winning=True)
         e.press('a',220)
         self.snap('league-prematch')
-        p.finish_round()
+        p.assert_fixture()
+        before = [e.read(0xdc26+2*i) for i in range(60)]
+        completed, seed = e.read(0x1652), e.read(0xdc24)
+        # The first post-match task may be a native transition rather
+        # than a result menu. Use guarded clock acceleration, then wait
+        # for the normal result processor before inspecting records.
+        finish_match(e)
         self.snap('league-result')
+        for _ in range(16):
+            if e.state() == (0x8b,0x9496):
+                break
+            e.press('a',240)
+            self.snap('league-result')
+        else:
+            raise RuntimeError('League results not reached')
+        after = [e.read(0xdc26+2*i) for i in range(60)]
+        if (e.read(0x1652), e.read(0xdc24)) != (completed+1, seed):
+            raise AssertionError('Incorrect league round or seed')
+        for i, (a,b) in enumerate(zip(before,after)):
+            if b-a not in ((1,256) if i*2 in calendar.teams else (0,)):
+                raise AssertionError('Incorrect league record delta')
         for _ in range(24):
             e.press('a',240)
             self.snap('league-next')

@@ -1,3 +1,4 @@
+import {leagueVisualActive,LEAGUE_TABLE_SCREENS,LEAGUE_FADE_CALL,leagueRoundTiles,compileLeaguePalette,compileLeagueHeader} from './deluxe-league-visual.mjs';
 // Experimental native integration for explicitly configured MegaCup.
 // All patches are made on a copy and checked against base.
 import {compileMegaCupSave} from './deluxe-megacup-save.mjs';
@@ -71,6 +72,22 @@ export function stageMegaCupPrototype(input,base,changes){
  // compiled calendar is exhausted, then take the native exit path
  // ($A2A8), bypassing the special-stage/All Star route.
  add(0x8ba29d,[0xc9,0x22,0,0x90,3,0xee,0x42,0x16],[0xc9,...le16(compiled.rounds),0x90,3,0x4c,0xa8,0xa2]);
+ // Native WIN/LOSE formatter at $9EEA emits two digits. The caller
+ // already supplies X=count and A=tile position; use the game's own
+ // three-digit formatter one tile to the left. Rank keeps two digits.
+ if(compiled.rounds>=100){
+  const threeDigits=write(Uint8Array.of(0xa8,0x88,0xa9,0x83,0xd9,0x22,0xe4,0x94,0x85,0x6b));
+  add(0x8b9eea,[0xa8,0xa9,0x83,0xd9,0x80,0xf6],[0x22,...le24(threeDigits),0x60,0xea]);
+ }
+ if(leagueVisualActive(changes)){
+  const visualStart=reserveBank(out,0x1c00);let visualCursor=visualStart;
+  const visualWrite=data=>{const at=visualCursor;if(at+data.length>visualStart+0x1c00)throw Error('Liga Mundial: reserva visual excedida.');out.set(data,at);visualCursor+=data.length;return cpu(at);};
+  const roundCpu=visualWrite(leagueRoundTiles(base,compiled.rounds)),paletteCpu=visualWrite(compileLeaguePalette(changes));
+  for(const [scene,{call}] of Object.entries(LEAGUE_TABLE_SCREENS)){
+   const hook=visualWrite(compileLeagueHeader(base,scene,compiled.rounds,roundCpu,paletteCpu));
+   add(call,LEAGUE_FADE_CALL,[0x22,...le24(hook)]);
+  }
+ }
  for(const p of patches)if(p.before.some((v,i)=>out[p.at+i]!==v))throw Error('Megacopa: patch conflita em '+p.at.toString(16));
  for(const p of patches)out.set(p.after,p.at);
  out[0x7fd7]=12;

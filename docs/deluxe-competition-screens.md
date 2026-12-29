@@ -145,3 +145,48 @@ automatizados também cobrem os registradores, limites do tilemap,
 paletas OBJ preservadas e importação independente. Três falhas da suíte
 geral foram reproduzidas na árvore anterior: dois testes de restauração
 de menus e um teste de UI com DOM simulado.
+
+## Estilos das tabelas da Liga Mundial
+
+A área **Liga · tabelas** contém uma prévia única alternável entre jogos
+da rodada, resultados e classificação. Os três modos compartilham o
+estilo Original (ROM), Painéis com textura ou Painéis limpos e as
+opções de tema/cores de fundo, painéis, bordas, textos de BG e sombra.
+A escolha fica em `changes.leagueVisual` e pode ser importada/exportada
+como `.issdleaguetable`, sem mudar o formato, os times ou outras áreas.
+Sem configuração visual, a apresentação original continua selecionada.
+
+Os estilos novos substituem o cabeçalho em inglês com a fonte nativa e
+exibem RODADA atual/total, calculada pelo mesmo calendário que o runtime
+utiliza. Os resultados e a classificação usam a rodada concluída, não a
+próxima. Mantêm-se os três jogos ou seis equipes por página, a navegação
+nativa e as bandeiras/sprites originais. As rotinas de fade da Liga
+usam o endereço de retorno do chamador: os hooks preservam esse endereço
+com um salto longo, e enfileiram a atualização dos cabeçalhos de BG
+para o VBlank nativo. A área de competição não recebe telas novas.
+
+Em calendários a partir de 100 rodadas, a formatação nativa de vitórias
+e derrotas passa a três dígitos, independentemente do estilo escolhido,
+preservando a posição de classificação em dois dígitos e todos os dados de jogo.
+Foi observado o truncamento de 106 vitórias para 6 no teste anterior à
+correção; após ela, 106 aparece integralmente.
+
+Testado no projeto de referência com 54 equipes: primeira rodada
+(jogos, resultados, classificação, mudança de página); última rodada
+53/53 com Painéis limpos e 106/106 com Painéis com textura, classificação
+comparada aos registros internos e saída da Liga. Os saltos de rodadas
+e a aceleração das partidas são exclusivamente de diagnóstico. Os
+testes de integração também verificam a capacidade da ROM para o
+máximo de 60 equipes e 118 rodadas. Exemplo reproduzível:
+
+```sh
+ISSSD_LEAGUE_STYLE=textured node scripts/diagnostics/megacup-build.mjs BASE.sfc PROJETO.issdproj /tmp/calendar.json double-round |
+  python scripts/diagnostics/competition_screen_probe.py --mode league-final \
+    --core /caminho/snes9x_libretro.so --calendar /tmp/calendar.json --output /tmp/league-final
+```
+
+A prévia usa dados simulados e bandeiras do projeto, não é uma captura
+pixel a pixel. A fonte dos nomes e os elementos OBJ não são
+personalizados pelos novos campos; fontes alternativas, importação de
+imagem e geometria livre estão pendentes. A verificação amostral não
+constitui análise de todos os frames de transição.

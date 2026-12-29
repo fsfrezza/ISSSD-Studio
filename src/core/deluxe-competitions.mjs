@@ -1,3 +1,4 @@
+import {validateLeagueVisual} from './deluxe-league-visual.mjs';
 import {validateCupGroupVisual} from './deluxe-cup-group-visual.mjs';
 import {DELUXE_TEAMS} from './deluxe-team-catalog.mjs';
 import {deluxeTeamIdentity} from './deluxe-team-identity.mjs';
@@ -42,6 +43,7 @@ export function setChampionshipTeam(changes,pot,slot,id){
 export function validateCompetitionSettings(changes){
  validateChampionshipPots(changes);
  validateCupGroupVisual(changes.cupGroupVisual);
+ validateLeagueVisual(changes.leagueVisual);
  const m=changes.megaCup;
  if(m!==undefined&&(!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).length!==3||!['single-round','double-round'].includes(m.format)||m.order!=='random'||m.secretFinal!==false))throw Error('Liga Mundial: formato de competição inválido.');
 }
