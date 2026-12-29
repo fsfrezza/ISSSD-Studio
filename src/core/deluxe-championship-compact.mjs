@@ -54,6 +54,19 @@ export function planChampionshipCompactTables(base,{tableCpu=0x8bfe60}={}){
  add(0x85b73d,[0x22,0x21,0x84,0x85],[0x80,0x1c,0xea,0xea]);
  return {tables,patches};
 }
+// Native password generation temporarily divides knockout IDs by two,
+// then restores them in place. The legacy restore bound ($54) destroys
+// expanded teams before the round of 16 even begins. The final display
+// also treats IDs outside its original bound ($56) as missing finalists.
+export function planChampionshipExpandedIdBounds(changes){
+ const teamBound=(changes.structure?.teams.length??36)*2;
+ if(teamBound<=0x48)return [];
+ if(teamBound>120)throw Error('Copa do Mundo: limite de equipes incompatível com a senha nativa.');
+ return [
+  ...[0x83f96b,0x83f991].map(address=>({address,before:[0xc9,0x54],after:[0xc9,teamBound]})),
+  ...[0x85d5ac,0x85d5bb].map(address=>({address,before:[0xc9,0x56],after:[0xc9,teamBound]}))
+ ];
+}
 export function applyChampionshipDiagnostic(input,base,changes,{megaHooks,battery=false}={}){
  const out=new Uint8Array(0x400000).fill(255);out.set(input);
  const {patches,tables}=planChampionshipCompactTables(base);
@@ -89,6 +102,8 @@ export function applyChampionshipDiagnostic(input,base,changes,{megaHooks,batter
   hook(0x8af205,[0x22,0x64,0xcb,0x86],[0x22,...le24(oldSaveCpu)],[0x22,...le24(cpu(saveAt))]);
   hook(0x8aeabb,[0x22,0x74,0xf6,0x83],[0x22,...le24(oldLoadCpu)],[0x22,...le24(cpu(loadAt))]);
  }
+
+ for(const {address,before,after} of planChampionshipExpandedIdBounds(changes))add(address,before,after);
 
  // Native RNG supplies the seed. An invalid player is blocked at
  // confirmation; BRK remains an invariant trap in this diagnostic only.

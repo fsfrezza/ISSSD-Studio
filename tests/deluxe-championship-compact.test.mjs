@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {CHAMPIONSHIP_COMPACT_TABLES,planChampionshipCompactTables,applyChampionshipDiagnostic} from '../src/core/deluxe-championship-compact.mjs';
+import {CHAMPIONSHIP_COMPACT_TABLES,planChampionshipCompactTables,planChampionshipExpandedIdBounds,applyChampionshipDiagnostic} from '../src/core/deluxe-championship-compact.mjs';
 import {championshipTeams} from '../src/core/deluxe-competitions.mjs';
 import {executeHook} from './65816-hook-harness.mjs';
 const pc=a=>((a>>>16)&127)*32768+(a&32767);
@@ -46,4 +46,24 @@ test('USA fixture has all the required signatures',{skip:!process.env.ISSSD_DELU
  const raw=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM));
  const base=raw.length%32768===512?raw.subarray(512):raw;
  assert.equal(planChampionshipCompactTables(base).patches.length,26);
+});
+
+test('native password restoration and final presentation retain expanded IDs, but not empty slots',()=>{
+ assert.deepEqual(planChampionshipExpandedIdBounds({}),[]);
+ const patches=planChampionshipExpandedIdBounds({structure:{teams:Array(60)}});
+ assert.deepEqual(patches.map(p=>p.address),[0x83f96b,0x83f991,0x85d5ac,0x85d5bb]);
+ assert.ok(patches.every(p=>p.after[1]===120));
+ // The native password routine shifts right, then restores in place.
+ // All regular runtime IDs must survive, including ID 102 from the
+ // emulator regression; FF must still be restored to the empty sentinel.
+ const restore=(id,bound)=>{const restored=(id>>>1)<<1;return restored>=bound?255:restored;};
+ assert.equal(restore(102,0x54),255);
+ for(let id=0;id<120;id+=2)assert.equal(restore(id,patches[0].after[1]),id);
+ assert.equal(restore(255,patches[0].after[1]),255);
+ assert.throws(()=>planChampionshipExpandedIdBounds({structure:{teams:Array(61)}}),/limite/);
+});
+test('expanded ID guards match original USA instructions',{skip:!process.env.ISSSD_DELUXE_ROM},()=>{
+ const raw=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM)),base=raw.length%32768===512?raw.subarray(512):raw;
+ for(const p of planChampionshipExpandedIdBounds({structure:{teams:Array(60)}}))
+  assert.deepEqual([...base.slice(pc(p.address),pc(p.address)+2)],p.before);
 });

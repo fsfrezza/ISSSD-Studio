@@ -32,7 +32,7 @@ def next_match(e):
         e.press('a',180)
     raise RuntimeError('No next pre-match: '+str(snapshot(e)))
 
-def finish_match(e):
+def finish_match(e, win=True):
     for period in (0,1):
         for i in range(45):
             if e.state()[0]==0 and e.read(0xa8)==period and e.read(ELAPSED) and e.read(MATCH_CLOCK)>1:
@@ -43,7 +43,10 @@ def finish_match(e):
         else:
             raise RuntimeError('Period did not start')
         if period==1:
-            e.write(0xda2, e.read(0xea2)+4)
+            if win:
+                e.write(0xda2, e.read(0xea2)+4)
+            else:
+                e.write(0xea2, e.read(0xda2)+4)
         # The screen-state word is reused by active gameplay. Require
         # bank zero, the same half, elapsed time and both clocks counting
         # down before shortening; do not write during an actual menu.
@@ -97,6 +100,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--core',required=True)
     parser.add_argument('--knockout',type=int,choices=range(5),default=0)
+    parser.add_argument('--defeat',action='store_true',help='Verify native elimination in the round of 16 instead of winning')
     parser.add_argument('--resume',action='store_true',help='Reset and load the battery after the first group round')
     args=parser.parse_args()
     rom=sys.stdin.buffer.read()
@@ -140,12 +144,23 @@ def main():
             assert min(records[x] for x in qualified)>=max(records[x] for x in g if x not in qualified)
         print(json.dumps(dict(action='round-of-16',bracket=bracket,played=played)),flush=True)
         next_match(e)
+        assert list(C.string_at(e.ram+0xddb0,16))==bracket, 'Native password generation modified the round-of-16 IDs'
         assert e.read(0xea0)==bracket[bracket.index(player)^1]
         print(json.dumps(dict(action='round-of-16-prematch',**snapshot(e))),flush=True)
+        if args.defeat:
+            finish_match(e,win=False)
+            assert e.read(0x1648)&0x8000, 'Defeat must set native elimination flag'
+            print(json.dumps(dict(action='knockout-defeat',**snapshot(e))),flush=True)
+            for _ in range(12):
+                e.press('a',180)
+                print(json.dumps(dict(action='post-defeat',**snapshot(e))),flush=True)
+            return
         for n in range(args.knockout):
             assert e.read(0xea0) in ids, 'Invalid knockout opponent: '+str(snapshot(e))
             finish_match(e)
-            print(json.dumps(dict(action='knockout-result',index=n+1,**snapshot(e))),flush=True)
+            winners=list(C.string_at(e.ram+(0xddc0,0xddc8,0xddcc,0xddce)[n],8>>n))
+            assert len(set(winners))==len(winners) and all(x in bracket for x in winners), (n,winners)
+            print(json.dumps(dict(action='knockout-result',index=n+1,winners=winners,**snapshot(e))),flush=True)
             if n+1<args.knockout:
                 next_match(e)
         if args.knockout==4:
