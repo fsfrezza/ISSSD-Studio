@@ -1283,7 +1283,7 @@ export const DELUXE_MENU_SECTIONS=[
       [
         "data_87db40",
         "INTERNATIONAL  CUP",
-        "COPA INTERNACIONAL",
+        "COPA DO MUNDO",
         {
           "label": "INTERNATIONAL  CUP",
           "multiline": false,
@@ -1303,7 +1303,7 @@ export const DELUXE_MENU_SECTIONS=[
       [
         "data_87db54",
         "THE WORLD SERIES",
-        "SÉRIE MUNDIAL",
+        "LIGA MUNDIAL",
         {
           "label": "THE WORLD SERIES",
           "multiline": false,
@@ -1323,7 +1323,7 @@ export const DELUXE_MENU_SECTIONS=[
       [
         "data_87db68",
         "  THE WORLD SERIES\nAND THE CHAMPIONSHIP",
-        "SÉRIE MUNDIAL\nE O CAMPEONATO",
+        "LIGA MUNDIAL\nE A COPA DO MUNDO",
         {
           "label": "  THE WORLD SERIES",
           "multiline": true,
@@ -1347,7 +1347,7 @@ export const DELUXE_MENU_SECTIONS=[
       [
         "data_87db92",
         "THE WORLD SERIES\nAND SPECIAL GAME",
-        "SÉRIE MUNDIAL\nE JOGO ESPECIAL",
+        "LIGA MUNDIAL\nE JOGO ESPECIAL",
         {
           "label": "THE WORLD SERIES",
           "multiline": true,

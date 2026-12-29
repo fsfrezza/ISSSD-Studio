@@ -151,7 +151,7 @@ function paddedCompressedRegion(raw,capacity,name){
   return {raw,compressed,region,capacity};
 }
 
-export function renderPlusMainMenu(value){
+export function renderPlusMainMenu(value,{spriteOnly=false}={}){
   const state=canonicalizePlusMainMenuState(value);
   if(!state)throw new TypeError('plusMainMenu state required');
   const texts=PLUS_MAIN_MENU_IDS.map(id=>normalizePlusMainMenuRenderText(state.texts[id]??PLUS_MAIN_MENU_ORIGINAL[id]));
@@ -201,7 +201,7 @@ export function renderPlusMainMenu(value){
   };
 
   const slots=[[0,0],[1,0],[0,1],[1,1],[0,2],[1,2],[0,3],[1,3]];
-  for(let i=0;i<8;i++){
+  if(!spriteOnly)for(let i=0;i<8;i++){
     const st=style.items[i],[column,row]=slots[i],lines=wrapped[i];
     const baseX=(column?136:8)+st.x,topY=24+row*48+st.y,centerY=topY+24;
     const metrics=plusMainMenuGlyphMetrics(st);
@@ -264,8 +264,8 @@ export function renderPlusMainMenu(value){
 
   const compressed={
     sprite:paddedCompressedRegion(sprite,PLUS_MAIN_MENU_REGIONS.sprite.capacity,'sprite'),
-    background:paddedCompressedRegion(background,PLUS_MAIN_MENU_REGIONS.background.capacity,'background'),
-    tilemap:paddedCompressedRegion(tilemap,PLUS_MAIN_MENU_REGIONS.tilemap.capacity,'tilemap'),
+    ...(!spriteOnly?{background:paddedCompressedRegion(background,PLUS_MAIN_MENU_REGIONS.background.capacity,'background'),
+    tilemap:paddedCompressedRegion(tilemap,PLUS_MAIN_MENU_REGIONS.tilemap.capacity,'tilemap')}:{}),
     oam:paddedCompressedRegion(oam,PLUS_MAIN_MENU_REGIONS.oam.capacity,'oam'),
   };
 
@@ -276,14 +276,14 @@ export function renderPlusMainMenu(value){
   };
 }
 
-export function plusMainMenuWriteRegions(value){
-  const rendered=renderPlusMainMenu(value);
+export function plusMainMenuWriteRegions(value,{spriteOnly=false}={}){
+  const rendered=renderPlusMainMenu(value,{spriteOnly});
   return {
     rendered,
     regions:[
       {name:'Large Main Menu Letters',pc:PLUS_MAIN_MENU_REGIONS.sprite.pc,bytes:rendered.compressed.sprite.region},
-      {name:'Layer2 Main Menu',pc:PLUS_MAIN_MENU_REGIONS.background.pc,bytes:rendered.compressed.background.region},
-      {name:'Tilemap Main Menu',pc:PLUS_MAIN_MENU_REGIONS.tilemap.pc,bytes:rendered.compressed.tilemap.region},
+      ...(!spriteOnly?[{name:'Layer2 Main Menu',pc:PLUS_MAIN_MENU_REGIONS.background.pc,bytes:rendered.compressed.background.region},
+      {name:'Tilemap Main Menu',pc:PLUS_MAIN_MENU_REGIONS.tilemap.pc,bytes:rendered.compressed.tilemap.region}]:[]),
       {name:'OAM selected',pc:PLUS_MAIN_MENU_REGIONS.oam.pc,bytes:rendered.compressed.oam.region},
       {name:'OAM pointers',pc:PLUS_MAIN_MENU_REGIONS.pointers.pc,bytes:rendered.pointers},
     ],

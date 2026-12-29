@@ -371,3 +371,47 @@ A aba e o esquema do projeto seguem inalterados. Nenhuma tela adicional
 é necessária. O Editor deve continuar indicando Campeonato pendente
 até a migração dos acessos a grupos/classificação, qualificatórias,
 transição para oitavas, encerramento e salvamento/retomada (senha).
+
+## Copa do Mundo (antigo Campeonato) — protótipo completo em emulador
+
+Sem novas telas: a entrada nativa inicia diretamente a fase principal em
+$85:B5B5, usa o RNG $85:83F3, chama o sorteio e a ordenação nativa
+$85:BD11. É importante iniciar também o estado de competição $1640 em 2
+(e não somente o modo $1648=5): assim o dispatcher $85:B348 usa B47B,
+B4A8 e B4CF para processar as três rodadas completas. Não volta à
+qualificatória após o segundo jogo.
+
+O formato compacto de quatro vagas permite manter os buffers nativos:
+DC00–DC1F (32 IDs), DC24–DCE3 (32 registros de seis bytes),
+DCFC–DD9B (32 registros de cinco bytes), DDCF–DDEE (classificação).
+Cinco tabelas de oito entradas em $8B:FE60 substituem as referências
+de stride seis; $85:C049 limita a oito grupos e $85:CA1C processa
+todos os grupos. A ordenação e o desempate continuam nativos.
+O sorteio usa temporariamente DC24–DC67; essa área é zerada logo após
+copiar a lista para DC00. Não é necessário reservar WRAM adicional.
+
+$85:D927 seleciona os dois primeiros pelo classificador existente,
+redirecionado às posições do novo chaveamento. $85:D95B não insere
+melhores terceiros. A troca aleatória do jogador na entrada das
+oitavas ($85:B73D) foi suprimida para preservar o confronto sorteado.
+O cruzamento candidato é A1/B2, C1/D2, E1/F2, G1/H2, B1/A2,
+D1/C2, F1/E2, H1/G2. As eliminatórias usam o processamento original.
+
+Validação Snes9x no projeto de 54 equipes com os quatro potes aprovados,
+por fluxo nativo de menus. O Brasil enfrentou os outros três do grupo,
+os 32 registros tiveram precisamente 1, 2 e 3 resultados nas rodadas
+correspondentes, e o chaveamento reuniu duas equipes por grupo, sem
+repetição. O adversário das oitavas coincidiu com o slot adjacente no
+chaveamento; oitavas, quartas, semifinal e final foram processadas.
+O campeão foi confirmado no slot nativo $7E:DDCE (ID 60, Brasil).
+As partidas tiveram relógio acelerado e placar favorável simulado no
+diagnóstico, sem alterações no tempo normal do jogo. A apresentação
+final foi alcançada; retorno completo ao menu ainda não verificado.
+
+`scripts/diagnostics/championship-build.mjs` + `championship_probe.py`
+reproduzem o teste por pipe, sem gravar ROM. O protótipo permanece fora
+do fluxo normal do Editor: ainda faltam a retomada de progresso,
+a coexistência com o hook de elegibilidade da Liga Mundial (antiga
+Megacopa), e testes de regressão/navegação visual. Não remover o aviso de
+pendência enquanto esses pontos não forem tratados. A troca de nomes
+mantém chaves, escopos e extensões antigas para compatibilidade.

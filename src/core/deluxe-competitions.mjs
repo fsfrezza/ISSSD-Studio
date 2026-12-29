@@ -12,7 +12,7 @@ export function megaCupFormatSummary(changes){
  return {teams,legs,rounds,matchesPerRound:teams/2,totalMatches:rounds*teams/2};
 }
 export function setMegaCupFormat(changes,format){
- if(!['single-round','double-round'].includes(format))throw Error('Megacopa: formato de competição inválido.');
+ if(!['single-round','double-round'].includes(format))throw Error('Liga Mundial: formato de competição inválido.');
  changes.megaCup={...(format==='single-round'?MEGACUP_SINGLE_ROUND:MEGACUP_DOUBLE_ROUND)};
  return changes.megaCup;
 }
@@ -23,15 +23,15 @@ export function championshipTeams(changes){
 export function validateChampionshipPots(changes,pots=changes.championshipPots){
  if(pots===undefined)return;
  const valid=new Set(championshipTeams(changes).map(t=>t.id));
- if(!Array.isArray(pots)||pots.length!==4||pots.some(p=>!Array.isArray(p)||p.length!==8))throw Error('Campeonato: são necessários quatro potes de oito equipes.');
+ if(!Array.isArray(pots)||pots.length!==4||pots.some(p=>!Array.isArray(p)||p.length!==8))throw Error('Copa do Mundo: são necessários quatro potes de oito equipes.');
  const ids=pots.flat();
- if(ids.some(id=>!Number.isInteger(id)||!valid.has(id)))throw Error('Campeonato: equipe inexistente ou fora dos grupos regulares.');
- if(new Set(ids).size!==32)throw Error('Campeonato: uma equipe não pode aparecer em mais de uma vaga.');
+ if(ids.some(id=>!Number.isInteger(id)||!valid.has(id)))throw Error('Copa do Mundo: equipe inexistente ou fora dos grupos regulares.');
+ if(new Set(ids).size!==32)throw Error('Copa do Mundo: uma equipe não pode aparecer em mais de uma vaga.');
  return pots;
 }
 export function setChampionshipTeam(changes,pot,slot,id){
  const next=structuredClone(validateChampionshipPots(changes));
- if(!Number.isInteger(pot)||pot<0||pot>=4||!Number.isInteger(slot)||slot<0||slot>=8)throw Error('Campeonato: vaga inválida.');
+ if(!Number.isInteger(pot)||pot<0||pot>=4||!Number.isInteger(slot)||slot<0||slot>=8)throw Error('Copa do Mundo: vaga inválida.');
  const old=next[pot][slot];
  for(const p of next){const index=p.indexOf(id);if(index!==-1)p[index]=old;}
  next[pot][slot]=id;validateChampionshipPots(changes,next);
@@ -41,10 +41,10 @@ export function setChampionshipTeam(changes,pot,slot,id){
 export function validateCompetitionSettings(changes){
  validateChampionshipPots(changes);
  const m=changes.megaCup;
- if(m!==undefined&&(!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).length!==3||!['single-round','double-round'].includes(m.format)||m.order!=='random'||m.secretFinal!==false))throw Error('Megacopa: formato de competição inválido.');
+ if(m!==undefined&&(!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).length!==3||!['single-round','double-round'].includes(m.format)||m.order!=='random'||m.secretFinal!==false))throw Error('Liga Mundial: formato de competição inválido.');
 }
 export function pendingCompetitionSettings(changes){
- return [...(changes.championshipPots?['Campeonato (32 equipes e quatro potes)']:[]),...(changes.megaCup?['Megacopa ('+megaCupFormatSummary(changes).rounds+' rodadas, '+(megaCupSettings(changes).format==='single-round'?'turno único':'turno e returno')+')']:[])];
+ return [...(changes.championshipPots?['Copa do Mundo (32 equipes e quatro potes)']:[]),...(changes.megaCup?['Liga Mundial ('+megaCupFormatSummary(changes).rounds+' rodadas, '+(megaCupSettings(changes).format==='single-round'?'turno único':'turno e returno')+')']:[])];
 }
 
 // Reference algorithms for the future SNES integration. Kept independent of
@@ -59,13 +59,13 @@ function shuffle(values,random){
 }
 export function drawChampionshipGroups(changes,random=Math.random){
  const pots=validateChampionshipPots(changes);
- if(!pots)throw Error('Campeonato: configure os quatro potes.');
+ if(!pots)throw Error('Copa do Mundo: configure os quatro potes.');
  const rows=pots.map(p=>shuffle(p,random));
  return Array.from({length:8},(_,i)=>rows.map(p=>p[i]));
 }
 export function createMegaCupRounds(changes,random=Math.random){
  const slots=championshipTeams(changes).map(t=>t.slot*2);
- if(slots.length<2||slots.length%2)throw Error('Megacopa: quantidade par de equipes necessária.');
+ if(slots.length<2||slots.length%2)throw Error('Liga Mundial: quantidade par de equipes necessária.');
  // Circle method: one pairing per team per round, all pairs exactly once.
  // Shuffle team order as well as round order, with a seedable RNG for tests.
  const ring=shuffle(slots,random),rounds=[];

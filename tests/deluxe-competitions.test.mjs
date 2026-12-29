@@ -23,7 +23,7 @@ test('configured MegaCup is applied; championship pots remain pending',{skip:!pr
  const before=JSON.parse(fs.readFileSync(process.env.ISSSD_DELUXE_PROJECT));const after=structuredClone(before),teams=championshipTeams(after.changes);
  after.changes.championshipPots=Array.from({length:4},(_,i)=>teams.slice(i*8,i*8+8).map(t=>t.id));after.changes.megaCup={...MEGACUP_SINGLE_ROUND};
  const a=await buildDeluxeProject(rom,before),b=await buildDeluxeProject(rom,after);
- assert.notDeepEqual(a.rom,b.rom);assert.equal(b.pendingCompetitions.length,1);assert.equal(b.megaCupApplied,true);assert.match(b.pendingCompetitions[0],/Campeonato/);
+ assert.notDeepEqual(a.rom,b.rom);assert.equal(b.pendingCompetitions.length,1);assert.equal(b.megaCupApplied,true);assert.match(b.pendingCompetitions[0],/Copa do Mundo/);
 });
 
 test('reference draw keeps exactly one team from each pot in each of eight groups',async()=>{

@@ -66,10 +66,10 @@ export const DELUXE_PORTUGUESE_MENUS={
     "data_87db02": "O.K.?        A\nSIM/B\nNÃO"
   },
   "endings-native": {
-    "data_87db40": "COPA INTERNACIONAL",
-    "data_87db54": "SÉRIE MUNDIAL",
-    "data_87db68": "SÉRIE MUNDIAL\nE O CAMPEONATO",
-    "data_87db92": "SÉRIE MUNDIAL\nE JOGO ESPECIAL",
+    "data_87db40": "COPA DO MUNDO",
+    "data_87db54": "LIGA MUNDIAL",
+    "data_87db68": "LIGA MUNDIAL\nE A COPA DO MUNDO",
+    "data_87db92": "LIGA MUNDIAL\nE JOGO ESPECIAL",
     "data_87dbb8": "Rumo ao próximo\nnível!",
     "data_87dbda": "Agora desafie o\nmundo!",
     "data_87dbfe": "Vamos tentar o\njogo especial!",

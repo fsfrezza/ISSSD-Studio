@@ -1,0 +1,102 @@
+// Development-only, not wired into buildDeluxeProject. Retain the native
+// records and ranking semantics; compact the group stride from six to four.
+import {compileMegaCupEligibility} from './deluxe-megacup-eligibility.mjs';
+import {championshipRuntimePots,compileChampionshipDraw} from './deluxe-championship-draw.mjs';
+const le16=v=>[v&255,v>>>8&255],le24=v=>[...le16(v),v>>>16&255];
+const pc=address=>((address>>>16)&127)*32768+(address&32767);
+const cpu=offset=>0x808000|((offset>>>15)<<16)|(offset&32767);
+export const CHAMPIONSHIP_COMPACT_TABLES=Object.freeze([
+ {original:0xf856,base:0xdc00,stride:4,sites:[[0xbbbe,0xbd],[0xbc11,0xbd],[0xbd15,0xbd]]},
+ {original:0xf862,base:0,stride:4,sites:[[0xbd42,0xbf],[0xbe8d,0xbf],[0xbf6b,0xbf],[0xc16b,0xbf],[0xcc20,0xbd],[0xd227,0xbf]]},
+ {original:0xf86e,base:0xddcf,stride:4,sites:[[0xcfa4,0xbf]]},
+ {original:0xf87a,base:0xdc24,stride:24,sites:[[0xcbbe,0x79],[0xd254,0x7f]]},
+ {original:0xf886,base:0xdcfc,stride:20,sites:[[0xcb58,0x7d],[0xcb6d,0x7d]]}
+]);
+// More groups, not larger groups: arrays fit native storage, including
+// 192 bytes of six-byte statistics and 160 bytes of five-byte results.
+export function planChampionshipCompactTables(base,{tableCpu=0x8bfe60}={}){
+ if((tableCpu>>>16)!==0x8b||(tableCpu&65535)<0x8000||(tableCpu&65535)+96>65536)throw Error('Campeonato: tabelas compactas precisam do banco 8B.');
+ const patches=[];
+ const add=(address,before,after)=>{
+  const at=pc(address);
+  if(before.length!==after.length||before.some((v,i)=>base[at+i]!==v))throw Error('Campeonato: assinatura incompatível '+address.toString(16));
+  patches.push({at,before:Uint8Array.from(before),after:Uint8Array.from(after)});
+ };
+ const tables=[];
+ for(const [i,s] of CHAMPIONSHIP_COMPACT_TABLES.entries()){
+  const originalStride=s.stride/4*6;
+  const old=Array.from({length:6},(_,g)=>le16(s.base+g*originalStride)).flat();
+  if(old.some((v,k)=>base[pc(0x8b0000|s.original)+k]!==v))throw Error('Campeonato: tabela de origem incompatível '+s.original.toString(16));
+  const target=(tableCpu&65535)+i*16,values=Array.from({length:8},(_,g)=>s.base+g*s.stride);
+  tables.push({address:0x8b0000|target,values});
+  add(0x8b0000|target,Array(16).fill(255),values.flatMap(le16));
+  for(const [a,op] of s.sites){
+   const long=op===0xbf||op===0x7f;
+   add(0x850000|a,[op,...le16(s.original),...(long?[0x8b]:[])],[op,...le16(target),...(long?[0x8b]:[])]);
+  }
+ }
+ // C001 sets number of groups for main phase; CA1C is the loop that
+ // processes the other groups in the later (four-team) main phase.
+ add(0x85c049,[0xa9,6,0],[0xa9,8,0]);
+ add(0x85ca1c,[0xc9,12,0],[0xc9,16,0]);
+ // Preserve native sort and take only the first/second-ranked IDs.
+ // Adjacent pairs form the original bracket; same-group qualifiers
+ // are allocated to opposite halves.
+ const first=[0,8,2,10,4,12,6,14],second=[9,1,11,3,13,5,15,7];
+ const bracketAt=tableCpu+80;
+ add(bracketAt,Array(16).fill(255),[...first,...second]);
+ add(0x85d92e,[0xbf,0x63,0xf5,0x8b],[0xbf,...le24(bracketAt)]);
+ add(0x85d93e,[0xbf,0x69,0xf5,0x8b],[0xbf,...le24(bracketAt+8)]);
+ add(0x85d95b,[0x64,0x22],[0x6b,0xea]); // no best-third-place selection
+ // Native transition randomly swaps the player into another bracket slot.
+ // Preserve the decided group crossovers instead.
+ add(0x85b73d,[0x22,0x21,0x84,0x85],[0x80,0x1c,0xea,0xea]);
+ return {tables,patches};
+}
+export function applyChampionshipDiagnostic(input,base,changes){
+ const out=new Uint8Array(0x400000).fill(255);out.set(input);
+ const {patches,tables}=planChampionshipCompactTables(base);
+ const add=(address,before,after)=>{const at=pc(address);if(before.length!==after.length||before.some((v,i)=>base[at+i]!==v))throw Error('Campeonato: assinatura incompatível '+address.toString(16));patches.push({at,before:Uint8Array.from(before),after:Uint8Array.from(after)});};
+ // Native routine initialization, then draw into transient statistics
+ // area (cleared immediately after copying 32 byte IDs). No new screen.
+ let free=-1;
+ for(let at=0x200000;at+0x1000<=out.length;at+=16){
+  if(at>=0x380000&&at<0x3a0000){at=0x3a0000-16;continue;}
+  if((at&32767)+0x1000>32768){at=(at|32767)-15;continue;}
+  if(out.subarray(at,at+0x1000).every(v=>v===255)){free=at;break;}
+ }
+ if(free<0)throw Error('Campeonato: sem espaço.');
+ const draw=compileChampionshipDraw(changes,cpu(free),0x7edc24),drawCpu=cpu(free+64);
+ if(draw.code.length+64>0x1000)throw Error('Campeonato: reserva excedida.');
+ out.set(draw.table,free);out.set(draw.code,free+64);
+ const eligibilityAt=free+64+draw.code.length;
+ const eligible=compileMegaCupEligibility(championshipRuntimePots(changes).flat(),cpu(eligibilityAt),{modeMask:0x00fe,mode:4});
+ if(eligibilityAt+eligible.table.length+eligible.code.length>free+0x1000)throw Error('Campeonato: reserva excedida.');
+ out.set(eligible.table,eligibilityAt);out.set(eligible.code,eligibilityAt+eligible.table.length);
+ add(0x85ad5b,[0xa6,0x2c,0xa5,0x26],[0x5c,...le24(cpu(eligibilityAt+eligible.table.length))]);
+ // Native RNG supplies the seed. An invalid player is blocked at
+ // confirmation; BRK remains an invariant trap in this diagnostic only.
+ const wrapper=[
+  0x0b,0xa9,0,0,0x5b,0x8b, // DP=0, save DB
+  0x20,0x5a,0xbd, // original reset
+  0xa9,2,0,0x22,1,0xc0,0x85, // phase 2
+  0xae,0xa0,0x0d,0xda,0x22,0xf3,0x83,0x85,0xfa,
+  0x22,...le24(drawCpu),
+  0xaf,0x66,0xdc,0x7e,0xc9,0xff,0xff,0xd0,2,0x00,0x00,
+  0x0a,0x8d,0x5e,0x16, // current group (word index)
+  0xa2,0,0,0xa0,0,0, // X=input word index, Y=byte index
+  0xbf,0x24,0xdc,0x7e,0xda,0xbb,0xe2,0x20,0x9f,0,0xdc,0x7e,0xc2,0x20,0xfa,
+  0xe8,0xe8,0xc8,0xc0,32,0,0x90,0xe9,
+  // clear transient scratch, including the two metadata words
+  0xa2,0,0,0xa9,0,0,0x9f,0x24,0xdc,0x7e,0xe8,0xe8,0xe0,68,0,0x90,0xf5,
+  0xf4,0x8b,0x8b,0xab,0xab,0x20,0x11,0xbd, // original player ordering
+  0xab,0xa9,5,0,0x8d,0x48,0x16,0xa9,2,0,0x8d,0x40,0x16,0x2b,0x6b // native main-phase mode, not qualifier
+ ];
+ const local=0x85fc90;
+ add(local,Array(wrapper.length).fill(255),wrapper);
+ add(0x85b5b5,[0xa9,1,0,0x22,1,0xc0,0x85,0x20,0xca,0xb5],[0x22,...le24(local),...Array(6).fill(0xea)]);
+ for(const p of patches)if(p.before.some((v,i)=>out[p.at+i]!==v))throw Error('Campeonato: conflito '+p.at.toString(16));
+ for(const p of patches)out.set(p.after,p.at);
+ out[0x7fd7]=12;out.set([255,255,0,0],0x7fdc);const sum=out.reduce((s,b)=>(s+b)&65535,0);out.set([...le16(sum^65535),...le16(sum)],0x7fdc);
+ return {rom:out,patches,tables,draw};
+}

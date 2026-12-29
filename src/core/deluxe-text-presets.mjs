@@ -11,7 +11,7 @@ import {TRAINING_HUD_FIELDS,MATCH_STATISTICS_FIELDS} from './deluxe-match-texts.
 import {PLUS_MAIN_MENU_IDS,PLUS_MAIN_MENU_ORIGINAL} from './deluxe-main-menu.mjs';
 import {TITLE_TEXT_FIELDS,readTitleText} from './deluxe-title-screen.mjs';
 export const NATIVE_PORTUGUESE={SELECT:'ELEJA',ASSIGNMENTS:'MARCACOES',TACTICS:'TATICAS',ADJUST:'AJUSTE',STRATEGY:'TATICA',DISPLAY:'EXIBIR',NONE:'NAO',DISPLAYS:'MOSTRAR',ONLY:'SO',NUMBER:'NUMERO',OF:'DE',STRATEGIES:'TATICAS',SNOW:'NEVE',FINE:'BOM',RAIN:'CHUV'};
-export const MENU_PORTUGUESE={openGame:'AMISTOSO',scenario:'CENARIOS',championship:'CAMPEONATO',penalty:'PENAIS',cup:'MEGACOPA',training:'TREINOS',password:'SENHA',options:'OPCOES'};
+export const MENU_PORTUGUESE={openGame:'AMISTOSO',scenario:'CENARIOS',championship:'COPA DO MUNDO',penalty:'PENAIS',cup:'LIGA MUNDIAL',training:'TREINOS',password:'SENHA',options:'OPCOES'};
 const stats={shots:'CHUTES',freeKicks:'FALTAS',cornerKicks:'ESCANTEIOS',penaltyKicks:'PÊNALTIS',yellowCards:'AMARELOS',redCards:'VERMELHOS',offsides:'IMPEDIMENTOS',ownGoal:'G CONTRA',firstHalf:'1T',secondHalf:'2T'};
 export const TEXT_TAB_SCOPES=['texts','nativeTexts','menuTexts','trainingHud','matchAnnouncements','matchStatistics','preMatchLabels','handicapLabels','buttonLabels'];
 export function isOriginalText(changes,field){return (field.path.reduce((value,key)=>value?.[key],changes)??field.original)===field.original;}

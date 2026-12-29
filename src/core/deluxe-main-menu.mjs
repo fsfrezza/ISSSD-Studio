@@ -19,10 +19,10 @@ export function planDeluxeMainMenu(value){
  const changed=Object.entries(value.texts).some(([id,text])=>text!==PLUS_MAIN_MENU_ORIGINAL[id]);
  // A restored menu must keep original graphics and compression byte-for-byte.
  if(!changed&&scale===80)return null;
- const plan=plusMainMenuWriteRegions({texts:{...PLUS_MAIN_MENU_ORIGINAL,...value.texts},style:{items:PLUS_MAIN_MENU_IDS.map(()=>({scale}))},nativeCommitted:true});
- // All native button states share the OBJ lettering. BG2 is the wallpaper
- // reused by subsequent screens; writing preview labels there leaks them.
- plan.regions=plan.regions.filter(r=>r.pc!==PLUS_MAIN_MENU_REGIONS.background.pc&&r.pc!==PLUS_MAIN_MENU_REGIONS.tilemap.pc);return plan;
+ const plan=plusMainMenuWriteRegions({texts:{...PLUS_MAIN_MENU_ORIGINAL,...value.texts},style:{items:PLUS_MAIN_MENU_IDS.map(()=>({scale}))},nativeCommitted:true},{spriteOnly:true});
+ // BG2 is shared by subsequent screens. Do not build or validate its
+ // unused text tilemap: longer labels only need the OBJ lettering.
+ return plan;
 }
 export function applyDeluxeMainMenu(out,base,value){
  const plan=planDeluxeMainMenu(value);if(!plan)return out;

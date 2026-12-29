@@ -4,7 +4,7 @@ export function renderMegaCup(root,project,onChange){
  const changes=project.changes;
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
  const label=el('label','Formato da competição'),select=el('select');
- select.setAttribute('aria-label','Formato da Megacopa');
+ select.setAttribute('aria-label','Formato da Liga Mundial');
  for(const [value,text] of [['single-round','TURNO ÚNICO'],['double-round','TURNO E RETURNO']]){
   const option=el('option',text);option.value=value;select.append(option);
  }
