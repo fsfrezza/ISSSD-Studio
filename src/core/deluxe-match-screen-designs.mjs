@@ -27,7 +27,8 @@ export function matchDesignModel(id,project,selected=0,sim={}){
  }else if(id==='07'){
   model.title='PRÉ-PARTIDA';model.items=s.config.choices.map(k=>s.labels[k]);add('title',model.title,128,19,15);
   add('team1',home,60,43,11);add('team2',away,196,43,11);add('versus','×',128,43,13);
-  const visible=selected>=10?[selected]:Array.from({length:10},(_,i)=>i);
+  if(sim.knockout)model.items=[...model.items.slice(0,10),'CHAVEAMENTO'];
+  const visible=sim.knockout?Array.from({length:11},(_,i)=>i):selected>=10?[selected]:Array.from({length:10},(_,i)=>i);
   visible.forEach((i,k)=>add('item'+i,model.items[i],128,63+k*13,10,{active:i===selected}));
  }else if(id==='08'){
   model.title=v.data_87ca36;model.items=s.config.choiceLabels;
@@ -50,7 +51,7 @@ export function matchDesignModel(id,project,selected=0,sim={}){
 
 // Layout geometry expressed in native 256×224 pixels. label() also records
 // interactive bounds and applies the shared font, color and custom positions.
-export function preMatchCard(layout,index){const cols=layout==='duas-colunas'?2:1,w=layout==='painel-lateral'?148:240/cols,h=cols===2?24:14,x=8+(index%cols)*w,y=(cols===2?64:59)+Math.floor(index/cols)*h;return {x,y,w,h,markerX:Math.floor((x+w-12)/8)*8,markerY:Math.round((y+(h-8)/2)/8)*8};}
+export function preMatchCard(layout,index,knockout=false){const cols=layout==='duas-colunas'?2:1,w=layout==='painel-lateral'?148:240/cols,h=cols===2?24:(knockout?13:14),x=8+(index%cols)*w,y=(cols===2?(knockout?56:64):59)+Math.floor(index/cols)*h;return {x,y,w,h,markerX:Math.floor((x+w-12)/8)*8,markerY:Math.round((y+(h-8)/2)/8)*8};}
 export function drawPreMatchMarker(ctx,x,y,p){ctx.fillStyle=p.icon;ctx.fillRect(x,y,8,8);ctx.fillStyle=p.selected;for(const [dx,dy,w,h] of [[2,1,4,1],[5,2,1,2],[2,4,4,1],[2,5,1,1],[2,6,4,1]])ctx.fillRect(x+dx,y+dy,w,h);}
 export function drawMatchDesign(ctx,id,m,d,box,label){
  const p=d.palette,l=d.layout,by=key=>m.layers.find(t=>t.id===key);
@@ -79,8 +80,8 @@ export function drawMatchDesign(ctx,id,m,d,box,label){
  }else if(id==='07'){
   card(8,38,240,18);flags(42);put('team1',74,48,84,14);put('versus',128,48,16,14);put('team2',182,48,84,14);
   const list=m.layers.filter(q=>q.id.startsWith('item')),cols=l==='duas-colunas'?2:1,side=l==='painel-lateral';
-  list.forEach((q,k)=>{const {x,y,w,h,markerX,markerY}=preMatchCard(l,k);card(x,y,w-3,h-1,q.active);put(q.id,x+(w-16)/2,y+(h-1)/2,w-22,h-2,cols===2?10:9);if(m.sim.secondaryCursor===Number(q.id.slice(4)))drawPreMatchMarker(ctx,markerX,markerY,p);});
-  if(side){card(160,59,88,140);const q=list.find(q=>q.active);if(q){const help=['Iniciar a partida','Escolher os jogadores','Alterar a formação','Ajustar a estratégia','Configurar a marcação','Configurar os botões','Trocar o controle','Definir participantes','Editar habilidades','Alterar uniformes','Iniciar o treino','Iniciar o cenário'];label({id:'description',text:help[m.selected],x:204,y:127,size:12,align:'center'},78,125);}}
+  list.forEach((q,k)=>{const {x,y,w,h,markerX,markerY}=preMatchCard(l,k,!!m.sim.knockout);card(x,y,w-3,h-1,q.active);put(q.id,x+(w-16)/2,y+(h-1)/2,w-22,h-2,cols===2?10:side?7:9);if(m.sim.secondaryCursor===Number(q.id.slice(4)))drawPreMatchMarker(ctx,markerX,markerY,p);});
+  if(side){card(160,59,88,140);const q=list.find(q=>q.active);if(q){const help=['Iniciar a partida','Escolher os jogadores','Alterar a formação','Ajustar a estratégia','Configurar a marcação','Configurar os botões','Trocar o controle','Definir participantes','Editar habilidades','Alterar uniformes','Iniciar o treino','Iniciar o cenário'];label({id:'description',text:m.sim.knockout&&m.selected===10?'Consultar o chaveamento':help[m.selected],x:204,y:127,size:8,align:'center'},78,125);}}
  }else if(id==='08'){
   if(l==='painel-lateral'){card(8,40,112,105);field(16,48,96,72);put('row0',64,132,104,16);card(126,40,122,105);put('stadium',187,57,114,24);box(133,73,108,30,p.header);label({id:'length',text:'COMPRIMENTO',x:187,y:81,size:8,align:'center'},102,12);label({id:'value0',text:m.fieldDimensions[0]+' '+m.unit,x:187,y:94,size:14,align:'center'},102,16);box(133,108,108,30,p.header);label({id:'width',text:'LARGURA',x:187,y:116,size:8,align:'center'},102,12);label({id:'value1',text:m.fieldDimensions[1]+' '+m.unit,x:187,y:129,size:14,align:'center'},102,16);}
   else if(l==='compacto'){card(8,40,240,100);field(12,48,96,72);put('stadium',179,64,126,36);put('dimensions',179,96,126,22);put('row0',179,121,126,16);}

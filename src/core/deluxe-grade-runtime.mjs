@@ -3,7 +3,7 @@ import {HANDICAP_SCENE,handicapSceneActive,compileHandicapComposition} from './d
 import {ANNOUNCEMENT_SCENE,announcementSceneActive,compileAnnouncementComposition} from './deluxe-announcement-composition.mjs';
 import {allocateCompactScene,COMPACT_RECORD_TILES,COMPACT_RECORD_MAP,COMPACT_MAP_CHUNK} from './deluxe-scene-compact-packing.mjs';
 import {STADIUM_SCENE,stadiumSceneActive,stadiumDesignFrames,STADIUM_MAP_SPLIT} from './deluxe-stadium-design-runtime.mjs';
-import {PREMATCH_SCENE,preMatchSceneActive,preMatchRawFrames,preMatchVariants,compilePreMatchHeaders,TEAM_HEADER_FIRST,TEAM_HEADER_TILES,TEAM_HEADER_BYTES,PREMATCH_MARKER_TILE} from './deluxe-prematch-design-runtime.mjs';
+import {PREMATCH_KNOCKOUT_OFFSET,PREMATCH_SCENE,preMatchSceneActive,preMatchRawFrames,preMatchVariants,compilePreMatchHeaders,TEAM_HEADER_FIRST,TEAM_HEADER_TILES,TEAM_HEADER_BYTES,PREMATCH_MARKER_TILE} from './deluxe-prematch-design-runtime.mjs';
 import {activeMenuScenes,menuFrames,menuNavigation} from './deluxe-menu-design-frames.mjs';
 import {deluxeGroupView} from './deluxe-team-identity.mjs';
 import {effectiveDesign} from './deluxe-screen-designs.mjs';
@@ -256,7 +256,7 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   lda(0x7e153a);cmp(m.bank);c.branch(0xd0,skip);
   lda(0x7e1538);cmp(m.entry);c.branch(0xd0,skip);
   if(m.id==='04'&&m.context!=='friendly'){lda(0x7e1648);c.put(0x29,0,4);cmp(m.context==='tournament'?0x400:0);c.branch(0xd0,skip);}
-  if(m.id==='07'){lda(0x7e1542);cmp(10);c.branch(0xd0,skip);}
+  if(m.id==='07'){lda(0x7e1542);cmp(10);if(project.changes.championshipPots){c.branch(0xf0,'prematchCountOk');cmp(11);c.branch(0xd0,skip);c.label('prematchCountOk');}else c.branch(0xd0,skip);}
   set(pending,m.owner);c.branch(0x80,'end');c.label(skip);
  }
  c.label('clearPending');set(pending,0);c.branch(0x80,'end');
@@ -304,6 +304,14 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   }
   if(m.id==='09'||m.id==='06'){c.put(0xa9,...w(m.offset*2));c.branch(0x80,'keyReady');continue;}
   if(m.id==='07'){
+   if(project.changes.championshipPots){
+    lda(0x7e1542);cmp(11);c.branch(0xd0,'prematchRegular');
+    lda(0x7e151c);cmp(11);c.branch(0xb0,'display');sta(wantedPlayer);
+    c.put(0x0a,0x18,0x6f,...l(wantedPlayer));sta(playerColor);
+    lda(wantedPlayer);c.put(0x0a,0x0a,0x0a,0x18,0x6f,...l(playerColor));sta(wantedPlayer);
+    lda(0x7e151e);cmp(11);c.branch(0xb0,'display');c.put(0x18,0x6f,...l(wantedPlayer),0x0a,0x18,0x69,...w(PREMATCH_KNOCKOUT_OFFSET*2));c.branch(0x80,'keyReady');
+    c.label('prematchRegular');
+   }
    lda(0x7e151c);cmp(10);c.branch(0xb0,'display');c.put(0x0a);sta(wantedPlayer);c.put(0x0a,0x0a,0x18,0x6f,...l(wantedPlayer));sta(wantedPlayer);
    lda(0x7e151e);cmp(10);c.branch(0xb0,'display');c.put(0x18,0x6f,...l(wantedPlayer),0x0a,0x18,0x69,...w(m.offset*2));c.branch(0x80,'keyReady');continue;
   }
@@ -569,7 +577,7 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  for(const m of menus.filter(m=>m.context==='friendly'||m.fadeCall!==undefined)){
   const at=(m.bank&127)*0x8000+((m.fadeCall??0xca3e)&32767),entry=m.fadeEntry??0x858670,expected=[0x22,...l(entry)];
   if(expected.some((v,i)=>out[at+i]!==v))throw Error('Entrada incompatível na tela '+m.id+'.');
-  const stub=Uint8Array.from([0x08,0xc2,0x20,0x48,...(m.id==='07'?[0xaf,...l(0x7e1542),0xc9,10,0,0xd0,7]:[]),0xa9,...w(m.owner),0x8f,...l(pending),0x68,0x28,0x5c,...l(entry)]);
+  const stub=Uint8Array.from([0x08,0xc2,0x20,0x48,...(m.id==='07'?[0xaf,...l(0x7e1542),0xc9,10,0,...(project.changes.championshipPots?[0xf0,5,0xc9,11,0,0xd0,7]:[0xd0,7])]:[]),0xa9,...w(m.owner),0x8f,...l(pending),0x68,0x28,0x5c,...l(entry)]);
   out.set([0x22,...l(alloc(stub))],at);
  }
  // The native game still owns all confirmation/cancellation and mode setup.
@@ -612,6 +620,7 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   const friendly=m.context==='friendly',count=friendly?9:10;
   const input=friendly?0x858153:0x858151,pc=(m.bank&127)*0x8000+((friendly?0xca7e:0xbe5f)&32767);
   const table=alloc(Uint8Array.from(keys.flatMap(key=>Array.from({length:16},(_,i)=>i<count?(friendly?friendlyControlNavigation(i,key):gridNavigation(count,2,i,key)):i)).flatMap(w)));
+  const knockoutTable=!friendly&&project.changes.championshipPots?alloc(Uint8Array.from(keys.flatMap(key=>Array.from({length:16},(_,i)=>i<11?gridNavigation(11,2,i,key):i)).flatMap(w))):null;
   const n=new Code();
   n.put(0x22,...l(input),0xe0,12,0).branch(0x90,'done');
   n.put(0xe0,20,0).branch(0xb0,'done');
@@ -623,9 +632,12 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   if(!friendly){
    // $1522 is the port ordinal; $146a is the native confirmed-port mask.
    n.put(0xa5,0x22,0x0a,0xaa,0xad,0x6a,0x14,0x3f,...l(0x81810a)).branch(0xd0,'locked');
-   n.put(0xb5,0x1c,0xc9,count,0).branch(0xb0,'locked');
+   if(knockoutTable){n.put(0xb5,0x1c,0xc9,11,0).branch(0xb0,'locked');}
+   else n.put(0xb5,0x1c,0xc9,count,0).branch(0xb0,'locked');
   }else n.put(0xa5,0x1c);
-  n.put(0x0a,0x18,0x63,1,0xaa,0xbf,...l(table),0x48);
+  n.put(0x0a,0x18,0x63,1,0xaa);
+  if(knockoutTable){n.put(0xaf,...l(0x7e1542),0xc9,11,0).branch(0xd0,'regularDirections');n.put(0xbf,...l(knockoutTable)).branch(0x80,'directionReady');n.label('regularDirections');}
+  n.put(0xbf,...l(table));if(knockoutTable)n.label('directionReady');n.put(0x48);
   if(!friendly)n.put(0xa5,0x22,0x0a,0xaa,0x68,0x95,0x1c);
   else n.put(0x68,0x85,0x1c);
   n.put(0x22,...l(0x85804b));

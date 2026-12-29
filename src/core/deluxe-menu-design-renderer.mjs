@@ -58,7 +58,7 @@ export function designColumns(id,layout,count){
 export function nextDesignSelection(id,layout,count,index,key){
  if(!count||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key))return index;
  if(id==='scenarios'){const columns=designColumns(id,layout,12);if(index===12)return key==='ArrowDown'?0:key==='ArrowUp'?12-columns:index;if(key==='ArrowDown'&&index>=12-columns)return 12;if(key==='ArrowUp'&&index<columns)return 12;return gridNavigation(12,columns,index,key);}
- if(id==='07'&&layout==='duas-colunas'&&index<10)return gridNavigation(Math.min(count,10),2,index,key);
+ if(id==='07'&&layout==='duas-colunas'&&index<(count===11?11:10))return gridNavigation(count===11?11:Math.min(count,10),2,index,key);
  if(isMatchDesign(id)||layout==='personalizada')return (index+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+count)%count;
  return gridNavigation(count,designColumns(id,layout,count),index,key);
 }

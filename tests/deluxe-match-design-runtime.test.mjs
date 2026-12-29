@@ -33,3 +33,16 @@ test('native stadium state table and team identities use supplied ROM as input o
   assert.deepEqual([...base.slice(at,at+4)],[0x22,entry&255,entry>>8&255,entry>>16]);
  }
 });
+test('knockout variant preserves regular menu and has eleven unique positions for both cursors',()=>{
+ for(const layout of ['lista','duas-colunas','painel-lateral']){
+ const p=structuredClone(project);p.changes.championshipPots=[];p.changes.screenDesigns['07'].layout=layout;
+ const frames=preMatchVariants(prepareGradePages(preMatchRawFrames(p)).frames,p);
+ assert.equal(frames.filter(Boolean).length,221);
+ assert.notEqual(preMatchFrameIndex(0,0),preMatchFrameIndex(0,0,true));
+ assert.throws(()=>preMatchFrameIndex(10,10),/inválido/);
+ for(let first=0;first<11;first++){
+  const cells=Array.from({length:11},(_,second)=>frames[preMatchFrameIndex(first,second,true)].patchCell);
+  assert.equal(new Set(cells).size,11);
+ }
+ }
+});

@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cupBracketPalette,cupBracketColors,validateCupBracketVisual,compileCupBracketFade,CUP_BRACKET_FADE_ORIGINAL} from '../src/core/deluxe-cup-bracket-visual.mjs';
+import {bracketSample} from '../deluxe-editor/cup-bracket-editor.mjs';
+import {DELUXE_SCHEMA} from '../src/core/deluxe-project.mjs';
+import {exportDeluxeModule,importDeluxeModule} from '../src/core/deluxe-module-transfer.mjs';
+const config={style:'clean',theme:'estadio',inherit:false,colors:{background:'#123456',panel:'#345678',border:'#abcdef'}};
+test('only wallpaper and identified native BG panels and connectors change; native fade retains caller stack',()=>{
+ assert.deepEqual(cupBracketPalette({}),[]);
+ const c={cupBracketVisual:config},pal=new Map(cupBracketPalette(c));
+ assert.equal(pal.get(0x11),pal.get(0x1f));
+ assert.ok([...pal].every(([i,v])=>(i===0||i>=0x11&&i<=0x1f||i>=0x71&&i<=0x7e)&&v>=0&&v<32768));
+ assert.equal(pal.size,30);
+ assert.notEqual(pal.get(0x72),pal.get(0x78));
+ assert.deepEqual([...compileCupBracketFade(c).slice(-4)],[0x5c,...CUP_BRACKET_FADE_ORIGINAL.slice(1)]);
+ assert.equal(cupBracketColors({cupBracketVisual:{...config,inherit:true,colors:{}},screenDesigns:{'01':{theme:'arcade',colors:{background:'#123456'}}}}).background,'#123456');
+});
+test('independent bracket module preserves project settings',()=>{
+ validateCupBracketVisual(config);
+ assert.throws(()=>validateCupBracketVisual({...config,colors:{text:'#ffffff'}}),/inválida/);
+ const project={schema:DELUXE_SCHEMA,version:1,base:{sha256:'test'},changes:{strategyTexts:{},improvements:[],players:{},cupBracketVisual:config}};
+ const target=structuredClone(project);delete target.changes.cupBracketVisual;
+ const data=JSON.parse(JSON.stringify(exportDeluxeModule(project,'cup-bracket-screen')));
+ assert.deepEqual(importDeluxeModule(target,'cup-bracket-screen',data),project);
+});
+test('illustrative bracket uses exactly two teams per group and does not mutate state',()=>{
+ const changes={},before=structuredClone(changes),pairs=bracketSample(changes);
+ assert.equal(pairs.length,8);assert.equal(new Set(pairs.flat().map(t=>t.id)).size,16);
+ assert.deepEqual(changes,before);
+});

@@ -1,5 +1,6 @@
 // Experimental native World Cup runtime. Retain the native
 // records and ranking semantics; compact the group stride from six to four.
+import {cupBracketVisualActive,compileCupBracketFade,CUP_BRACKET_FADE_CALL,CUP_BRACKET_FADE_ORIGINAL,CUP_BRACKET_WORKSPACE} from './deluxe-cup-bracket-visual.mjs';
 import {cupGroupVisualActive} from './deluxe-cup-group-visual.mjs';
 import {compileCupGroupHeader,CUP_HEADER_CALL,CUP_HEADER_ORIGINAL,CUP_HEADER_WORKSPACE} from './deluxe-championship-header.mjs';
 import {compileChampionshipSave,CHAMPIONSHIP_SAVE} from './deluxe-championship-save.mjs';
@@ -75,7 +76,7 @@ export function applyChampionshipDiagnostic(input,base,changes,{megaHooks,batter
  const add=(address,before,after)=>{const at=pc(address);if(before.length!==after.length||before.some((v,i)=>base[at+i]!==v))throw Error('Campeonato: assinatura incompatível '+address.toString(16));patches.push({at,before:Uint8Array.from(before),after:Uint8Array.from(after)});};
  // Native routine initialization, then draw into transient statistics
  // area (cleared immediately after copying 32 byte IDs). No new screen.
- const reserveSize=cupGroupVisualActive(changes)?0x1c00:0x1800;
+ const reserveSize=cupBracketVisualActive(changes)?0x2000:cupGroupVisualActive(changes)?0x1c00:0x1800;
  let free=-1;
  for(let at=0x200000;at+reserveSize<=out.length;at+=16){
   if(at>=0x380000&&at<0x3a0000){at=0x3a0000-16;continue;}
@@ -114,6 +115,11 @@ export function applyChampionshipDiagnostic(input,base,changes,{megaHooks,batter
  if(headerAt+header.length>free+reserveSize||out.subarray(headerAt,headerAt+header.length).some(v=>v!==255))throw Error('Copa do Mundo: reserva de cabeçalho ocupada.');
  out.set(header,headerAt);
  add(CUP_HEADER_CALL,CUP_HEADER_ORIGINAL,[0x22,...le24(headerCpu)]);
+ if(cupBracketVisualActive(changes)){
+  const at=free+CUP_BRACKET_WORKSPACE,code=compileCupBracketFade(changes);
+  if(at+code.length>free+reserveSize||out.subarray(at,at+code.length).some(v=>v!==255))throw Error('Copa do Mundo: reserva visual do chaveamento ocupada.');
+  out.set(code,at);add(CUP_BRACKET_FADE_CALL,CUP_BRACKET_FADE_ORIGINAL,[0x22,...le24(cpu(at))]);
+ }
  // Next-match icons must index the four flags loaded for this group,
  // not the indices of all 32 teams in the tournament.
  for(const address of [0x85c6a4,0x85c6ca])add(address,[0x20,0x62,0xc1,0x98,0x0a],[0x29,3,0,0x0a,0xea]);

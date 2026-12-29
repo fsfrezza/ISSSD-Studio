@@ -4,6 +4,7 @@ const pages={
  rules:['Regras e árbitro','Personalize faltas, cartões, impedimento, prorrogação e arbitragem.'],
  training:['Treinos','Personalize a escolha do modo e exercícios, mantendo o desafio e os recordes originais.'],
  'league-table-screen':['Liga · tabelas','Personalize jogos, resultados e classificação da Liga Mundial.'],
+ 'cup-bracket-screen':['Copa · eliminatórias','Personalize o fundo, os painéis e as conexões do chaveamento nativo.'],
  'cup-group-screen':['Copa · fase de grupos','Personalize as duas visualizações da tabela de grupos existente.'],
  championship:['Copa do Mundo','Defina as 32 equipes e seus quatro potes de sorteio.'],
  megacup:['Liga Mundial','Escolha turno único ou turno e returno.'],
@@ -44,6 +45,7 @@ function selectPage(id){
  if(id==='title-screen')document.dispatchEvent?.(new CustomEvent('deluxe:title-screen-open'));
  if(id==='team-selection')document.dispatchEvent?.(new CustomEvent('deluxe:team-selection-open'));
  if(id==='league-table-screen')document.dispatchEvent?.(new CustomEvent('deluxe:league-table-open'));
+ if(id==='cup-bracket-screen')document.dispatchEvent?.(new CustomEvent('deluxe:cup-bracket-open'));
  if(id==='cup-group-screen')document.dispatchEvent?.(new CustomEvent('deluxe:cup-group-open'));
  if(id==='championship')document.dispatchEvent?.(new CustomEvent('deluxe:championship-open'));
  if(id==='megacup')document.dispatchEvent?.(new CustomEvent('deluxe:megacup-open'));

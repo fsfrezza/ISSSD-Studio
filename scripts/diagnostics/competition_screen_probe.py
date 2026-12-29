@@ -104,7 +104,7 @@ class Capture:
             self.snap(prefix)
         raise RuntimeError('No pre-match reached')
 
-    def cup(self, defeat=False):
+    def cup(self, defeat=False, check_bracket_menu=False):
         e = self.emu
         self.navigate('100 start:160 start:180 down:20 down:20 a:180 down:20 a:180 a:180 a:220 a:180', 'cup-start')
         if e.state() != PREMATCH_SCREEN or (e.read(0x165a),e.read(0x165c)) != (8,4):
@@ -113,6 +113,46 @@ class Capture:
             finish_match(e)
             self.snap('cup-result%d' % (r+1))
             self.advance_to_prematch('cup-next%d' % (r+1))
+        if check_bracket_menu:
+            # The supplied test project uses the two-column pre-match.
+            # Up wraps to the eleventh option in the first column, while
+            # Right stays on its single-card last row.
+            e.press('up', 24)
+            if e.read(0x151c)!=10:
+                raise AssertionError('Knockout menu: eleventh option unreachable')
+            e.press('right', 24)
+            if e.read(0x151c)!=10:
+                raise AssertionError('Knockout menu: last row cursor wrong')
+            self.snap('cup-bracket-cursor')
+            e.press('a',180)
+            self.snap('cup-bracket-confirm')
+            for _ in range(12):
+                if e.state()==(0x85,0xd337):
+                    break
+                if e.state()==(0x8b,0xc8c0):
+                    e.press('a',180)
+                else:
+                    e.frames(60)
+            else:
+                raise AssertionError('Knockout menu: native bracket action not reached: '+str(e.state()))
+            self.snap('cup-bracket-action')
+            for _ in range(16):
+                if e.state()==PREMATCH_SCREEN:
+                    break
+                if e.state()==(0x8b,0xc8c0):
+                    e.press('down',24)
+                    self.snap('cup-bracket-exit-focus')
+                    e.press('a',180)
+                else:
+                    e.press('b',180)
+                self.snap('cup-bracket-return')
+            else:
+                raise AssertionError('Knockout menu: unable to return to pre-match')
+            # Returning from the table may preserve the former cursor.
+            if e.read(0x151c)==10:
+                e.press('down',24)
+            if e.read(0x151c)!=0:
+                raise AssertionError('Knockout menu: cannot return to start match')
         for r in range(1 if defeat else 4):
             finish_match(e, win=not defeat)
             self.snap('cup-knockout%d' % (r+1))
@@ -169,6 +209,7 @@ def main():
     parser.add_argument('--output',required=True)
     parser.add_argument('--mode',choices=('cup','cup-defeat','league','league-final'),required=True)
     parser.add_argument('--calendar')
+    parser.add_argument('--check-bracket-menu',action='store_true')
     args = parser.parse_args()
     rom = sys.stdin.buffer.read()
     if len(rom)!=0x400000:
@@ -186,7 +227,7 @@ def main():
         if calendar is not None:
             capture.league(calendar, final=args.mode=='league-final')
         else:
-            capture.cup(defeat=args.mode=='cup-defeat')
+            capture.cup(defeat=args.mode=='cup-defeat',check_bracket_menu=args.check_bracket_menu)
     finally:
         capture.emu.close()
         (capture.output/'manifest.json').write_text(json.dumps(capture.records,indent=2)+'\n')

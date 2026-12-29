@@ -43,7 +43,9 @@ export function cupGroupPalette(changes){
 // Both shadow banks receive the same colors before the fade. Never change
 // OBJ indices 0x80...0xff (flags, team names and native result symbols).
 export function compileCupGroupPalette(changes){
- const words=cupGroupPalette(changes);
+ return compileCupPaletteWords(cupGroupPalette(changes));
+}
+export function compileCupPaletteWords(words){
  const code=[],word=n=>[n&255,n>>>8&255];
  for(const[i,v]of words){
   code.push(0xa9,...word(v));
