@@ -170,3 +170,28 @@ placares e pênaltis agora têm capacidade de 60 bytes cada: os fins
 inclusivos são $7E:DD43, $7E:DD8B e $7E:DDD3 respectivamente;
 não atingem os metadados fixos. O runtime ainda está em preparação,
 não foi ativado pela mudança de configuração no Editor.
+
+## Integração experimental dos consumidores nativos
+
+O módulo interno `deluxe-megacup-prototype.mjs` permite testar a
+integração em memória, após a compilação normal do projeto. Ele não é
+chamado por Gerar ROM. Reserva espaço em banco expandido sem sobrescrever
+assets, verifica assinaturas e conflitos e aplica 31 patches. Os seis
+leitores de adversários/pares passaram a consultar o calendário gerado;
+o returno reutiliza a mesma tabela, invertendo os mandos dos confrontos.
+Os limites das varreduras, os offsets e as tabelas de páginas, o
+classificador e três comparações de rodadas passaram a depender da
+quantidade de equipes/turnos. Correção da anotação acima: a leitura de
+$F137 em $8B:96ED usa DB=$81.
+
+Validação: o harness executou as rotinas 65816 de consulta em ambos os
+formatos (36, 42, 48, 54 e 60 equipes, oito ordens de calendário).
+Com o projeto real de 54 equipes, o protótipo chegou à tela de confrontos
+e à pré-partida no Snes9x com Brasil e Austrália, e os adversários
+observados coincidiram com os previstos para a rodada inicial. A
+Austrália também chegou ao campo. Ainda não está confirmada a passagem
+de uma partida jogada para a rodada seguinte, nem a navegação por todas
+as páginas da classificação. A conclusão sem All Star, a retomada por
+senha, a restrição das equipes elegíveis e a transição ao returno no
+jogo ainda exigem validação/integração. Não ativar o protótipo no fluxo
+normal antes desses testes.
