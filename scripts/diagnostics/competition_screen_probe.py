@@ -63,11 +63,22 @@ class Capture:
         self.frame = None
         self.records = []
         self.enabled = False
+        self.menu_trace = None
         self.emu = Emulator(core, rom, video_callback=self.video)
 
     def video(self, ptr, w, h, pitch):
         if self.enabled and ptr and w and h and pitch:
             self.frame = (C.string_at(ptr, h*pitch), w, h, pitch)
+        if self.menu_trace is not None and ptr and w and h:
+            fmt=self.emu.pixel_format
+            v=int.from_bytes(C.string_at(ptr,4 if fmt==1 else 2),sys.byteorder)
+            if fmt==1:
+                rgb=((v>>16)&255,(v>>8)&255,v&255)
+            elif fmt==2:
+                rgb=(((v>>11)&31)*255//31,((v>>5)&63)*255//63,(v&31)*255//31)
+            else:
+                rgb=(((v>>10)&31)*255//31,((v>>5)&31)*255//31,(v&31)*255//31)
+            self.menu_trace.append((self.emu.state(),rgb))
 
     def snap(self, prefix):
         e = self.emu
@@ -104,7 +115,7 @@ class Capture:
             self.snap(prefix)
         raise RuntimeError('No pre-match reached')
 
-    def cup(self, defeat=False, check_bracket_menu=False):
+    def cup(self, defeat=False, check_bracket_menu=False, menu_background=None):
         e = self.emu
         self.navigate('100 start:160 start:180 down:20 down:20 a:180 down:20 a:180 a:180 a:220 a:180', 'cup-start')
         if e.state() != PREMATCH_SCREEN or (e.read(0x165a),e.read(0x165c)) != (8,4):
@@ -124,7 +135,24 @@ class Capture:
             if e.read(0x151c)!=10:
                 raise AssertionError('Knockout menu: last row cursor wrong')
             self.snap('cup-bracket-cursor')
+            if menu_background is not None:
+                self.menu_trace=[]
             e.press('a',180)
+            if self.menu_trace is not None:
+                trace,self.menu_trace=self.menu_trace,None
+                # Check the clean wallpaper at the corner once the native
+                # menu initialization starts. During fade the final color
+                # can only be darkened, never replaced with the old blue.
+                target=tuple(round(round(int(menu_background[i:i+2],16)*31/255)*255/31) for i in (0,2,4))
+                start=next((i for i,(state,rgb) in enumerate(trace) if state==(0x8b,0xc810)),None)
+                if start is None or not any(state==(0x8b,0xc8c0) for state,rgb in trace[start:]):
+                    raise AssertionError('Menu fade trace incomplete')
+                if any(any(v>t+8 for v,t in zip(rgb,target)) for state,rgb in trace[start:]):
+                    raise AssertionError('Original wallpaper appeared during menu fade')
+                if any(abs(v-t)>8 for v,t in zip(trace[-1][1],target)):
+                    raise AssertionError('Menu wallpaper does not match project')
+                print('Menu fade validated frame by frame',flush=True)
+
             self.snap('cup-bracket-confirm')
             for _ in range(12):
                 if e.state()==(0x85,0xd337):
@@ -165,10 +193,13 @@ class Capture:
                 return
         raise RuntimeError('Cup did not exit')
 
-    def league(self, calendar, final=False):
+    def league(self, calendar, final=False, seed=None):
         e = self.emu
         p = Probe(e, calendar)
         self.navigate('100 start:160 start:180 down:20 down:20 a:180 down:20 down:20 a:180 a:180 a:220', 'league-start')
+        if seed is not None:
+            # Diagnostic only: select a reproducible valid schedule before rebuilding history.
+            e.write(0xdc24,seed)
         p.jump(calendar.rounds if final else 1, winning=True)
         e.press('a',220)
         self.snap('league-prematch')
@@ -209,8 +240,12 @@ def main():
     parser.add_argument('--output',required=True)
     parser.add_argument('--mode',choices=('cup','cup-defeat','league','league-final'),required=True)
     parser.add_argument('--calendar')
+    parser.add_argument('--league-seed',type=int,choices=range(8))
     parser.add_argument('--check-bracket-menu',action='store_true')
+    parser.add_argument('--menu-background',help='Six-digit RGB of clean theme; verify fade during bracket menu test')
     args = parser.parse_args()
+    if args.menu_background is not None and (not args.check_bracket_menu or len(args.menu_background)!=6 or any(c not in '0123456789abcdefABCDEF' for c in args.menu_background)):
+        parser.error('--menu-background needs six hexadecimal digits and --check-bracket-menu')
     rom = sys.stdin.buffer.read()
     if len(rom)!=0x400000:
         parser.error('Expected 4 MiB ROM stream')
@@ -225,9 +260,9 @@ def main():
     capture = Capture(args.core,rom,args.output)
     try:
         if calendar is not None:
-            capture.league(calendar, final=args.mode=='league-final')
+            capture.league(calendar, final=args.mode=='league-final',seed=args.league_seed)
         else:
-            capture.cup(defeat=args.mode=='cup-defeat',check_bracket_menu=args.check_bracket_menu)
+            capture.cup(defeat=args.mode=='cup-defeat',check_bracket_menu=args.check_bracket_menu,menu_background=args.menu_background)
     finally:
         capture.emu.close()
         (capture.output/'manifest.json').write_text(json.dumps(capture.records,indent=2)+'\n')

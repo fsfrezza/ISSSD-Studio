@@ -4,6 +4,8 @@ const pages={
  rules:['Regras e árbitro','Personalize faltas, cartões, impedimento, prorrogação e arbitragem.'],
  training:['Treinos','Personalize a escolha do modo e exercícios, mantendo o desafio e os recordes originais.'],
  'league-table-screen':['Liga · tabelas','Personalize jogos, resultados e classificação da Liga Mundial.'],
+ 'competition-menu':['Competições · consulta','Personalize o fundo e a borda do menu nativo.'],
+ 'competition-defeat':['Competições · derrota','Personalize o fundo e as mensagens de encerramento.'],
  'cup-bracket-screen':['Copa · eliminatórias','Personalize o fundo, os painéis e as conexões do chaveamento nativo.'],
  'cup-group-screen':['Copa · fase de grupos','Personalize as duas visualizações da tabela de grupos existente.'],
  championship:['Copa do Mundo','Defina as 32 equipes e seus quatro potes de sorteio.'],
@@ -45,6 +47,7 @@ function selectPage(id){
  if(id==='title-screen')document.dispatchEvent?.(new CustomEvent('deluxe:title-screen-open'));
  if(id==='team-selection')document.dispatchEvent?.(new CustomEvent('deluxe:team-selection-open'));
  if(id==='league-table-screen')document.dispatchEvent?.(new CustomEvent('deluxe:league-table-open'));
+ if(id==='competition-menu'||id==='competition-defeat')document.dispatchEvent?.(new CustomEvent('deluxe:competition-presentation-open'));
  if(id==='cup-bracket-screen')document.dispatchEvent?.(new CustomEvent('deluxe:cup-bracket-open'));
  if(id==='cup-group-screen')document.dispatchEvent?.(new CustomEvent('deluxe:cup-group-open'));
  if(id==='championship')document.dispatchEvent?.(new CustomEvent('deluxe:championship-open'));

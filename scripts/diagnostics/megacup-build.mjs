@@ -15,6 +15,7 @@ const base=raw.length%32768===512?raw.subarray(512):raw;
 const project=JSON.parse(fs.readFileSync(projectPath,'utf8'));
 setMegaCupFormat(project.changes,format);
 if(process.env.ISSSD_LEAGUE_STYLE)project.changes.leagueVisual={style:process.env.ISSSD_LEAGUE_STYLE,theme:'estadio',inherit:false,colors:{}};
+if(process.env.ISSSD_COMPETITION_PRESENTATION)project.changes.competitionVisuals=Object.fromEntries(['menu','defeat'].map(id=>[id,{style:'clean',theme:'estadio',inherit:false,colors:{background:'#153b30'}}]));
 const built=await buildDeluxeProject(base,project);
 if(!built.megaCupApplied)throw Error('Megacopa não aplicada pelo fluxo do Editor');
 const rom=built.rom,calendar=compileExpandedMegaCupCalendar(project.changes);

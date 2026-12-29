@@ -1,3 +1,4 @@
+import {applyCompetitionPresentations} from './deluxe-competition-presentation.mjs';
 import {applyChampionshipDiagnostic} from './deluxe-championship-compact.mjs';
 import {stageMegaCupPrototype} from './deluxe-megacup-prototype.mjs';
 import {applyExpandedChampionshipEntry} from './deluxe-competition-runtime.mjs';
@@ -89,7 +90,7 @@ export async function buildDeluxeProject(file,project,options){
   const base=await identifyDeluxe(file);
   keys(project,['schema','version','base','changes'],'projeto');
   if(project.schema!==DELUXE_SCHEMA||project.version!==1||project.base?.sha256!==base.sha256||project.base?.id!==base.id)throw new Error('Projeto não pertence à base Deluxe original');
-  keys(project.changes,['strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','groups','structure','titleComposer','titlePresentation','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns','teamAbbreviations','screenAdjustments','screenOptions','screenOptionsApplied','championshipPots','megaCup','cupGroupVisual','cupBracketVisual','leagueVisual'],'alterações');
+  keys(project.changes,['strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','groups','structure','titleComposer','titlePresentation','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns','teamAbbreviations','screenAdjustments','screenOptions','screenOptionsApplied','championshipPots','megaCup','cupGroupVisual','cupBracketVisual','leagueVisual','competitionVisuals'],'alterações');
   project=ensureDeluxeTeamAbbreviations(ensureDeluxeTeamPhotos(structuredClone(project)));
   const changes=project.changes;
   validateCompetitionSettings(changes);
@@ -177,6 +178,7 @@ export async function buildDeluxeProject(file,project,options){
   let megaHooks;
   if(megaCupApplied){const stage=stageMegaCupPrototype(out,rom,changes);out=stage.rom;megaHooks=stage.hooks;}
   if(championshipApplied)out=applyChampionshipDiagnostic(out,rom,changes,{megaHooks,battery:true}).rom;
+  const competitionPresentationsApplied=applyCompetitionPresentations(out,rom,changes,{championshipApplied,megaCupApplied});
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){
     // For the supported 2 MB power-of-two ROM the checksum quartet contributes
@@ -187,5 +189,5 @@ export async function buildDeluxeProject(file,project,options){
   }
   const output=new Uint8Array(header.length+out.length);
   output.set(header);output.set(out,header.length);
-  return {megaCupApplied,megaCupBatteryAdded,championshipApplied,championshipBatteryAdded,expandedChampionshipEntryApplied,pendingCompetitions:pendingCompetitionSettings({...changes,...(megaCupApplied?{megaCup:undefined}:{}),...(championshipApplied?{championshipPots:undefined}:{})}),richHudApplied:verticalScoreboardApplied&&digitalHudApplied&&liveClockApplied&&hudSkinEnabled(changes),statisticsHeaderThemed,digitalHudApplied,verticalScoreboardApplied,statisticsTableApplied,liveClockApplied,appliedMenuScreens:[...new Set([...activeMenuScenes(changes).map(s=>s.id),...(stadiumSceneActive(changes)?['08']:[]),...(preMatchSceneActive(changes)?['07']:[]),...(announcementSceneActive(changes)?['09']:[]),...(handicapSceneActive(changes)?['06']:[])])],rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
+  return {competitionPresentationsApplied,megaCupApplied,megaCupBatteryAdded,championshipApplied,championshipBatteryAdded,expandedChampionshipEntryApplied,pendingCompetitions:pendingCompetitionSettings({...changes,...(megaCupApplied?{megaCup:undefined}:{}),...(championshipApplied?{championshipPots:undefined}:{})}),richHudApplied:verticalScoreboardApplied&&digitalHudApplied&&liveClockApplied&&hudSkinEnabled(changes),statisticsHeaderThemed,digitalHudApplied,verticalScoreboardApplied,statisticsTableApplied,liveClockApplied,appliedMenuScreens:[...new Set([...activeMenuScenes(changes).map(s=>s.id),...(stadiumSceneActive(changes)?['08']:[]),...(preMatchSceneActive(changes)?['07']:[]),...(announcementSceneActive(changes)?['09']:[]),...(handicapSceneActive(changes)?['06']:[])])],rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
 }

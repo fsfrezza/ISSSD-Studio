@@ -44,6 +44,8 @@ export const DELUXE_MODULES=Object.freeze({
  rules:def('Regras e árbitro','rules',screen('rules','menuTexts.rules-native')),
  training:def('Treinos','training',['screenDesigns.training-mode','screenDesigns.training-practice','menuTexts.training-native','trainingHud','preMatchLabels.trainingStart','preMatchLabels.challengeStart']),
  'league-table-screen':def('Liga · tabelas','leaguetable',['leagueVisual']),
+ 'competition-menu':def('Competições · consulta','compmenu',['competitionVisuals.menu']),
+ 'competition-defeat':def('Competições · derrota','compdefeat',['competitionVisuals.defeat']),
  'cup-bracket-screen':def('Copa · eliminatórias','cupbracket',['cupBracketVisual']),
  'cup-group-screen':def('Copa · fase de grupos','cupgroup',['cupGroupVisual']),
  championship:def('Copa do Mundo','campeonato',['championshipPots'],true),

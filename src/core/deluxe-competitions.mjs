@@ -1,3 +1,4 @@
+import {validateCompetitionPresentation} from './deluxe-competition-presentation.mjs';
 import {validateCupBracketVisual} from './deluxe-cup-bracket-visual.mjs';
 import {validateLeagueVisual} from './deluxe-league-visual.mjs';
 import {validateCupGroupVisual} from './deluxe-cup-group-visual.mjs';
@@ -45,6 +46,7 @@ export function validateCompetitionSettings(changes){
  validateChampionshipPots(changes);
  validateCupGroupVisual(changes.cupGroupVisual);
  validateCupBracketVisual(changes.cupBracketVisual);
+ validateCompetitionPresentation(changes.competitionVisuals);
  validateLeagueVisual(changes.leagueVisual);
  const m=changes.megaCup;
  if(m!==undefined&&(!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).length!==3||!['single-round','double-round'].includes(m.format)||m.order!=='random'||m.secretFinal!==false))throw Error('Liga Mundial: formato de competição inválido.');
