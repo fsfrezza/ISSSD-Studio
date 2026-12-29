@@ -415,3 +415,33 @@ a coexistência com o hook de elegibilidade da Liga Mundial (antiga
 Megacopa), e testes de regressão/navegação visual. Não remover o aviso de
 pendência enquanto esses pontos não forem tratados. A troca de nomes
 mantém chaves, escopos e extensões antigas para compatibilidade.
+
+### Integração das competições no fluxo normal (29/12/2026)
+
+Esta atualização substitui o aviso de pendência da etapa anterior.
+Os quatro potes e o formato da Liga Mundial continuam sendo os únicos
+parâmetros de composição das duas competições. O Editor não cria telas
+intermediárias na ROM. A geração normal aplica o runtime da Copa quando
+os potes estiverem definidos; a opção de diagnóstico
+`enableChampionshipRuntime:false` preserva o fluxo antigo para comparação.
+
+A preparação nativa da senha restaura os IDs do chaveamento em
+$83:F959/$83:F97F. As duas comparações antigas descartavam IDs ampliados
+(como 102). O limite foi atualizado para a quantidade de equipes do
+projeto, assim como as verificações de finalistas em $85:D5AC/$85:D5BB.
+A retomada por bateria usa a área $70:1200 separada da Liga Mundial,
+restaura o índice do grupo e o campo $1658, e chama as rotinas nativas
+CF29/C249 (grupos) ou D756 (eliminatórias) sem refazer os resultados.
+
+Validação por Snes9x, com o projeto de 54 equipes e turno único,
+incluindo relógios acelerados e resultados controlados: 32 equipes
+sorteadas, três rodadas de grupos, 16/8/4/2/1 equipes nas fases
+eliminatórias, vitória na final, eliminação nas oitavas e encerramento
+do modo. A retomada após a primeira rodada e após as oitavas conferiu
+os registros e prosseguiu até a final vencida. A Liga Mundial atingiu
+a rodada 53 com 27 partidas, classificou as 54 equipes e encerrou o
+modo sem partida secreta adicional. A classificação foi comparada com
+o modelo de referência. Não se trata de uma campanha jogada
+manualmente; a compatibilidade em outros emuladores, a verificação
+visual e a retomada em todos os pontos possíveis permanecem
+experimentais. Nenhuma ROM de distribuição é produzida pelo diagnóstico.

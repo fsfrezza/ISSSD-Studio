@@ -57,7 +57,8 @@ def finish_match(e, win=True):
             if e.state()[0]==0 and e.read(0xa8)==period and e.read(ELAPSED) and 1<now<old and 1<match_now<match_old:
                 e.write(CLOCK,1);e.write(MATCH_CLOCK,1)
                 break
-            if e.state()[0]!=0 or e.read(MATCH_CLOCK)<=1:raise RuntimeError('Unexpected clock transition')
+            if e.state()[0]!=0 or e.read(MATCH_CLOCK)<=1:
+                raise RuntimeError('Unexpected clock transition '+str(dict(snapshot(e),period=e.read(0xa8),expected_period=period,clock=e.read(CLOCK),match_clock=e.read(MATCH_CLOCK),elapsed=e.read(ELAPSED),old=old,match_old=match_old)))
             e.press(('a','y','b')[retry%3],120)
         else:raise RuntimeError('Clock never resumed')
         for _ in range(40):
@@ -96,12 +97,21 @@ def resume_from_battery(e):
     assert bytes(C.string_at(e.ram+0xdc00,0x400))==records
     print(json.dumps(dict(action='battery-resume-confirmed',**actual)),flush=True)
 
+def exit_competition(e):
+    for i in range(24):
+        e.press(('a','start','b')[i%3],240)
+        if e.state()==(0,0) and e.read(0x1648)==0 and e.read(0x165a)==0 and e.read(0x1652)==0:
+            print(json.dumps(dict(action='competition-exited',**snapshot(e))),flush=True)
+            return
+    raise RuntimeError('Competition did not exit: '+str(snapshot(e)))
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--core',required=True)
     parser.add_argument('--knockout',type=int,choices=range(5),default=0)
     parser.add_argument('--defeat',action='store_true',help='Verify native elimination in the round of 16 instead of winning')
     parser.add_argument('--resume',action='store_true',help='Reset and load the battery after the first group round')
+    parser.add_argument('--resume-knockout',action='store_true',help='Reset and load the battery after the round of 16')
     args=parser.parse_args()
     rom=sys.stdin.buffer.read()
     if len(rom)!=0x400000:
@@ -151,9 +161,7 @@ def main():
             finish_match(e,win=False)
             assert e.read(0x1648)&0x8000, 'Defeat must set native elimination flag'
             print(json.dumps(dict(action='knockout-defeat',**snapshot(e))),flush=True)
-            for _ in range(12):
-                e.press('a',180)
-                print(json.dumps(dict(action='post-defeat',**snapshot(e))),flush=True)
+            exit_competition(e)
             return
         for n in range(args.knockout):
             assert e.read(0xea0) in ids, 'Invalid knockout opponent: '+str(snapshot(e))
@@ -161,14 +169,14 @@ def main():
             winners=list(C.string_at(e.ram+(0xddc0,0xddc8,0xddcc,0xddce)[n],8>>n))
             assert len(set(winners))==len(winners) and all(x in bracket for x in winners), (n,winners)
             print(json.dumps(dict(action='knockout-result',index=n+1,winners=winners,**snapshot(e))),flush=True)
+            if n==0 and args.resume_knockout:
+                resume_from_battery(e)
             if n+1<args.knockout:
                 next_match(e)
         if args.knockout==4:
             assert e.read(0x1640)==9 and not (e.read(0x1648)&0x8000) and (e.read(0xddce)&255)==player
             print(json.dumps(dict(action='final-won',champion=player,native_final_slot=e.read(0xddce)&255)),flush=True)
-            for _ in range(12):
-                e.press('a',180)
-                print(json.dumps(dict(action='post-final',**snapshot(e))),flush=True)
+            exit_competition(e)
     finally:
         e.close()
 

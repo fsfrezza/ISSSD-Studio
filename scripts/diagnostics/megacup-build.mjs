@@ -14,7 +14,7 @@ const raw=new Uint8Array(fs.readFileSync(basePath));
 const base=raw.length%32768===512?raw.subarray(512):raw;
 const project=JSON.parse(fs.readFileSync(projectPath,'utf8'));
 setMegaCupFormat(project.changes,format);
-const built=await buildDeluxeProject(base,project,{enableChampionshipRuntime:true});
+const built=await buildDeluxeProject(base,project);
 if(!built.megaCupApplied)throw Error('Megacopa não aplicada pelo fluxo do Editor');
 const rom=built.rom,calendar=compileExpandedMegaCupCalendar(project.changes);
 fs.writeFileSync(calendarPath,JSON.stringify({...calendar,romSha256:createHash('sha256').update(rom).digest('hex'),fixtures:[...calendar.fixtures],orders:[...calendar.orders]}));

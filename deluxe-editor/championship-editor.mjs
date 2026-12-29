@@ -3,7 +3,7 @@ export function renderChampionship(root,project,onChange){
  if(!root)return;root.replaceChildren();if(!project)return;
  const changes=project.changes,teams=championshipTeams(changes),pots=changes.championshipPots;
  const make=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
- const hint=make('p','Configuração salva no projeto. O sorteio de 8 grupos de 4 ainda não está implementado na ROM.');hint.className='hint';root.append(hint);
+ const hint=make('p','Ao gerar a ROM, os quatro potes serão usados no sorteio de oito grupos de quatro equipes. Classificam-se duas por grupo para as oitavas. Implementação experimental; retomada pela bateria.');hint.className='hint';root.append(hint);
  if(!pots){
   const start=make('button','Definir quatro potes');start.type='button';start.disabled=teams.length<32;
   start.onclick=()=>{changes.championshipPots=Array.from({length:4},(_,i)=>teams.slice(i*8,i*8+8).map(t=>t.id));onChange();};

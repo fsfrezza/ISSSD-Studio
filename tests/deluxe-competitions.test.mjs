@@ -18,12 +18,12 @@ test('Campeonato module round-trips without overwriting other settings',()=>{
  delete result.changes.championshipPots;assert.deepEqual(result,q);
  const invalid=structuredClone(module);invalid.data.championshipPots[0][0]=invalid.data.championshipPots[0][1];assert.throws(()=>importDeluxeModule(q,'championship',invalid));
 });
-test('configured MegaCup is applied; championship pots remain pending',{skip:!process.env.ISSSD_DELUXE_ROM||!process.env.ISSSD_DELUXE_PROJECT},async()=>{
+test('configured competitions are applied together in the normal project build',{skip:!process.env.ISSSD_DELUXE_ROM||!process.env.ISSSD_DELUXE_PROJECT},async()=>{
  const rom=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM));
  const before=JSON.parse(fs.readFileSync(process.env.ISSSD_DELUXE_PROJECT));const after=structuredClone(before),teams=championshipTeams(after.changes);
  after.changes.championshipPots=Array.from({length:4},(_,i)=>teams.slice(i*8,i*8+8).map(t=>t.id));after.changes.megaCup={...MEGACUP_SINGLE_ROUND};
- const a=await buildDeluxeProject(rom,before),b=await buildDeluxeProject(rom,after);
- assert.notDeepEqual(a.rom,b.rom);assert.equal(b.pendingCompetitions.length,1);assert.equal(b.megaCupApplied,true);assert.match(b.pendingCompetitions[0],/Copa do Mundo/);
+ const a=await buildDeluxeProject(rom,before,{enableChampionshipRuntime:false}),b=await buildDeluxeProject(rom,after);
+ assert.notDeepEqual(a.rom,b.rom);assert.deepEqual(b.pendingCompetitions,[]);assert.equal(b.megaCupApplied,true);assert.equal(b.championshipApplied,true);
 });
 
 test('reference draw keeps exactly one team from each pot in each of eight groups',async()=>{

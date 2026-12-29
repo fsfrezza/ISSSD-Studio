@@ -140,7 +140,7 @@ export async function buildDeluxeProject(file,project,options){
   out=applyDeluxeGoalkeeperColors(out,rom,project);
   out=applyDeluxePlayerCloseups(out,rom,project);
   const megaCupApplied=changes.megaCup!==undefined&&!options?.skipMegaCupRuntime;
-  const championshipApplied=changes.championshipPots!==undefined&&options?.enableChampionshipRuntime===true;
+  const championshipApplied=changes.championshipPots!==undefined&&options?.enableChampionshipRuntime!==false;
   const megaCupBatteryAdded=megaCupApplied&&!changes.improvements.includes('password-save');
   const championshipBatteryAdded=championshipApplied&&!changes.improvements.includes('password-save');
   out=applyDeluxeGameplay(out,rom,(megaCupBatteryAdded||championshipBatteryAdded)?[...changes.improvements,'password-save']:changes.improvements);
