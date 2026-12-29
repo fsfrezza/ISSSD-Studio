@@ -25,3 +25,28 @@ test('competition configurations pending runtime preserve exact ROM output',{ski
  const a=await buildDeluxeProject(rom,before),b=await buildDeluxeProject(rom,after);
  assert.deepEqual(a.rom,b.rom);assert.equal(b.pendingCompetitions.length,2);
 });
+
+test('reference draw keeps exactly one team from each pot in each of eight groups',async()=>{
+ const {drawChampionshipGroups}=await import('../src/core/deluxe-competitions.mjs');
+ const p=fixture(),pot=p.changes.championshipPots;
+ for(let seed=1;seed<=20;seed++){
+  let state=seed;const rng=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/2**32);
+  const groups=drawChampionshipGroups(p.changes,rng);
+  assert.equal(groups.length,8);assert.equal(new Set(groups.flat()).size,32);
+  for(const group of groups)group.forEach((id,index)=>assert.ok(pot[index].includes(id)));
+ }
+});
+test('reference MegaCup schedule: 54 regular teams, 53 distinct opponents, no secret team',async()=>{
+ const {createMegaCupRounds}=await import('../src/core/deluxe-competitions.mjs');
+ const structure={teams:Array.from({length:60},(_,i)=>({name:'Team '+i})),groups:Array.from({length:9},(_,i)=>Array.from({length:6},(_,j)=>i*6+j)),secret:[54,55,56,57,58,59]};
+ const changes={structure};
+ for(let seed=1;seed<=10;seed++){
+  let state=seed;const rng=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/2**32);
+  const rounds=createMegaCupRounds(changes,rng),seen=new Set();
+  assert.equal(rounds.length,53);
+  for(const round of rounds){assert.equal(round.length,27);assert.equal(new Set(round.flat()).size,54);
+   for(const [a,b] of round){assert.ok(a!==b&&a<108&&b<108);const key=[a,b].sort((x,y)=>x-y).join(':');assert.ok(!seen.has(key));seen.add(key);}
+  }
+  assert.equal(seen.size,1431);
+ }
+});

@@ -1,3 +1,4 @@
+import {applyExpandedChampionshipEntry} from './deluxe-competition-runtime.mjs';
 import {validateCompetitionSettings,pendingCompetitionSettings} from './deluxe-competitions.mjs';
 import {hudSkinEnabled} from './deluxe-hud-skin.mjs';
 import {applyDeluxeVerticalScoreboard,applyDeluxeSevenSegmentHud} from './deluxe-vertical-scoreboard.mjs';
@@ -165,6 +166,7 @@ export async function buildDeluxeProject(file,project,options){
   const statisticsTableApplied=applyDeluxeStatisticsTable(out,changes,rom,options);
   const verticalScoreboardApplied=applyDeluxeVerticalScoreboard(out,changes,options);
   const digitalHudApplied=applyDeluxeSevenSegmentHud(out,rom,changes,options);
+  const expandedChampionshipEntryApplied=applyExpandedChampionshipEntry(out,rom,changes.structure);
   if(gradeActive||activeMenuScenes(changes).length||stadiumSceneActive(changes)||preMatchSceneActive(changes)||announcementSceneActive(changes)||handicapSceneActive(changes))out=await applyDeluxeGradeScene(out,rom,playerBase,project,options,gradeActive);
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){
@@ -176,5 +178,5 @@ export async function buildDeluxeProject(file,project,options){
   }
   const output=new Uint8Array(header.length+out.length);
   output.set(header);output.set(out,header.length);
-  return {pendingCompetitions:pendingCompetitionSettings(changes),richHudApplied:verticalScoreboardApplied&&digitalHudApplied&&liveClockApplied&&hudSkinEnabled(changes),statisticsHeaderThemed,digitalHudApplied,verticalScoreboardApplied,statisticsTableApplied,liveClockApplied,appliedMenuScreens:[...new Set([...activeMenuScenes(changes).map(s=>s.id),...(stadiumSceneActive(changes)?['08']:[]),...(preMatchSceneActive(changes)?['07']:[]),...(announcementSceneActive(changes)?['09']:[]),...(handicapSceneActive(changes)?['06']:[])])],rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
+  return {expandedChampionshipEntryApplied,pendingCompetitions:pendingCompetitionSettings(changes),richHudApplied:verticalScoreboardApplied&&digitalHudApplied&&liveClockApplied&&hudSkinEnabled(changes),statisticsHeaderThemed,digitalHudApplied,verticalScoreboardApplied,statisticsTableApplied,liveClockApplied,appliedMenuScreens:[...new Set([...activeMenuScenes(changes).map(s=>s.id),...(stadiumSceneActive(changes)?['08']:[]),...(preMatchSceneActive(changes)?['07']:[]),...(announcementSceneActive(changes)?['09']:[]),...(handicapSceneActive(changes)?['06']:[])])],rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
 }

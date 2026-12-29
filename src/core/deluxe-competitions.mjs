@@ -32,5 +32,36 @@ export function validateCompetitionSettings(changes){
  if(m!==undefined&&(!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).length!==3||Object.entries(MEGACUP_SINGLE_ROUND).some(([k,v])=>m[k]!==v)))throw Error('Megacopa: formato de competição inválido.');
 }
 export function pendingCompetitionSettings(changes){
- return [...(changes.championshipPots?['Campeonato (32 equipes e quatro potes)']:[]),...(changes.megaCup?['Megacopa (turno único)']:[])];
+ return [...(changes.championshipPots?['Campeonato (32 equipes e quatro potes)']:[]),...(changes.megaCup?['Megacopa (53 rodadas, sem returno)']:[])];
+}
+
+// Reference algorithms for the future SNES integration. Kept independent of
+// the existing native tournament state until its RAM consumers are migrated.
+function shuffle(values,random){
+ const a=[...values];
+ for(let i=a.length-1;i>0;i--){
+  const r=random();if(!(r>=0&&r<1))throw Error('Sorteio: número aleatório inválido.');
+  const j=Math.floor(r*(i+1));[a[i],a[j]]=[a[j],a[i]];
+ }
+ return a;
+}
+export function drawChampionshipGroups(changes,random=Math.random){
+ const pots=validateChampionshipPots(changes);
+ if(!pots)throw Error('Campeonato: configure os quatro potes.');
+ const rows=pots.map(p=>shuffle(p,random));
+ return Array.from({length:8},(_,i)=>rows.map(p=>p[i]));
+}
+export function createMegaCupRounds(changes,random=Math.random){
+ const slots=championshipTeams(changes).map(t=>t.slot*2);
+ if(slots.length<2||slots.length%2)throw Error('Megacopa: quantidade par de equipes necessária.');
+ // Circle method: one pairing per team per round, all pairs exactly once.
+ // Shuffle team order as well as round order, with a seedable RNG for tests.
+ const ring=shuffle(slots,random),rounds=[];
+ for(let r=0;r<ring.length-1;r++){
+  const matches=Array.from({length:ring.length/2},(_,i)=>{
+   const a=ring[i],b=ring[ring.length-1-i];return (r+i)%2?[b,a]:[a,b];
+  });
+  rounds.push(matches);ring.splice(1,0,ring.pop());
+ }
+ return shuffle(rounds,random);
 }
