@@ -1,4 +1,4 @@
-import {cupGroupVisual,cupGroupColors,cupGroupPalette,cupRgbHex,CUP_GROUP_STYLES,CUP_GROUP_COLOR_NAMES,validateCupGroupVisual} from '../src/core/deluxe-cup-group-visual.mjs';
+import {cupGroupVisual,cupGroupColors,cupGroupPalette,cupRgbHex,CUP_GROUP_STYLES,CUP_GROUP_COLOR_NAMES,validateCupGroupVisual,cupTableLabels,competitionNamePalette} from '../src/core/deluxe-cup-group-visual.mjs';
 import {championshipTeams} from '../src/core/deluxe-competitions.mjs';
 import {splitRom} from '../src/core/deluxe-project.mjs';
 import {nativeMenuGlyphReader} from '../src/core/native-menu-glyphs.mjs';
@@ -54,15 +54,15 @@ export function renderCupGroupPreview(ctx,base,project,{group=0,completed=0,view
  const rows=view==='standings'?sample.records:sample.teams;
  rows.forEach((team,i)=>{
   const y=86+i*24;panel(14,y,108,20);flag(team,22,y+2,24,16);
-  const name=team.name.toUpperCase();ctx.save();ctx.beginPath();ctx.rect(46,y,74,20);ctx.clip();text(name,47,y+10,11,'#ff3150','left');ctx.restore();
+  const name=team.name.toUpperCase();ctx.save();ctx.beginPath();ctx.rect(46,y,74,20);ctx.clip();text(name,47,y+10,11,cupRgbHex(new Map(competitionNamePalette(changes)).get(0xda)),'left');ctx.restore();
   if(team.index===0||team.id===sample.teams[0]?.id)text('1P',130,y+10,10,'#ffff00');
  });
  if(view==='matrix'){
   sample.teams.forEach((t,i)=>{const x=126+i*32;panel(x,62,28,20);flag(t,x+2,64);});
   for(let y=0;y<4;y++)for(let x=0;x<4;x++){const left=126+x*32,top=86+y*24;panel(left,top,28,20,x===y?color(0x7c,colors.accent):color(0x48,colors.panel));text(sample.matrix[y][x],left+14,top+10,14);}
  }else{
-  ['W','L','D','P'].forEach((t,i)=>{panel(150+i*24,62,20,20);text(t,160+i*24,72,12);});
-  sample.records.forEach((r,i)=>[r.w,r.l,r.d,r.p].forEach((n,j)=>{panel(150+j*24,86+i*24,20,20);text(String(n),160+j*24,96+i*24,12);}));
+  Object.values(cupTableLabels(changes)).forEach((t,i)=>{panel(150+i*24,62,20,20);text(t,160+i*24,72,12);});
+  sample.records.forEach((r,i)=>[r.p,r.w,r.d,r.l].forEach((n,j)=>{panel(150+j*24,86+i*24,20,20);text(String(n),160+j*24,96+i*24,12);}));
  }
  if(sample.next){text('PRÓX. JOGO',82,192,11);flag(sample.teams[sample.next[0]],128,184);text('VS',161,192,10);flag(sample.teams[sample.next[1]],170,184);}
 }
@@ -77,22 +77,26 @@ export function renderCupGroupEditor(root,project,file,onChange){
  const inherit=make('input');inherit.type='checkbox';field(controls,'Herdar cores do menu principal',inherit);
  const colorGrid=make('div');colorGrid.className='design-colors';controls.append(colorGrid);
  const inputs={};for(const [k,t]of Object.entries(CUP_GROUP_COLOR_NAMES)){const e=make('input');e.type='color';inputs[k]=field(colorGrid,t,e);}
+ const labels={};for(const [k,caption] of Object.entries({points:'Pontos',wins:'Vitórias',draws:'Empates',losses:'Derrotas'})){const e=make('input');e.type='text';e.maxLength=1;labels[k]=field(controls,'Coluna · '+caption,e);}
  const restore=make('button','Restaurar cores do tema');restore.type='button';controls.append(restore);
  const info=make('p');info.className='hint';controls.append(info);
  const group=select(preview,'Grupo de exemplo',Object.fromEntries(Array.from({length:8},(_,i)=>[i,'Grupo '+String.fromCharCode(65+i)])));
  const stage=select(preview,'Resultados simulados',{'0':'Antes da primeira rodada','1':'Depois da primeira rodada','2':'Depois da segunda rodada','3':'Fim da fase de grupos'});
  const view=select(preview,'Visualização',{matrix:'Confrontos',standings:'Classificação'});
+ view.value='standings';
  const wrap=make('div');wrap.className='preview-wrap';const canvas=make('canvas');canvas.width=256;canvas.height=224;canvas.setAttribute('aria-label','Prévia de composição da tabela da Copa do Mundo');wrap.append(canvas);preview.append(wrap);
  const caption=make('p','Prévia de composição em 256 × 224, com paleta quantizada do SNES e equipes do projeto. A simulação não altera o sorteio nem reproduz todos os sprites e texturas nativos.');caption.className='hint';preview.append(caption);
  function refresh(){
   const v=cupGroupVisual(changes),p=cupGroupColors(changes);style.value=v.style;theme.value=v.theme;inherit.checked=v.inherit;
-  const native=v.style==='original';theme.disabled=native||v.inherit;inherit.disabled=native;restore.disabled=native;
-  for(const[k,e]of Object.entries(inputs)){e.value=p[k];e.disabled=native;}
+  const native=v.style==='original';theme.disabled=native||v.inherit;inherit.disabled=native;restore.disabled=false;
+  for(const[k,e]of Object.entries(inputs)){e.value=p[k];e.disabled=native&&k!=='teamName';}
+  for(const[k,e]of Object.entries(labels))e.value=cupTableLabels(changes)[k];
   info.textContent=changes.championshipPots?(native?'Preserva a disposição nativa, com grupo e confrontos corrigidos.':'Aplica a faixa de título e as cores nas duas visualizações da Copa. Preserva a fonte e as bandeiras nativas.'):'Configure os quatro potes na aba Copa do Mundo para aplicar a composição na ROM.';
  }
  function draw(){try{renderCupGroupPreview(canvas.getContext('2d'),base,project,{group:Number(group.value),completed:Number(stage.value),view:view.value});}catch(e){caption.textContent='Prévia indisponível: '+e.message;}}
  function update(patch){const v={...cupGroupVisual(changes),...patch};validateCupGroupVisual(v);changes.cupGroupVisual=v;refresh();draw();onChange();}
- style.onchange=()=>update({style:style.value});theme.onchange=()=>update({theme:theme.value,colors:{}});inherit.onchange=()=>update({inherit:inherit.checked,colors:{}});restore.onclick=()=>update({colors:{}});
+ style.onchange=()=>update({style:style.value});const nameColor=()=>{const v=cupGroupVisual(changes).colors.teamName;return v?{teamName:v}:{};};theme.onchange=()=>update({theme:theme.value,colors:nameColor()});inherit.onchange=()=>update({inherit:inherit.checked,colors:nameColor()});restore.onclick=()=>update({colors:{}});
  for(const[k,e]of Object.entries(inputs))e.oninput=()=>update({colors:{...cupGroupVisual(changes).colors,[k]:e.value}});
+ for(const[k,e]of Object.entries(labels))e.onchange=()=>{const val=e.value.toUpperCase().trim();if(/^[A-Z]$/.test(val))update({labels:{...cupTableLabels(changes),[k]:val}});else refresh();};
  group.onchange=stage.onchange=view.onchange=draw;refresh();draw();
 }

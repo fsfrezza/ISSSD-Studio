@@ -1,18 +1,25 @@
 // Native group-table style. The four-team matrix and standings remain the
-// original state machine. Only BG palette slots are edited; team OBJ palettes,
-// score/effect colors and other scenes are untouched.
+// original state machine. BG palettes and the name-only OBJ palette entries
+// are edited independently; flag palettes and other scenes are untouched.
 import {DESIGN_PALETTES} from './deluxe-screen-designs.mjs';
 export const CUP_GROUP_STYLES={original:'Original corrigida',textured:'Painéis com textura',clean:'Painéis limpos'};
-export const CUP_GROUP_COLOR_NAMES={background:'Fundo',panel:'Painéis',border:'Bordas',text:'Textos da tabela',accent:'Destaque',shadow:'Sombra dos textos'};
-export const CUP_GROUP_VISUAL_DEFAULT=Object.freeze({style:'original',theme:'estadio',inherit:false,colors:{}});
-export function validateCupGroupVisual(v){
+export const CUP_GROUP_COLOR_NAMES={background:'Fundo',panel:'Painéis',border:'Bordas',text:'Textos da tabela',accent:'Destaque',shadow:'Sombra dos textos',teamName:'Nomes das equipes'};
+export const CUP_GROUP_VISUAL_DEFAULT=Object.freeze({style:'original',theme:'estadio',inherit:false,colors:{},labels:undefined});
+export const CUP_TABLE_LABELS=Object.freeze({points:'P',wins:'V',draws:'E',losses:'D'});
+export const cupTableLabels=c=>({...CUP_TABLE_LABELS,...c.cupGroupVisual?.labels});
+export function validateTableLabels(labels,defaults,max){
+ if(labels===undefined)return;
+ if(!labels||typeof labels!=='object'||Array.isArray(labels)||Object.entries(labels).some(([k,v])=>!Object.hasOwn(defaults,k)||typeof v!=='string'||v.length<1||v.length>max||!/^[A-Z]+$/.test(v)))throw Error('Rótulo de classificação inválido.');
+}
+export function validateCupGroupVisual(v,labels=CUP_TABLE_LABELS,max=1){
  if(v===undefined)return;
  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!Object.hasOwn(CUP_GROUP_VISUAL_DEFAULT,k))||!Object.hasOwn(CUP_GROUP_STYLES,v.style)||!Object.hasOwn(DESIGN_PALETTES,v.theme)||typeof v.inherit!=='boolean'||!v.colors||typeof v.colors!=='object'||Array.isArray(v.colors)||Object.entries(v.colors).some(([k,c])=>!Object.hasOwn(CUP_GROUP_COLOR_NAMES,k)||typeof c!=='string'||!/^#[0-9a-f]{6}$/i.test(c)))throw Error('Copa do Mundo: configuração visual da fase de grupos inválida.');
+ validateTableLabels(v.labels,labels,max);
 }
 export function cupGroupVisual(changes){return {...CUP_GROUP_VISUAL_DEFAULT,...changes.cupGroupVisual,colors:{...changes.cupGroupVisual?.colors}};}
 export function cupGroupColors(changes){
  const v=cupGroupVisual(changes),root=changes.screenDesigns?.['01'],theme=v.inherit?(root?.theme??'estadio'):v.theme;
- return Object.fromEntries(Object.keys(CUP_GROUP_COLOR_NAMES).map(k=>[k,v.colors[k]??(v.inherit?root?.colors?.[k]:null)??DESIGN_PALETTES[theme][k]]));
+ return Object.fromEntries(Object.keys(CUP_GROUP_COLOR_NAMES).map(k=>[k,v.colors[k]??(k==='teamName'?'#ffffff':(v.inherit?root?.colors?.[k]:null)??DESIGN_PALETTES[theme][k])]));
 }
 const components=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
 const rgb555=(r,g,b)=>Math.round(r*31/255)|(Math.round(g*31/255)<<5)|(Math.round(b*31/255)<<10);
@@ -40,8 +47,13 @@ export function cupGroupPalette(changes){
  for(let i=0x7c;i<=0x7f;i++)set(i,p.accent,1-(i-0x7c)*.12);
  return [...entries];
 }
-// Both shadow banks receive the same colors before the fade. Never change
-// OBJ indices 0x80...0xff (flags, team names and native result symbols).
+// OBJ palette 5 is assigned by the native name objects, independently of flags.
+// Preserve contrast between the native letter, outline and drop shadow.
+export function competitionNamePalette(changes){
+ const c=cupGroupColors(changes).teamName;
+ return [[0xd8,shade(c,.75)],[0xd9,shade(c,.32)],[0xda,shade(c,1)],[0xdb,shade(c,.20)]];
+}
+// Both palette shadow banks receive the same colors before the fade.
 export function compileCupGroupPalette(changes){
  return compileCupPaletteWords(cupGroupPalette(changes));
 }

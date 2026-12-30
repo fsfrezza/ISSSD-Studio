@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
-import {COMPETITION_PRESENTATIONS,COMPETITION_FADE_HOOK,compileCompetitionMenuFade,competitionPresentationPalette,compileCompetitionPresentation,applyCompetitionPresentations,validateCompetitionPresentation} from '../src/core/deluxe-competition-presentation.mjs';
+import {COMPETITION_PRESENTATIONS,COMPETITION_FADE_HOOK,compileCompetitionMenuFade,competitionPresentationPalette,compileCompetitionPresentation,applyCompetitionPresentations,validateCompetitionPresentation,competitionExitLabel,compileCompetitionExitTiles} from '../src/core/deluxe-competition-presentation.mjs';
 import {exportDeluxeModule,importDeluxeModule} from '../src/core/deluxe-module-transfer.mjs';
 import {DELUXE_SCHEMA} from '../src/core/deluxe-project.mjs';
 const menu={style:'clean',theme:'estadio',inherit:false,colors:{background:'#153b30',border:'#ffcc44'}},defeat={style:'clean',theme:'estadio',inherit:false,colors:{background:'#153b30',text:'#ffffff',shadow:'#000000'}},changes={competitionVisuals:{menu,defeat}};
@@ -37,4 +37,12 @@ test('verified source signatures and guarded writes, with no changes in unconfig
   assert.deepEqual([...base.slice(pc(s.call),pc(s.call)+4)],s.before);
   assert.notDeepEqual([...out.slice(pc(s.call),pc(s.call)+4)],s.before);
  }
+});
+
+test('exit label is independently saved and compiled using native three-tile allocation',()=>{
+ assert.equal(competitionExitLabel({}),'SAIR');
+ const c={competitionVisuals:{menu:{...menu,exitLabel:'VOLT'}}};validateCompetitionPresentation(c.competitionVisuals);
+ assert.notDeepEqual(compileCompetitionExitTiles('SAIR'),compileCompetitionExitTiles('VOLT'));
+ assert.equal(compileCompetitionExitTiles('SAIR').length,96);
+ assert.throws(()=>validateCompetitionPresentation({menu:{...menu,exitLabel:'LONGER'}}),/Saída/);
 });

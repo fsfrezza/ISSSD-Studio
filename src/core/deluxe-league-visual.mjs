@@ -1,6 +1,6 @@
 // Optional native league table styles. No changes to the calendar, scores,
 // sprites, player selection, or ranking algorithm.
-import {cupGroupVisual,cupGroupColors,cupGroupPalette,compileCupGroupPalette,validateCupGroupVisual} from './deluxe-cup-group-visual.mjs';
+import {cupGroupVisual,cupGroupColors,cupGroupPalette,compileCupGroupPalette,validateCupGroupVisual,compileCupPaletteWords,competitionNamePalette} from './deluxe-cup-group-visual.mjs';
 import {announcementTallTiles} from './deluxe-match-announcement-layout.mjs';
 export const LEAGUE_TABLE_SCREENS=Object.freeze({fixtures:{call:0x8b940f,title:'JOGOS DA RODADA'},results:{call:0x8b9491,title:'RESULTADOS'},standings:{call:0x8b94e9,title:'CLASSIFICACAO'}});
 export const LEAGUE_FADE_CALL=Object.freeze([0x22,0x70,0x86,0x85]);
@@ -9,7 +9,9 @@ export const leagueVisual=c=>cupGroupVisual(asCup(c));
 export const leagueColors=c=>cupGroupColors(asCup(c));
 export const leaguePalette=c=>cupGroupPalette(asCup(c));
 export const leagueVisualActive=c=>leagueVisual(c).style!=='original';
-export function validateLeagueVisual(v){try{validateCupGroupVisual(v);}catch{throw Error('Liga Mundial: configuração visual da tabela inválida.');}}
+export const LEAGUE_TABLE_LABELS=Object.freeze({wins:'VIT',losses:'DER'});
+export const leagueTableLabels=c=>({...LEAGUE_TABLE_LABELS,...c.leagueVisual?.labels});
+export function validateLeagueVisual(v){try{validateCupGroupVisual(v,LEAGUE_TABLE_LABELS,4);}catch{throw Error('Liga Mundial: configuração visual da tabela inválida.');}}
 const word=n=>[n&255,n>>>8&255],long=n=>[...word(n),n>>>16&255];
 const map=(x,y)=>0x7fe000+2*(32*y+x);
 const tile=(base,c,half)=>0x2000|(c==='0'?0xc0:announcementTallTiles(base,c)[half]);
@@ -23,8 +25,8 @@ export function leagueRoundTiles(base,total){
   return [...Array.from(s,c=>word(tile(base,c,0))).flat(),0,0,...Array.from(s,c=>word(tile(base,c,1))).flat(),0,0];
  }).flat());
 }
-export function compileLeaguePalette(changes){return Uint8Array.from([0x08,0xc2,0x30,0x48,...compileCupGroupPalette(asCup(changes)),0x68,0x28,0x6b]);}
-export function compileLeagueHeader(base,scene,total,roundCpu,paletteCpu){
+export function compileLeaguePalette(changes){return Uint8Array.from([0x08,0xc2,0x30,0x48,...compileCupGroupPalette(asCup(changes)),...compileCupPaletteWords(competitionNamePalette(asCup(changes))),0x68,0x28,0x6b]);}
+export function compileLeagueHeader(base,scene,total,roundCpu,paletteCpu,changes={}){
  if(!Object.hasOwn(LEAGUE_TABLE_SCREENS,scene))throw Error('Liga Mundial: tela visual inválida.');
  if(total<1||total>118||!Number.isInteger(total))throw Error('Liga Mundial: rodadas inválidas.');
  const standings=scene==='standings',code=[0x08,0xc2,0x30,0x48,0xda,0xd8];
@@ -37,7 +39,7 @@ export function compileLeagueHeader(base,scene,total,roundCpu,paletteCpu){
  }
  field('LIGA MUNDIAL',standings?17:8,1,standings?14:16);
  if(standings){
-  field('CLASSIFICACAO',2,2,14);field('VIT',20,4,4);field('DER',26,4,4);
+  field('CLASSIFICACAO',2,2,14);field(leagueTableLabels(changes).wins,20,4,4);field(leagueTableLabels(changes).losses,26,4,4);
  }else field(LEAGUE_TABLE_SCREENS[scene].title,4,6,24);
  const x=2,y=4,w=standings?14:28;
  const digits=String(total).length,template='RODADA '+' '.repeat(digits)+'/'+total;

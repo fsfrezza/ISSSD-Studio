@@ -1,4 +1,4 @@
-import {leagueVisualActive,LEAGUE_TABLE_SCREENS,LEAGUE_FADE_CALL,leagueRoundTiles,compileLeaguePalette,compileLeagueHeader} from './deluxe-league-visual.mjs';
+import {LEAGUE_TABLE_SCREENS,LEAGUE_FADE_CALL,leagueRoundTiles,compileLeaguePalette,compileLeagueHeader} from './deluxe-league-visual.mjs';
 // Experimental native integration for explicitly configured MegaCup.
 // All patches are made on a copy and checked against base.
 import {compileMegaCupSave} from './deluxe-megacup-save.mjs';
@@ -79,12 +79,12 @@ export function stageMegaCupPrototype(input,base,changes){
   const threeDigits=write(Uint8Array.of(0xa8,0x88,0xa9,0x83,0xd9,0x22,0xe4,0x94,0x85,0x6b));
   add(0x8b9eea,[0xa8,0xa9,0x83,0xd9,0x80,0xf6],[0x22,...le24(threeDigits),0x60,0xea]);
  }
- if(leagueVisualActive(changes)){
+ { // The text and name colors also apply to the original composition.
   const visualStart=reserveBank(out,0x1c00);let visualCursor=visualStart;
   const visualWrite=data=>{const at=visualCursor;if(at+data.length>visualStart+0x1c00)throw Error('Liga Mundial: reserva visual excedida.');out.set(data,at);visualCursor+=data.length;return cpu(at);};
   const roundCpu=visualWrite(leagueRoundTiles(base,compiled.rounds)),paletteCpu=visualWrite(compileLeaguePalette(changes));
   for(const [scene,{call}] of Object.entries(LEAGUE_TABLE_SCREENS)){
-   const hook=visualWrite(compileLeagueHeader(base,scene,compiled.rounds,roundCpu,paletteCpu));
+   const hook=visualWrite(compileLeagueHeader(base,scene,compiled.rounds,roundCpu,paletteCpu,changes));
    add(call,LEAGUE_FADE_CALL,[0x22,...le24(hook)]);
   }
  }

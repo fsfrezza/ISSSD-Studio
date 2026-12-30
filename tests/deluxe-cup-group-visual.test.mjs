@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cupGroupColors,cupGroupPalette,validateCupGroupVisual} from '../src/core/deluxe-cup-group-visual.mjs';
+import {cupGroupColors,cupGroupPalette,validateCupGroupVisual,cupTableLabels,competitionNamePalette} from '../src/core/deluxe-cup-group-visual.mjs';
 import {cupGroupSample} from '../deluxe-editor/cup-group-editor.mjs';
 import {exportDeluxeModule,importDeluxeModule} from '../src/core/deluxe-module-transfer.mjs';
 import {DELUXE_SCHEMA} from '../src/core/deluxe-project.mjs';
@@ -46,4 +46,13 @@ test('native project preview draws both table modes with project flag resources'
  const ctx={canvas:{ownerDocument:{createElement:()=>({getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}})})}},fillRect(){rects++;},strokeRect(){},fillText(){},drawImage(){flags++;},save(){},restore(){},beginPath(){},rect(){},clip(){}};
  for(const view of ['matrix','standings'])renderCupGroupPreview(ctx,base,project,{group:7,completed:1,view});
  assert.ok(flags>=14);assert.ok(rects>100);
+});
+
+test('independent name color defaults to white and column labels follow the actual points-first order',()=>{
+ assert.deepEqual(Object.values(cupTableLabels({})),['P','V','E','D']);
+ assert.equal(cupGroupColors({}).teamName,'#ffffff');
+ const settings={...config,colors:{teamName:'#00ff00'},labels:{points:'T',wins:'W',draws:'D',losses:'L'}};
+ validateCupGroupVisual(settings);assert.equal(new Map(competitionNamePalette({cupGroupVisual:settings})).get(0xda),0x03e0);
+ assert.deepEqual(Object.values(cupTableLabels({cupGroupVisual:settings})),['T','W','D','L']);
+ assert.throws(()=>validateCupGroupVisual({...settings,labels:{wins:'WIN'}}),/Rótulo/);
 });

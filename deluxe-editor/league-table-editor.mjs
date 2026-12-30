@@ -1,5 +1,5 @@
-import {leagueVisual,leagueColors,leaguePalette,leagueRoundLabel,validateLeagueVisual} from '../src/core/deluxe-league-visual.mjs';
-import {CUP_GROUP_COLOR_NAMES,cupRgbHex} from '../src/core/deluxe-cup-group-visual.mjs';
+import {leagueVisual,leagueColors,leaguePalette,leagueRoundLabel,validateLeagueVisual,leagueTableLabels} from '../src/core/deluxe-league-visual.mjs';
+import {CUP_GROUP_COLOR_NAMES,cupRgbHex,competitionNamePalette} from '../src/core/deluxe-cup-group-visual.mjs';
 import {championshipTeams,megaCupFormatSummary} from '../src/core/deluxe-competitions.mjs';
 import {compileExpandedMegaCupCalendar,megaCupScheduledMatch} from '../src/core/deluxe-megacup-calendar.mjs';
 import {megaCupStandingsReference} from '../src/core/deluxe-megacup-standings.mjs';
@@ -47,12 +47,12 @@ export function renderLeaguePreview(ctx,base,project,{view='standings',round=1,p
   }
   const a=artwork.get(team.slot);if(a)ctx.drawImage(a,x,y,w,h);
  };
- const teamName=(t,x,y,w,align='left')=>text(t.name.toUpperCase(),x,y,12,'#ff3150',align,w);
+ const teamName=(t,x,y,w,align='left')=>text(t.name.toUpperCase(),x,y,12,cupRgbHex(new Map(competitionNamePalette({cupGroupVisual:project.changes.leagueVisual})).get(0xda)),align,w);
  if(view==='standings'){
-  text(themed?'LIGA MUNDIAL':'WORLD SERIES',192,15,12);
-  box(14,16,116,36);text(themed?'CLASSIFICACAO':'WORLD SERIES 1ST SEASON',72,25,10,textColor,'center',110);
-  text(themed?leagueRoundLabel(round,sample.total):round+' GAME',72,42,11,textColor,'center',112);
-  box(158,30,36,19);box(206,30,36,19);text(themed?'VIT':'WIN',176,40);text(themed?'DER':'LOSE',224,40);
+  text('LIGA MUNDIAL',192,15,12);
+  box(14,16,116,36);text('CLASSIFICACAO',72,25,10,textColor,'center',110);
+  text(leagueRoundLabel(round,sample.total),72,42,11,textColor,'center',112);
+  box(158,30,36,19);box(206,30,36,19);text(leagueTableLabels(project.changes).wins,176,40);text(leagueTableLabels(project.changes).losses,224,40);
   sample.standings.slice(page*6,page*6+6).forEach((s,i)=>{
    const y=55+i*24;box(14,y,116,19);box(158,y,36,19);box(206,y,36,19);
    text(String(s.rank),25,y+10,11,s.selected?'#ffff00':textColor);flag(s.team,32,y+2);teamName(s.team,56,y+10,70);
@@ -60,8 +60,8 @@ export function renderLeaguePreview(ctx,base,project,{view='standings',round=1,p
   });
   if(sample.next){text('PROX. JOGO',82,208,11);flag(sample.next[0],126,200);text('VS',158,208);flag(sample.next[1],166,200);}
  }else{
-  text(themed?'LIGA MUNDIAL':'WORLD SERIES',themed?128:190,16,12);
-  text(themed?leagueRoundLabel(round,sample.total):'WORLD SERIES 1ST SEASON - '+round+' GAME',128,40,11,textColor,'center',220);
+  text('LIGA MUNDIAL',themed?128:190,16,12);
+  text(leagueRoundLabel(round,sample.total),128,40,11,textColor,'center',220);
   text(view==='fixtures'?(themed?'JOGOS DA RODADA':'JOGO DE HOJE'):(themed?'RESULTADOS':'RESULTADO DE HOJE'),128,56,11);
   sample.matches.slice(page*3,page*3+3).forEach((m,i)=>{
    const y=64+i*48;ctx.fillStyle=panel;ctx.fillRect(23,y,210,17);flag(m.a,24,y);flag(m.b,209,y);
@@ -82,6 +82,7 @@ export function renderLeagueTableEditor(root,project,file,onChange){
  const inherit=el('input');inherit.type='checkbox';field(controls,'Herdar cores do menu principal',inherit);
  const colors=el('div');colors.className='design-colors';controls.append(colors);
  const inputs={};for(const [k,t]of Object.entries(CUP_GROUP_COLOR_NAMES)){if(k==='accent')continue;const input=el('input');input.type='color';inputs[k]=field(colors,t,input);}
+ const labels={};for(const [k,caption] of Object.entries({wins:'Vitórias',losses:'Derrotas'})){const e=el('input');e.type='text';e.maxLength=4;labels[k]=field(controls,'Coluna · '+caption,e);}
  const restore=el('button','Restaurar cores do tema');restore.type='button';controls.append(restore);
  const info=el('p');info.className='hint';controls.append(info);
  const view=select(preview,'Visualização',views);view.value='standings';
@@ -93,13 +94,15 @@ export function renderLeagueTableEditor(root,project,file,onChange){
  const caption=el('p','Prévia 256 × 224 com bandeiras do projeto, resultados simulados e cores RGB555. Os nomes e efeitos nativos não são reproduzidos pixel a pixel.');caption.className='hint';preview.append(caption);
  function refresh(){
   const v=leagueVisual(c),p=leagueColors(c),native=v.style==='original';style.value=v.style;theme.value=v.theme;inherit.checked=v.inherit;
-  theme.disabled=native||v.inherit;inherit.disabled=restore.disabled=native;
-  Object.entries(inputs).forEach(([k,e])=>{e.value=p[k];e.disabled=native;});
+  theme.disabled=native||v.inherit;inherit.disabled=native;restore.disabled=false;
+  Object.entries(inputs).forEach(([k,e])=>{e.value=p[k];e.disabled=native&&k!=='teamName';});
+  for(const[k,e]of Object.entries(labels))e.value=leagueTableLabels(c)[k];
   info.textContent=!c.megaCup?'Defina o formato na aba Liga Mundial para aplicar a composição na ROM.':native?'Preserva as três tabelas nativas.':'Aplica o mesmo tema às três telas, com rótulos em português, mantendo a fonte e as bandeiras nativas.';
  }
  function draw(){try{renderLeaguePreview(canvas.getContext('2d'),base,project,{view:view.value,round:Number(round.value||1),page:Number(page.value||0),playerSlot:Number(player.value)});}catch(e){caption.textContent='Prévia indisponível: '+e.message;}}
  function update(patch){const v={...leagueVisual(c),...patch};validateLeagueVisual(v);c.leagueVisual=v;refresh();draw();onChange();}
- style.onchange=()=>update({style:style.value});theme.onchange=()=>update({theme:theme.value,colors:{}});inherit.onchange=()=>update({inherit:inherit.checked,colors:{}});restore.onclick=()=>update({colors:{}});
+ style.onchange=()=>update({style:style.value});const nameColor=()=>{const v=leagueVisual(c).colors.teamName;return v?{teamName:v}:{};};theme.onchange=()=>update({theme:theme.value,colors:nameColor()});inherit.onchange=()=>update({inherit:inherit.checked,colors:nameColor()});restore.onclick=()=>update({colors:{}});
  for(const[k,e]of Object.entries(inputs))e.oninput=()=>update({colors:{...leagueVisual(c).colors,[k]:e.value}});
+ for(const[k,e]of Object.entries(labels))e.onchange=()=>{const val=e.value.toUpperCase().trim();if(/^[A-Z]{1,4}$/.test(val))update({labels:{...leagueTableLabels(c),[k]:val}});else refresh();};
  view.onchange=round.onchange=page.onchange=player.onchange=draw;refresh();draw();
 }

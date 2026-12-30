@@ -15,6 +15,7 @@ function fixture(){
   for(const [a,op] of t.sites)base.set([op,...le16(t.original),...([0xbf,0x7f].includes(op)?[0x8b]:[])],pc(0x850000|a));
  }
  for(const [address,bytes] of [[0x85c049,[0xa9,6,0]],[0x85ca1c,[0xc9,12,0]],[0x85d92e,[0xbf,0x63,0xf5,0x8b]],[0x85d93e,[0xbf,0x69,0xf5,0x8b]],[0x85d95b,[0x64,0x22]],[0x85b73d,[0x22,0x21,0x84,0x85]],[0x85b5b5,[0xa9,1,0,0x22,1,0xc0,0x85,0x20,0xca,0xb5]],[0x85ad5b,[0xa6,0x2c,0xa5,0x26]]])base.set(bytes,pc(address));
+ for(const [a,v] of [[0x85d19e,0x15],[0x85d1bc,0x1d],[0x85d1cb,0x18]])base.set([v,0],pc(a));
  base.set(CUP_HEADER_ORIGINAL,pc(CUP_HEADER_CALL));
  for(const address of [0x85c6a4,0x85c6ca])base.set([0x20,0x62,0xc1,0x98,0x0a],pc(address));
  return base;
@@ -79,7 +80,7 @@ test('group header displays A through H and preserves native routines and unrela
   base[0x3be6a+n*2]=c===' '?0:1+c.charCodeAt(0)-65;
   base[0x3be6b+n*2]=c===' '?0:33+c.charCodeAt(0)-65;
  }
- const code=compileCupGroupHeader(base,entry);assert.ok(code.length<=0x200);
+ const code=compileCupGroupHeader(base,entry);assert.ok(code.length<=0x400);
  memory.set(code,entry);
  const addr=(x,y)=>0x7fe000+2*(y*32+x),read=(x,y)=>memory[addr(x,y)]|memory[addr(x,y)+1]<<8;
  const glyph=(c,half)=>0x2000|(c===' '?0:1+c.charCodeAt(0)-65+half*32);
@@ -94,6 +95,12 @@ test('group header displays A through H and preserves native routines and unrela
    for(let half=0;half<2;half++)for(let i=0;i<13;i++)assert.equal(read(i+2,y+half),glyph(text[i],half));
   }
   assert.equal(read(15,6),0x5555);assert.equal(read(2,10),0x5555);
+ }
+ memory.fill(0x55,0x7fe000,0x7fe800);memory[0x7e1662]=2;
+ memory[addr(19,8)]=0xae;memory[addr(19,8)+1]=0x21;
+ executeHook(memory,entry,{},new Set([0x85c929]));
+ for(const [i,c] of [...'PVED'].entries())for(let h=0;h<2;h++){
+  assert.equal(read(19+i*3,8+h),glyph(' ',h));assert.equal(read(20+i*3,8+h),glyph(c,h));
  }
  memory.fill(0x55,0x7fe000,0x7fe800);memory[0x7e1662]=1;
  executeHook(memory,entry,{},new Set([0x85c929]));
@@ -110,7 +117,7 @@ test('both next-match flag tasks use the local slot of the current four-team gro
 });
 
 test('custom group palette uses only BG colors and replaces the decorative header without touching flags',async()=>{
- const {cupGroupPalette}=await import('../src/core/deluxe-cup-group-visual.mjs');
+ const {cupGroupPalette,competitionNamePalette}=await import('../src/core/deluxe-cup-group-visual.mjs');
  const base=fixture(),memory=new Uint8Array(0x1000000),entry=0xc09600;
  for(const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ '){
   const n=NATIVE_MENU_FONTS.TallMenuText[c];
@@ -125,7 +132,7 @@ test('custom group palette uses only BG colors and replaces the decorative heade
  const r=executeHook(memory,entry,{a:123,x:321,y:456,p:1},new Set([0x85c929]));
  assert.equal(r.r.a,123);assert.equal(r.r.x,321);assert.equal(r.r.y,456);assert.equal(r.r.p,1);
  const read=a=>memory[a]|memory[a+1]<<8;
- const words=new Map(cupGroupPalette(changes));
+ const words=new Map([...cupGroupPalette(changes),...competitionNamePalette(changes)]);
  for(const b of [0x7e2c00,0x7e2e00])for(let i=0;i<256;i++)assert.equal(read(b+i*2),words.get(i)??0x5555);
  assert.equal(read(0x7e0040),0x8112);
  const map=(x,y)=>0x7fe000+2*(32*y+x);

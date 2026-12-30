@@ -2,7 +2,7 @@
 // Use the already loaded native glyph atlas and its BG3 tilemap; no new screen,
 // tiles, state, or classification rules are introduced; optional BG palettes
 // are applied only to the group scene.
-import {compileCupGroupPalette,cupGroupVisualActive} from './deluxe-cup-group-visual.mjs';
+import {compileCupGroupPalette,cupGroupVisualActive,compileCupPaletteWords,competitionNamePalette,cupTableLabels} from './deluxe-cup-group-visual.mjs';
 import {announcementTallTiles} from './deluxe-match-announcement-layout.mjs';
 const word=n=>[n&255,n>>>8&255],long=n=>[...word(n),n>>>16&255];
 export const CUP_HEADER_CALL=0x85c33b;
@@ -39,7 +39,15 @@ export function compileCupGroupHeader(base,codeCpu,changes={}){
   lookupOperands.push(code.length+1);
   code.push(0xbf,0,0,0,0x8f,...long(map(11,8+half)));
  }
- code.push(...compileCupGroupPalette(changes),0xfa,0x68,0x28,0x6b);
+ // The native standings path uses a distinct W header tile; leave the
+ // confrontation grid entirely untouched.
+ const labels=Object.values(cupTableLabels(changes));
+ const heading=[];
+ for(let i=0;i<4;i++)for(let h=0;h<2;h++){
+  for(const [x,c] of [[19+i*3,' '],[20+i*3,labels[i]]])heading.push(0xa9,...word(tile(c,h)),0x8f,...long(map(x,8+h)));
+ }
+ code.push(0xaf,...long(map(19,8)),0xc9,0xae,0x21,0xf0,3,0x82,...word(heading.length),...heading);
+ code.push(...compileCupGroupPalette(changes),...compileCupPaletteWords(competitionNamePalette(changes)),0xfa,0x68,0x28,0x6b);
  for(let half=0;half<2;half++){
   code.splice(lookupOperands[half],3,...long(codeCpu+code.length));
   for(let g=0;g<8;g++)code.push(...word(tile(cupGroupHeading(g).at(-1),half)));
