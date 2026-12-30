@@ -2,7 +2,7 @@
 // authoritative until a state-aware ROM renderer is implemented.
 import {drawRefereeBust} from './deluxe-referee-busts.mjs';
 import {DELUXE_MENU_SECTIONS} from './deluxe-menu-text.mjs';
-import {readDeluxeScenario,scenarioTeamNames,scenarioClock,scenarioDescriptionId,scenarioTextField,SCENARIO_RESTARTS} from './deluxe-scenarios.mjs';
+import {readDeluxeScenario,scenarioTeamNames,scenarioDescriptionId,scenarioTextField,scenarioEventLine,scenarioDisplayHeader} from './deluxe-scenarios.mjs';
 
 export const PRIORITY_IDS=['options','rules','scenarios'];
 // Initial star ratings observed in the original 12-item selection screen.
@@ -11,16 +11,16 @@ const sections=Object.fromEntries(DELUXE_MENU_SECTIONS.map(s=>[s.id,s]));
 const text=(changes,id,key)=>changes.menuTexts?.[id+'-native']?.[key]??sections[id+'-native'].fields.find(f=>f[0]===key)?.[1]??'';
 const safe=(s)=>String(s??'').replace(/\s+/g,' ').trim();
 export function priorityRows(id,c){
- const t=k=>safe(text(c,id,'data_'+k));
+ const t=k=>safe(text(c,id,'data_'+k)),exitLabel=safe(c.screenDesigns?.[id]?.exitLabel??'EXIT');
  if(id==='options')return [
   [t('87dde8'),['1','2','3','4','5'],2],
   [t('87ddf2'),c.improvements?.includes('one-minute')?['1','3','5','7']:['3','5','7'],c.improvements?.includes('one-minute')?2:1],
   [t('87de03'),[t('87de08'),t('87de0e')],1],
-  [t('87de12'),[],0],['EXIT',[],0]];
+  [t('87de12'),[],0],[exitLabel,[],0]];
  const onOff=t('87ddaf').split(/\s+/);return [
   [t('87dd89'),onOff,0],[t('87dd8d'),onOff,0],[t('87dd98'),onOff,0],
   ['PRORROGAÇÃO',[t('87dda0'),t('87dda6')],1],
-  ['ÁRBITRO',['CARLOS','HEINZ','HASEGAWA','ALEATÓRIO'],1],['EXIT',[],0]];
+  ['ÁRBITRO',['CARLOS','HEINZ','HASEGAWA','ALEATÓRIO'],1],[exitLabel,[],0]];
 }
 export function priorityScreenModel(id,project,selected=0,sim={}){
  const c=project?.changes??{},layers=[],footer='A: '+(c.buttonLabels?.confirm??'CONFIRMA')+'    B: '+(c.buttonLabels?.cancel??'CANCELA');
@@ -37,15 +37,16 @@ export function priorityScreenModel(id,project,selected=0,sim={}){
   add('footer',footer,128,211,8);
   return {title,footer,items,rows,values:rows.map((r,i)=>Math.max(0,Math.min(r[1].length-1,sim['row'+i]??r[2]))),selected,layers};
  }
- const items=Array.from({length:12},(_,i)=>String(i+1)).concat('EXIT');selected=Math.max(0,Math.min(12,selected));
- items.slice(0,12).forEach((t,i)=>add('item'+i,t,48+i%3*80,40+Math.floor(i/3)*19,10,{active:i===selected}));add('item12','EXIT',234,16,8,{active:selected===12});
+ const exitLabel=safe(c.screenDesigns?.scenarios?.exitLabel??'EXIT');
+ const items=Array.from({length:12},(_,i)=>String(i+1)).concat(exitLabel);selected=Math.max(0,Math.min(12,selected));
+ items.slice(0,12).forEach((t,i)=>add('item'+i,t,48+i%3*80,40+Math.floor(i/3)*19,10,{active:i===selected}));add('item12',exitLabel,221,16,9,{active:selected===12});
  items.slice(0,12).forEach((_,i)=>add('rating'+i,'★'.repeat(SCENARIO_STARS[i]),70+i%3*80,40+Math.floor(i/3)*19,7));
  const i=selected===12?Math.min(11,sim.lastScenario??0):selected,names=scenarioTeamNames(c.structure);
  const native=sim.base?readDeluxeScenario(sim.base,i):null,edited=sim.scenarioDraft?.index===i?sim.scenarioDraft.value:c.scenarios?.[i],v=edited?{...native,...edited}:native;
  const description=edited?.description??c.menuTexts?.['scenario-native']?.[scenarioDescriptionId(i)]??scenarioTextField(scenarioDescriptionId(i))[1];
- const header=v?[names[v.team1]??'?',v.score1+' – '+v.score2,names[v.team2]??'?'].join('  '):'—';
+ const header=v?scenarioDisplayHeader(v,names):'—';
  add('row0',selected===12?'':header,128,123,11,{singleLine:true});
- add('row1',selected===12?'':v?scenarioClock(v.seconds)+'  ·  '+SCENARIO_RESTARTS[i]:'—',128,137,10,{singleLine:true});
+ add('row1',selected===12?'':v?scenarioEventLine(i,v):'—',128,137,10,{singleLine:true});
  add('description',selected===12?'':safe(description),128,173,9);
  add('footer',footer,128,211,8);
  return {title,footer,items,selected,layers,scenario:v,scenarioIndex:i,stars:SCENARIO_STARS};
@@ -58,27 +59,30 @@ export function drawPriorityDesign(ctx,id,m,d,box,label,drawn){
   const journal=d.layout==='jornal',columns=['quatro-colunas','jornal'].includes(d.layout)?4:3;
   // Integer, tile-aligned geometry keeps borders and rating glyphs reusable
   // across cells, and leaves a dedicated region for the native description.
-  const cw=columns===4?64:80,ch=columns===4?24:16,left=columns===4?0:8;
+  const cw=240/columns,ch=columns===4?24:16,left=8;
   const line=(x,y,w,c=p.border)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,1);};
-  box(8,0,240,28,p.header);
-  put('title',108,13,192,24,{size:journal?19:16,shadow:!journal});
+  box(8,4,240,24,p.header);
+  put('title',101,16,181,22,{size:journal?19:16,shadow:!journal});
   if(journal){line(8,28,240,p.title);line(8,30,240,p.title);}
-  selectedRect(208,4,40,20,m.selected===12);put('item12',228,14,34,16,{singleLine:true});Object.assign(drawn.at(-1),{left:208,top:4,width:40,height:20});
+  selectedRect(192,6,54,20,m.selected===12);put('item12',219,16,48,16,{singleLine:true});Object.assign(drawn.at(-1),{left:192,top:6,width:54,height:20});
   // A five-point, five-pixel bitmap star: no font dependence or resampling.
   const star=(x,y,filled,color)=>{const bits=filled?[4,4,31,14,10]:[4,4,27,10,10];ctx.fillStyle=color;bits.forEach((b,dy)=>{for(let dx=0;dx<5;dx++)if(b&(16>>dx))ctx.fillRect(x+dx,y+dy,1,1);});};
   for(let i=0;i<12;i++){
-   const x=left+i%columns*cw,y=32+Math.floor(i/columns)*ch,w=cw,h=ch;
+   const x=left+i%columns*cw,y=32+Math.floor(i/columns)*ch,w=cw-2,h=ch-2;
    const active=m.selected===i;
    selectedRect(x,y,w,h,active);
-   put('item'+i,x+12,y+h/2,20,h-2,{singleLine:true,size:11});
-   for(let j=0;j<5;j++)star(x+w-42+j*8,y+Math.floor((h-5)/2),j<m.stars[i],j<m.stars[i]?(active?p.selected:p.accent):p.border);
+   put('item'+i,x+(columns===4?10:15),y+h/2,20,h-2,{singleLine:true,size:12});
+   const gap=columns===4?7:8;
+   for(let j=0;j<5;j++)star(x+w-(gap*4+8)+j*gap,y+Math.floor((h-5)/2),j<m.stars[i],j<m.stars[i]?(active?p.selected:p.accent):p.border);
    Object.assign(drawn.at(-1),{left:x,top:y,width:w,height:h});
   }
-  box(8,112,240,96,p.header);
-  put('row0',128,123,230,18,{size:journal?14:12,singleLine:true});
-  put('row1',128,140,230,14,{size:10,singleLine:true});
-  if(journal)line(16,150,224,p.title);
-  put('description',journal?16:128,178,224,50,{size:10,align:journal?'left':'center',shadow:false});
+  const panelY=columns===4?112:104,descriptionY=panelY+38;
+  box(8,panelY,240,206-panelY,p.panel);
+  box(8,panelY,240,38,p.header);
+  put('row0',128,panelY+11,228,18,{size:journal?14:12,singleLine:true});
+  put('row1',128,panelY+28,228,14,{size:10,color:journal?p.text:p.icon,singleLine:true});
+  if(journal)line(16,descriptionY+2,224,p.title);
+  put('description',journal?16:128,(descriptionY+206)/2,224,206-descriptionY-7,{size:10,align:journal?'left':'center',shadow:false});
  }else{
   box(6,5,244,23,p.header);put('title',128,16,238,20);
   const rowH=id==='rules'?24:35;
@@ -94,5 +98,5 @@ export function drawPriorityDesign(ctx,id,m,d,box,label,drawn){
     label({id:'choice'+i+'_'+j,text:value,x:xx+(cell-2)/2,y:referee?yy+hh-8:yy+hh/2,size:referee?8:10,align:'center',active:on,singleLine:true},cell-5,hh-2);Object.assign(drawn.at(-1),{left:xx,top:yy,width:cell-2,height:hh,priorityRow:i,priorityChoice:j});});
   });
  }
- put('footer',128,211,244,13);
+ put('footer',128,id==='scenarios'?215:211,244,13);
 }

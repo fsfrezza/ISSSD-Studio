@@ -57,7 +57,7 @@ import {PLUS_STRATEGY_TEXTS,readPlusStrategyText,encodePlusStrategyText} from '.
 import {NATIVE_SCREEN_TEXT_FIELDS,CURSOR_HELP_FIELDS,readStadiums,readNativeField,readCursorHelp,encodeNativeField} from '../src/core/deluxe-native-fields.mjs';
 import {readDeluxeStadiumData} from '../src/core/deluxe-stadium-data.mjs';
 import {encodeCursorText} from '../src/core/cursor-text-codec.mjs';
-import {DELUXE_MENU_SECTIONS,encodeNativeMenuField} from '../src/core/deluxe-menu-text.mjs';
+import {DELUXE_MENU_SECTIONS,menuFieldCapacityLabel,validateMenuTextField,RULES_GRAPHIC_PORTUGUESE,rulesUseGraphicText} from '../src/core/deluxe-menu-text.mjs';
 import {PLUS_MAIN_MENU_IDS,PLUS_MAIN_MENU_ORIGINAL,deluxeMainMenuPreview} from '../src/core/deluxe-main-menu.mjs';
 import {SOUND_SLOTS,originalSound,selectedSound,soundEntry,decodeBrrPreview,galvaoSoundChoices,fb96SoundChoices} from '../src/core/deluxe-sounds.mjs';
 import {GAME_AUDIO_RATE,prepareAudio,encodeBrr,pcmToWav} from '../src/core/audio-conversion.mjs';
@@ -182,7 +182,8 @@ function updateChange(section,key,value,original){
  if(section==='matchStatistics')screenDesigns.draw('match-statistics');
 }
 function textControl(container,{label,value,original,multiline=false,validate,onChange,scope,key}){
- const row=document.createElement('label');row.textContent=label;
+ const row=document.createElement('label'),labelText=()=>typeof label==='function'?label():label;
+ const caption=document.createTextNode(labelText());row.append(caption);
  const input=document.createElement(multiline?'textarea':'input');if(!multiline)input.type='text';
  if(multiline)input.rows=Math.min(10,original.split('\n').length+1);
  input.value=value;
@@ -191,10 +192,11 @@ function textControl(container,{label,value,original,multiline=false,validate,on
  const reset=document.createElement('button');reset.type='button';reset.textContent='Restaurar original';
  reset.onclick=()=>{input.value=original;input.setCustomValidity('');updateField(original);onChange(original);};
  row.append(input,reset);
- const pt=textPt(scope,key);if(typeof pt==='string'){const button=document.createElement('button');button.type='button';button.textContent='Português';button.onclick=()=>{try{validate(pt);input.value=pt;input.setCustomValidity('');updateField(pt);onChange(pt);}catch(e){input.setCustomValidity(e.message);status(e.message);}};row.append(button);}
+ const pt=textPt(scope,key);if(typeof pt==='string'){const button=document.createElement('button');button.type='button';button.textContent='Português';button.onclick=()=>{const value=textPt(scope,key);try{validate(value);input.value=value;input.setCustomValidity('');updateField(value);onChange(value);}catch(e){input.setCustomValidity(e.message);status(e.message);}};row.append(button);}
  container.append(row);
  let invalid=false;try{validate(value);}catch(e){invalid=true;input.setCustomValidity(e.message);}
- updateField=attachTextField(row,container,{label,key,original,value,portuguese:pt,invalid});
+ updateField=attachTextField(row,container,{label:labelText(),key,original,value,portuguese:pt,invalid});
+ row.revalidateText=()=>{caption.nodeValue=labelText();row.textWorkspaceField.label=caption.nodeValue;row.textWorkspaceField.portuguese=textPt(scope,key);let invalid=false;try{validate(input.value);input.setCustomValidity('');}catch(e){invalid=true;input.setCustomValidity(e.message);}updateField(input.value,invalid);};
 }
 const bgrToHex=v=>'#'+[0,5,10].map(shift=>Math.round(((v>>shift)&31)*255/31).toString(16).padStart(2,'0')).join('');
 const hexToBgr=hex=>[1,3,5].reduce((v,at,i)=>v|(Math.round(parseInt(hex.slice(at,at+2),16)*31/255)<<(i*5)),0);
@@ -206,7 +208,7 @@ function renderNative(rom){
   for(const f of section.fields){
    if(section.id==='scenario-native'&&Array.from({length:12},(_,i)=>[scenarioHeaderId(i),scenarioDescriptionId(i)]).flat().includes(f[0]))continue;
    const original=f[1],segments=f[3].pool.segments;
-   textControl(details,{scope:'menuTexts',key:section.id+'/'+f[0],label:(f[3].label??f[0])+' · '+segments.map(s=>f[3].pool.capacity??s.original.length).join('/')+' células',value:project.changes.menuTexts?.[section.id]?.[f[0]]??original,original,multiline:segments.length>1,validate:v=>encodeNativeMenuField(f,v),onChange:v=>{
+   textControl(details,{scope:'menuTexts',key:section.id+'/'+f[0],label:()=> (f[3].label??f[0])+' · '+menuFieldCapacityLabel(section.id,f,project.changes),value:project.changes.menuTexts?.[section.id]?.[f[0]]??original,original,multiline:segments.length>1,validate:v=>validateMenuTextField(section.id,f,v,project.changes),onChange:v=>{
     const menus=project.changes.menuTexts??={},entries=menus[section.id]??={};
     if(v===original)delete entries[f[0]];else entries[f[0]]=v;
     if(!Object.keys(entries).length)delete menus[section.id];
@@ -551,7 +553,7 @@ $('applyPlusGroups').onclick=async()=>{const p=project,current=file,signature=JS
 $('resetStructure').onclick=()=>{preserveNativeTeamAbbreviations(project.changes);delete project.changes.hiddenGroups;delete project.changes.structure;delete project.changes.teamPhotos;delete project.changes.teamVisuals;delete project.changes.groups;delete project.changes.groupLabels;for(const key of Object.keys(project.changes.players??{}))if(Number(key.split(':')[0])>=36)delete project.changes.players[key];for(const key of Object.keys(project.changes.shirtNumberColors??{}))if(Number(key)>=36)delete project.changes.shirtNumberColors[key];$('playerTeam').value=0;render();$('groupStatus').textContent='Estrutura original restaurada. As edições dos 36 elencos nativos foram preservadas.';};
 
 var presetFile,presetCatalog;
-function textPt(scope,key){if(!scope)return undefined;if(presetFile!==file){presetFile=file;presetCatalog=textPresetFields(splitRom(file).rom);}return presetCatalog.find(f=>f.scope===scope&&f.key===key)?.portuguese;}
+function textPt(scope,key){if(!scope)return undefined;if(scope==='menuTexts'&&key.startsWith('rules-native/')&&rulesUseGraphicText(project?.changes))return RULES_GRAPHIC_PORTUGUESE[key.split('/')[1]];if(presetFile!==file){presetFile=file;presetCatalog=textPresetFields(splitRom(file).rom);}return presetCatalog.find(f=>f.scope===scope&&f.key===key)?.portuguese;}
 async function runTextPreset(scope,mode){const p=project,current=file,signature=JSON.stringify(p.changes);try{const next=applyTextPreset(p,splitRom(current).rom,scope,mode);await buildDeluxeProject(current,next);if(project!==p||file!==current||JSON.stringify(p.changes)!==signature){status('O projeto mudou durante a aplicação. Repita a ação.');return;}project=next;render();status(mode==='original'?'Textos originais restaurados na seção inteira.':mode==='portuguese-originals'?'Textos originais traduzidos; personalizações preservadas.':'Português aplicado à seção inteira. Você pode editar cada texto livremente.');}catch(e){status('Nenhum texto foi aplicado: '+e.message);}}
 function addPresetButtons(host,scope){for(const [mode,label]of [['original','Restaurar todos os textos'],['portuguese','Português em todos os textos'],['portuguese-originals','Traduzir apenas originais']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=!project;b.onclick=()=>runTextPreset(scope,mode);host.append(b);}if(host.id==='allTextsActions'||!host.closest?.('[data-panel="texts"]'))installTextFilters(host);}
 function renderTextActions(){for(const scope of ['allTexts','texts','nativeTexts','menuTexts','trainingHud','matchAnnouncements','matchStatistics','cursorHelp','mainMenu','titleTexts']){const host=$(scope+'Actions');host.replaceChildren();addPresetButtons(host,scope);}}
@@ -560,6 +562,7 @@ const tacticsEditor=installTacticsEditor({getProject:()=>project,setProject:next
 const openingEditors=installOpeningEditors({getProject:()=>project,getFile:()=>file,onStatus:status});
 const scenarioEditor=installScenarioEditor({getProject:()=>project,getFile:()=>file,onStatus:status});
 const screenAdjustments=installScreenAdjustments({getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,onStatus:status,onPreviewChange:id=>screenDesigns.draw(Object.keys(MATCH_DESIGN_SCREENS).find(k=>MATCH_DESIGN_SCREENS[k]===id)??id)});
+document.addEventListener('deluxe:rules-layout-change',()=>{for(const row of $('rulesTextFields').querySelectorAll('.text-workspace-row'))row.revalidateText?.();});
 const screenDesigns=installScreenDesigns({getProject:()=>project,getFile:()=>file,onStatus:status,drawNative:(id,mode)=>id==='01'?drawNativeMenu(mode):screenEditors.drawNative(MATCH_DESIGN_SCREENS[id]??'open-game',mode)});
 const screenEditors=installScreenEditors({getProject:()=>project,getFile:()=>file,textControl,addPresetButtons,onStatus:status,updateImprovements,onDesignChange:id=>id?screenDesigns.draw(Object.keys(MATCH_DESIGN_SCREENS).find(k=>MATCH_DESIGN_SCREENS[k]===id)??'02'):(screenDesigns.render(),true)});
 const titleComposer=installTitleComposer({getProject:()=>project,getFile:()=>file,onStatus:status});

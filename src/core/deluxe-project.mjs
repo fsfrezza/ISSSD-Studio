@@ -122,7 +122,7 @@ export async function buildDeluxeProject(file,project,options){
   applyDeluxeGroups(out,rom,changes.groups);
   applyDeluxePlayers(out,playerBase,changes.players);
   applyDeluxeNativeChanges(out,rom,changes);
-  applyDeluxeMenuTexts(out,rom,applyDeluxeScenarios(out,rom,changes));
+  applyDeluxeMenuTexts(out,rom,applyDeluxeScenarios(out,rom,changes),changes);
   applyDeluxeMainMenu(out,rom,changes.mainMenu);
   applyDeluxePrematchLabels(out,rom,changes.preMatchLabels);
   if(screenAdjustmentEnabled(changes,'prematchCursors'))applyDeluxePrematchCursors(out,rom);

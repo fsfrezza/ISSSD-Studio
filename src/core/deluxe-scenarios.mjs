@@ -19,6 +19,8 @@ export function readDeluxeScenario(base,i){
 }
 export function scenarioTeamNames(structure){return structure?.teams.map(t=>t.name)??DELUXE_TEAMS;}
 export function scenarioClock(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+export const scenarioEventLine=(i,v)=>SCENARIO_RESTARTS[i]+' restando '+scenarioClock(v.seconds);
+export const scenarioDisplayHeader=(v,names)=>[names[v.team1]??'?',v.score1+' – '+v.score2,names[v.team2]??'?'].join('  ');
 const name=(s,max)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 .-]/g,'').trim().slice(0,max).trim();
 export function scenarioTexts(i,v,names){
  const score=` ${v.score1}-${v.score2} `,space=28-score.length,fullA=name(names[v.team1],32),fullB=name(names[v.team2],32),half=Math.floor(space/2),a=name(fullA,Math.max(half,space-fullB.length)),b=name(fullB,space-a.length);

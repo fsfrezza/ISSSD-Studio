@@ -1,3 +1,4 @@
+import {screenDesign,isExperimentalScreenLayout} from './deluxe-screen-designs.mjs';
 import {DELUXE_SUBMENU_FIELDS} from './deluxe-submenu-fields.mjs';
 import {SPECIAL_MENU_FIELDS} from './deluxe-special-menu-fields.mjs';
 import {DELUXE_MENU_SECTIONS as BASIC_MENU_SECTIONS,NATIVE_MENU_FONTS} from './deluxe-menu-fields.mjs';
@@ -21,7 +22,42 @@ export function encodeNativeMenuField(field,value){
  });
 }
 
-export function applyDeluxeMenuTexts(out,base,values){
+// The redesigned rules screen is composed as graphics rather than reading
+// the fixed-size native text records. Keep separate limits for each path.
+export const RULES_GRAPHIC_TEXT_LIMIT=24;
+export const RULES_GRAPHIC_TOGGLE_LIMIT=12;
+export const RULES_GRAPHIC_PORTUGUESE=Object.freeze({
+ data_87dd89:'FALTAS',data_87dd8d:'C. AMARELOS',data_87dd98:'IMPEDIMENTOS',
+ data_87dda0:'GOL DE OURO',data_87dda6:'ATÉ O FIM',data_87ddaf:'SIM NÃO'
+});
+export const rulesUseGraphicText=changes=>isExperimentalScreenLayout('rules',screenDesign(changes,'rules').layout);
+const graphicRuleField=(section,field,changes)=>section==='rules-native'&&Object.hasOwn(RULES_GRAPHIC_PORTUGUESE,field[0])&&rulesUseGraphicText(changes);
+export function menuFieldCapacityLabel(section,field,changes){
+ const native=field[3].pool.segments.map(s=>field[3].pool.capacity??s.original.length).join('/')+' células';
+ if(!graphicRuleField(section,field,changes))return native;
+ return field[0]==='data_87ddaf'?'até '+RULES_GRAPHIC_TOGGLE_LIMIT+' caracteres por opção':'até '+RULES_GRAPHIC_TEXT_LIMIT+' caracteres';
+}
+export function validateMenuTextField(section,field,value,changes){
+ if(!graphicRuleField(section,field,changes)){
+  try{return encodeNativeMenuField(field,value);}
+  catch(error){
+   if(section==='rules-native'&&/excede/.test(error.message))throw Error(error.message+' Escolha um layout redesenhado de Regras para usar textos maiores.');
+   throw error;
+  }
+ }
+ if(typeof value!=='string'||/[\r\n\x00-\x1f\x7f]/.test(value))throw Error(field[3].label+': informe um texto em uma linha.');
+ const text=value.trim().replace(/ +/g,' ').normalize('NFC');
+ if(!text)throw Error(field[3].label+': informe um texto.');
+ if(field[0]==='data_87ddaf'){
+  const words=text.split(' ');
+  if(words.length!==2||words.some(word=>[...word].length>RULES_GRAPHIC_TOGGLE_LIMIT))throw Error('Informe duas opções separadas por espaço, com até '+RULES_GRAPHIC_TOGGLE_LIMIT+' caracteres cada.');
+ }else if([...text].length>RULES_GRAPHIC_TEXT_LIMIT)throw Error(field[3].label+': texto excede '+RULES_GRAPHIC_TEXT_LIMIT+' caracteres.');
+ // Native encoding is optional only when an actual graphical rules scene
+ // is compiled. Never spill into adjacent records or truncate project data.
+ try{return encodeNativeMenuField(field,value);}catch{return null;}
+}
+
+export function applyDeluxeMenuTexts(out,base,values,changes){
  if(values===undefined)return out;
  if(!values||typeof values!=='object'||Array.isArray(values))throw Error('Textos de menus: objeto inválido');
  const sections=new Map(DELUXE_MENU_SECTIONS.map(s=>[s.id,s]));
@@ -35,10 +71,10 @@ export function applyDeluxeMenuTexts(out,base,values){
    const field=fields.get(key);
    if(!field)throw Error('Textos de menus: campo desconhecido '+key);
    if(typeof value!=='string')throw Error('Textos de menus: valor deve ser string');
-   const expected=encodeNativeMenuField(field,field[1]),next=encodeNativeMenuField(field,value);
+   const expected=encodeNativeMenuField(field,field[1]),next=validateMenuTextField(id,field,value,changes);
    field[3].pool.segments.forEach((segment,i)=>{
     if(expected[i].some((v,j)=>base[segment.pc+j]!==v))throw Error(section.title+': texto-base divergente');
-    if(value===field[1])return;
+    if(value===field[1]||next===null)return;
     const relocation=field[3].pool.relocation;
     if(relocation){
      const {pc,ref}=relocation,capacity=field[3].pool.capacity;

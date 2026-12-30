@@ -80,6 +80,8 @@ test('real project compiles all priority and existing designs together in 4 MiB'
  const {buildDeluxeProject}=await import('../src/core/deluxe-project.mjs');
  const rom=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM)),p=JSON.parse(fs.readFileSync(process.env.ISSSD_DELUXE_PROJECT));
  for(const id of ['options','rules','scenarios'])writeScreenDesign(p.changes,id,{...screenDesign(p.changes,id),layout:id==='scenarios'?'quatro-colunas':'compacto'});
+ const {RULES_GRAPHIC_PORTUGUESE}=await import('../src/core/deluxe-menu-text.mjs');
+ (p.changes.menuTexts??={})['rules-native']={...RULES_GRAPHIC_PORTUGUESE};
  const result=await buildDeluxeProject(rom,p);
  for(const id of ['options','rules','scenarios'])assert.ok(result.appliedMenuScreens.includes(id));
  assert.equal(result.rom.length,0x400000);
@@ -129,5 +131,61 @@ test('rules draw three distinct referee busts with fixed portrait colors and ret
   assert.ok(frame.count<=384);
   const palette=Array.from({length:16},(_,i)=>frame.palette[i*2]|frame.palette[i*2+1]<<8);
   assert.ok(REFEREE_BUST_COLORS.every(c=>palette.includes(rgb555(c))));
+ }
+});
+
+test('redesigned rules accept complete Portuguese labels with independent native limits',async()=>{
+ const {DELUXE_MENU_SECTIONS,validateMenuTextField,menuFieldCapacityLabel,RULES_GRAPHIC_PORTUGUESE}=await import('../src/core/deluxe-menu-text.mjs');
+ const fields=DELUXE_MENU_SECTIONS.find(s=>s.id==='rules-native').fields,p=fixture();
+ const foul=fields[0];
+ assert.throws(()=>validateMenuTextField('rules-native',foul,'FALTAS',p.changes),/layout redesenhado/);
+ writeScreenDesign(p.changes,'rules',{...screenDesign(p.changes,'rules'),layout:'compacto'});
+ assert.match(menuFieldCapacityLabel('rules-native',foul,p.changes),/24 caracteres/);
+ for(const f of fields)assert.doesNotThrow(()=>validateMenuTextField('rules-native',f,RULES_GRAPHIC_PORTUGUESE[f[0]],p.changes));
+ assert.equal(validateMenuTextField('rules-native',foul,'FALTAS',p.changes),null);
+ assert.throws(()=>validateMenuTextField('rules-native',foul,'X'.repeat(25),p.changes),/24 caracteres/);
+ assert.throws(()=>validateMenuTextField('rules-native',fields.at(-1),'UMA OPÇÃO EXTRA',p.changes),/duas opções/);
+ assert.doesNotThrow(()=>validateMenuTextField('rules-native',fields.at(-1),'ATIVADO DESATIVADO',p.changes));
+ p.changes.menuTexts={'rules-native':{...RULES_GRAPHIC_PORTUGUESE}};
+ const m=designModel('rules',p,0);
+ assert.deepEqual(m.rows.slice(0,4).map(r=>r[0]),['FALTAS','C. AMARELOS','IMPEDIMENTOS','PRORROGAÇÃO']);
+ assert.deepEqual(m.rows[3][1],['GOL DE OURO','ATÉ O FIM']);
+ const imported=importDeluxeModule(fixture(),'rules',JSON.parse(JSON.stringify(exportDeluxeModule(p,'rules'))));
+ assert.deepEqual(imported.changes.menuTexts,p.changes.menuTexts);
+});
+
+test('long graphical rule labels leave native record boundaries intact and Portuguese preset follows layout',{skip:!process.env.ISSSD_DELUXE_ROM},async()=>{
+ const {DELUXE_MENU_SECTIONS,applyDeluxeMenuTexts,encodeNativeMenuField,RULES_GRAPHIC_PORTUGUESE}=await import('../src/core/deluxe-menu-text.mjs');
+ const {applyTextPreset}=await import('../src/core/deluxe-text-presets.mjs');
+ const base=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM)),p=fixture(),fields=DELUXE_MENU_SECTIONS.find(s=>s.id==='rules-native').fields;
+ writeScreenDesign(p.changes,'rules',{...screenDesign(p.changes,'rules'),layout:'compacto'});
+ const next=applyTextPreset(p,base,'rules-native','portuguese'),values=next.changes.menuTexts;
+ assert.deepEqual(values['rules-native'],RULES_GRAPHIC_PORTUGUESE);
+ assert.deepEqual(next.changes.screenDesigns,p.changes.screenDesigns);
+ const out=base.slice();applyDeluxeMenuTexts(out,base,values,next.changes);
+ const expected=base.slice();
+ for(const f of fields){try{const [bytes]=encodeNativeMenuField(f,values['rules-native'][f[0]]);expected.set(bytes,f[3].pool.segments[0].pc);}catch{/* longer rendered-only labels leave the original record intact */}}
+ assert.deepEqual(out,expected);
+ const untouched=base.slice();
+ assert.throws(()=>applyDeluxeMenuTexts(untouched,base,values,{}),/layout redesenhado/);
+ assert.deepEqual(untouched,base);
+});
+
+test('scenario exit text is editable, saved in the module and event precedes the remaining time',()=>{
+ const p=fixture();
+ writeScreenDesign(p.changes,'scenarios',{...screenDesign(p.changes,'scenarios'),layout:'grade',exitLabel:'SAIR'});
+ p.changes.scenarios={2:{team1:0,team2:1,score1:1,score2:2,seconds:114,referee:0,description:'Vença a partida!'}};
+ const m=designModel('scenarios',p,2);
+ assert.equal(m.items[12],'SAIR');assert.equal(m.layers.find(l=>l.id==='item12').text,'SAIR');
+ assert.equal(m.layers.find(l=>l.id==='row1').text,'ESCANTEIO restando 1:54');
+ const result=importDeluxeModule(fixture(),'scenarios',JSON.parse(JSON.stringify(exportDeluxeModule(p,'scenarios'))));
+ assert.equal(result.changes.screenDesigns.scenarios.exitLabel,'SAIR');
+ for(const id of ['options','rules']){writeScreenDesign(p.changes,id,{...screenDesign(p.changes,id),layout:'compacto',exitLabel:'VOLTAR'});assert.equal(designModel(id,p).items.at(-1),'VOLTAR');}
+ assert.throws(()=>writeScreenDesign(p.changes,'scenarios',{...screenDesign(p.changes,'scenarios'),exitLabel:''}),/EXIT/);
+ for(const layout of ['grade','quatro-colunas','jornal']){
+  writeScreenDesign(p.changes,'scenarios',{...screenDesign(p.changes,'scenarios'),layout});
+  const hits=renderDesign(rasterCanvas(),'scenarios',m,effectiveDesign(p.changes,'scenarios'));
+  assert.equal(hits.filter(h=>/^item(?:[0-9]|1[012])$/.test(h.id)).length,13);
+  assert.ok(hits.filter(h=>/^item(?:[0-9]|1[01])$/.test(h.id)).every(h=>h.left>=8&&h.left+h.width<=248&&h.top+h.height<=104));
  }
 });

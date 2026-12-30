@@ -1,5 +1,6 @@
+import {screenDesign} from '../src/core/deluxe-screen-designs.mjs';
 import {splitRom} from '../src/core/deluxe-project.mjs';
-import {readDeluxeScenario,scenarioTeamNames,scenarioTexts,scenarioClock,scenarioDefaultDescription,scenarioDescriptionId,scenarioTextField,validateDeluxeScenario,SCENARIO_RESTARTS,SCENARIO_COUNT,SCENARIO_BASE} from '../src/core/deluxe-scenarios.mjs';
+import {readDeluxeScenario,scenarioTeamNames,scenarioTexts,scenarioClock,scenarioEventLine,scenarioDisplayHeader,scenarioDefaultDescription,scenarioDescriptionId,scenarioTextField,validateDeluxeScenario,SCENARIO_RESTARTS,SCENARIO_COUNT,SCENARIO_BASE} from '../src/core/deluxe-scenarios.mjs';
 export function installScenarioEditor({getProject,getFile,onStatus}){
  const host=document.getElementById('scenarioFields');let index=0;const notify=()=>document.dispatchEvent(new CustomEvent('deluxe:scenario-edit-select',{detail:index}));
  function render(message=''){const p=getProject();host.replaceChildren();if(!p)return;
@@ -22,7 +23,7 @@ export function installScenarioEditor({getProject,getFile,onStatus}){
   const desc=document.createElement('textarea');const descId=scenarioDescriptionId(index),sizes=scenarioTextField(descId)[3].pool.segments.map(s=>s.original.length);desc.rows=6;desc.value=saved?.description??p.changes.menuTexts?.['scenario-native']?.[descId]??scenarioTextField(descId)[2];body.append(field('Descrição (limites por linha: '+sizes.join('/')+')',desc));
   const info=document.createElement('p');info.className='hint';info.textContent='A jogada e a posição da bola são preservadas para manter a lógica original. O objetivo é vencer a partida.';body.append(info);
   function values(){const m=/^(\d):([0-5]\d)$/.exec(clock.value.trim());if(!m)throw Error('Informe o tempo no formato m:ss.');if([g1,g2].some(x=>String(x.value)===''||!Number.isInteger(Number(x.value))||Number(x.value)<0||Number(x.value)>9))throw Error('Placar inválido.');return {team1:Number(a.value),team2:Number(b.value),score1:Number(g1.value),score2:Number(g2.value),seconds:Number(m[1])*60+Number(m[2]),referee:Number(ref.value),description:desc.value};}
-  function refresh(){try{const value=values();preview.textContent=Object.values(scenarioTexts(index,value,names))[0];document.dispatchEvent(new CustomEvent('deluxe:scenario-edit-draft',{detail:{index,value}}));}catch(e){preview.textContent=e.message;}}
+  function refresh(){try{const value=values();preview.textContent=screenDesign(p.changes,'scenarios').layout==='original'?Object.values(scenarioTexts(index,value,names))[0]:scenarioDisplayHeader(value,names)+'\n'+scenarioEventLine(index,value);document.dispatchEvent(new CustomEvent('deluxe:scenario-edit-draft',{detail:{index,value}}));}catch(e){preview.textContent=e.message;}}
   for(const el of [a,b,g1,g2,clock,ref,desc])el.addEventListener('input',()=>{if(el===desc)customDescription=true;clearFeedback();refresh();});
   let customDescription=!!saved;
   for(const el of [a,b,g1,g2])el.addEventListener('change',()=>{if(!customDescription)desc.value=scenarioDefaultDescription(index);clearFeedback();refresh();});

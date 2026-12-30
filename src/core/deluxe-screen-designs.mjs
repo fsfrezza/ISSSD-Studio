@@ -72,7 +72,8 @@ export function validateScreenDesigns(value){
  if(!obj(value))throw Error('Design de telas: objeto inválido.');
  for(const [id,d] of Object.entries(value)){
   const s=Object.hasOwn(DESIGN_SCREENS,id)?DESIGN_SCREENS[id]:Object.hasOwn(RETIRED_DESIGNS,id)?RETIRED_DESIGNS[id]:null;if(!s||!obj(d))throw Error('Design de tela desconhecido: '+id);
-  if(Object.keys(d).some(k=>!Object.hasOwn(DESIGN_DEFAULT,k)&&!(id==='05'&&['identity','gradeComposition','gradeFlagSource'].includes(k))&&!(id==='scoreboard'&&k==='hud')&&!(id==='match-intro'&&k==='introIdentity')))throw Error('Campo de design desconhecido.');
+  if(Object.keys(d).some(k=>!Object.hasOwn(DESIGN_DEFAULT,k)&&!(id==='05'&&['identity','gradeComposition','gradeFlagSource'].includes(k))&&!(id==='scoreboard'&&k==='hud')&&!(id==='match-intro'&&k==='introIdentity')&&!(['options','rules','scenarios'].includes(id)&&k==='exitLabel')))throw Error('Campo de design desconhecido.');
+  if(['options','rules','scenarios'].includes(id)&&d.exitLabel!==undefined&&(typeof d.exitLabel!=='string'||!d.exitLabel.trim()||[...d.exitLabel.trim()].length>12||/[\x00-\x1f\x7f]/.test(d.exitLabel)))throw Error('Texto do botão EXIT: informe de 1 a 12 caracteres.');
   if(id==='scoreboard'&&d.hud!==undefined)validateHudOptions(d.hud);
   if(id==='match-intro'&&d.introIdentity!==undefined&&!['flag','crest'].includes(d.introIdentity))throw Error('Identidade da apresentação inválida.');
   if(id==='05'&&d.gradeFlagSource!==undefined&&!Object.hasOwn(GRADE_FLAG_SOURCES,d.gradeFlagSource))throw Error('Origem das bandeiras inválida.');
