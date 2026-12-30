@@ -49,7 +49,7 @@ test('exit label is independently saved and compiled using native three-tile all
 
 test('password tone and timing settings are independent, guarded, and exported with their own text fields',{skip:!process.env.ISSSD_DELUXE_ROM},()=>{
  const base=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM)),out=new Uint8Array(0x400000).fill(255);out.set(base);
- const c={competitionVisuals:{password:{...menu,colors:{background:'#1a3b30'},passwordTitle:'SENHA'},victory:{...defeat,style:'original',colors:{},hold:'short'},defeat:{...defeat,hold:'long'}},menuTexts:{'results-native':{data_87d75a:'VITORIA!',data_87d73a:'FIM DE JOGO'},'password-native':{data_87edd6:'SENHA'}}};
+ const c={competitionVisuals:{password:{...menu,colors:{background:'#1a3b30'},passwordTitle:'SENHA'},victory:{...defeat,style:'original',colors:{},hold:'short',motion:'fast'},defeat:{...defeat,hold:'long'}},menuTexts:{'results-native':{data_87d75a:'VITORIA!',data_87d73a:'FIM DE JOGO'},'password-native':{data_87edd6:'SENHA'}}};
  validateCompetitionPresentation(c.competitionVisuals);
  assert.equal(competitionPasswordTitle(c),'SENHA');
  assert.throws(()=>validateCompetitionPresentation({password:{...c.competitionVisuals.password,passwordTitle:'A'.repeat(19)}}),/Senha/);
@@ -57,6 +57,8 @@ test('password tone and timing settings are independent, guarded, and exported w
  const pc=a=>((a>>>16)&127)*32768+(a&32767);
  assert.deepEqual([...out.slice(pc(0x8bc205),pc(0x8bc205)+3)],[0xc9,0xe0,1]);
  assert.deepEqual([...out.slice(pc(0x8bc68e),pc(0x8bc68e)+3)],[0xc9,0xc0,0]);
+ assert.deepEqual([...out.slice(pc(0x8bc51e),pc(0x8bc51e)+5)],[0xa9,2,0,0x85,0x50]);
+ assert.throws(()=>validateCompetitionPresentation({victory:{...c.competitionVisuals.victory,motion:'unknown'}}),/Movimento/);
  const p={schema:DELUXE_SCHEMA,version:1,base:{sha256:'test'},changes:{strategyTexts:{},improvements:[],...c}};
  const target=structuredClone(p);delete target.changes.competitionVisuals.victory;delete target.changes.menuTexts['results-native'].data_87d75a;
  assert.deepEqual(importDeluxeModule(target,'competition-victory',exportDeluxeModule(p,'competition-victory')),p);

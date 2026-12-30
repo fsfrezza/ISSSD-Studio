@@ -3,7 +3,7 @@ import sys
 import unittest
 import zlib
 
-from competition_screen_probe import png_rgb
+from competition_screen_probe import png_rgb, FrameAudit
 
 
 class VideoTests(unittest.TestCase):
@@ -21,6 +21,14 @@ class VideoTests(unittest.TestCase):
                 size = struct.unpack('>I', png[33:37])[0]
                 self.assertEqual(png[37:41], b'IDAT')
                 self.assertEqual(zlib.decompress(png[41:41+size]), bytes([0,255,0,0,0,255,0,0,0,255])*2)
+
+    def test_stale_screen_recurrence(self):
+        audit=FrameAudit()
+        a,b=(0x85,0xc37c),(0x85,0xd337)
+        for i,(scene,frame) in enumerate([(a,'a'),(a,'a'),(b,'a'),(b,'b'),(b,'b'),(b,'a'),(a,'a'),(a,'a')]):
+            audit.record(scene,frame,i)
+        self.assertEqual([x['frame'] for x in audit.recurrences],[5])
+        self.assertEqual(len(audit.transitions),2)
 
     def test_invalid_pitch(self):
         with self.assertRaises(ValueError):

@@ -56,19 +56,77 @@ def png_rgb(data, width, height, pitch, fmt):
     return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width,height,8,2,0,0,0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
 
 
+class FrameAudit:
+    """Detect exact recurrence of an outgoing stable frame after an incoming
+    screen has shown a different stable frame. Unknown states and intentional
+    returns to the previous state are not counted as stale screens.
+    """
+    def __init__(self):
+        self.frames = 0
+        self.scene = None
+        self.last = None
+        self.repeat = 0
+        self.stable = set()
+        self.outgoing = set()
+        self.incoming_ready = False
+        self.transitions = []
+        self.recurrences = []
+
+    def record(self, scene, frame, index):
+        self.frames += 1
+        if scene not in SCREENS or SCREENS[scene] == 'transition':
+            return
+        if scene != self.scene:
+            if self.scene is not None:
+                self.transitions.append(dict(frame=index, source=SCREENS[self.scene], target=SCREENS[scene]))
+            self.outgoing, self.stable = self.stable, set()
+            self.scene, self.last, self.repeat = scene, None, 0
+            self.incoming_ready = False
+        if frame is None:
+            return
+        if self.incoming_ready and frame in self.outgoing and frame not in self.stable:
+            self.recurrences.append(dict(frame=index, scene=SCREENS[scene], signature=frame))
+        self.repeat = self.repeat + 1 if frame == self.last else 1
+        self.last = frame
+        if self.repeat >= 2 and frame not in self.outgoing:
+            self.stable.add(frame)
+            self.incoming_ready = True
+
+    def report(self):
+        return dict(frames=self.frames, transitions=self.transitions, recurrentFrames=self.recurrences,
+                    limitation='Exact stable-frame recurrence only; partial stale imagery and unvisited routes are not certified.')
+
+
+
 class Capture:
-    def __init__(self, core, rom, output):
+    def __init__(self, core, rom, output, audit=False):
         self.output = Path(output)
         self.output.mkdir(parents=True, exist_ok=True)
         self.frame = None
         self.records = []
         self.enabled = False
         self.menu_trace = None
+        self.audit = FrameAudit() if audit else None
+        self.audit_error = None
         self.emu = Emulator(core, rom, video_callback=self.video)
 
     def video(self, ptr, w, h, pitch):
         if self.enabled and ptr and w and h and pitch:
             self.frame = (C.string_at(ptr, h*pitch), w, h, pitch)
+        if self.audit is not None and hasattr(self, 'emu'):
+            try:
+                state = self.emu.state()
+                signature = None
+                if state in SCREENS and ptr and w and h:
+                    bpp = 4 if self.emu.pixel_format == 1 else 2
+                    # Ignore pitch padding and all-black fade frames.
+                    raw = C.string_at(ptr, h*pitch)
+                    pixels = raw if pitch == w*bpp else b''.join(raw[y*pitch:y*pitch+w*bpp] for y in range(h))
+                    if pixels.strip(b'\x00'):
+                        signature = hashlib.blake2s(pixels, digest_size=12).hexdigest()
+                self.audit.record(state, signature, self.emu.frame)
+            except Exception as error:
+                self.audit_error = str(error)
         if self.menu_trace is not None and ptr and w and h:
             fmt=self.emu.pixel_format
             v=int.from_bytes(C.string_at(ptr,4 if fmt==1 else 2),sys.byteorder)
@@ -226,6 +284,7 @@ def main():
     parser.add_argument('--league-seed',type=int,choices=range(8))
     parser.add_argument('--check-bracket-menu',action='store_true')
     parser.add_argument('--menu-background',help='Six-digit RGB of clean theme; verify fade during bracket menu test')
+    parser.add_argument('--audit-transitions',action='store_true')
     args = parser.parse_args()
     if args.menu_background is not None and (not args.check_bracket_menu or len(args.menu_background)!=6 or any(c not in '0123456789abcdefABCDEF' for c in args.menu_background)):
         parser.error('--menu-background needs six hexadecimal digits and --check-bracket-menu')
@@ -240,7 +299,7 @@ def main():
         if data.get('romSha256')!=hashlib.sha256(rom).hexdigest():
             parser.error('Calendar does not match ROM stream')
         calendar = Calendar(data)
-    capture = Capture(args.core,rom,args.output)
+    capture = Capture(args.core,rom,args.output,audit=args.audit_transitions)
     try:
         if calendar is not None:
             capture.league(calendar, final=args.mode=='league-final',seed=args.league_seed)
@@ -249,6 +308,10 @@ def main():
     finally:
         capture.emu.close()
         (capture.output/'manifest.json').write_text(json.dumps(capture.records,indent=2)+'\n')
+        if capture.audit is not None:
+            report=capture.audit.report()
+            report['error']=capture.audit_error
+            (capture.output/'transition-audit.json').write_text(json.dumps(report,indent=2)+'\n')
 
 
 if __name__=='__main__':

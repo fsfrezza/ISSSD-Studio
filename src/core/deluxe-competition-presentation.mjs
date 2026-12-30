@@ -19,12 +19,13 @@ export function validateCompetitionPresentation(v){
  if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Apresentações da competição inválidas.');
  for(const [id,config] of Object.entries(v)){
   if(!Object.hasOwn(COMPETITION_PRESENTATIONS,id)||!config)throw Error('Apresentação da competição inválida.');
-  const {exitLabel,hold,passwordTitle,...visual}=config;
+  const {exitLabel,hold,passwordTitle,motion,...visual}=config;
   validateCupGroupVisual(visual,{},1,{});
   if(exitLabel!==undefined&&(id!=='menu'||typeof exitLabel!=='string'||! /^[A-Z]{1,5}$/.test(exitLabel)))throw Error('Saída: informe de 1 a 5 letras.');
   if(passwordTitle!==undefined&&(id!=='password'||typeof passwordTitle!=='string'||! /^[A-Z0-9 !]{1,18}$/.test(passwordTitle)||!passwordTitle.trim()))throw Error('Senha: título inválido (até 18 caracteres).');
   if(hold!==undefined&&(!['defeat','victory'].includes(id)||!['short','original','long'].includes(hold)))throw Error('Duração da apresentação inválida.');
-  if(id==='victory'&&config.style!=='original')throw Error('Celebração: apenas a duração nativa é editável.');
+  if(motion!==undefined&&(id!=='victory'||!['original','fast','rapid'].includes(motion)))throw Error('Movimento da celebração inválido.');
+  if(id==='victory'&&config.style!=='original')throw Error('Celebração: preserve a composição nativa.');
   if(['defeat','password'].includes(id)&&!['original','clean'].includes(config.style))throw Error('Composição indisponível nesta apresentação.');
   if(Object.keys(config.colors).some(k=>!COMPETITION_PRESENTATIONS[id].fields.includes(k)))throw Error('Cor não disponível na apresentação da competição.');
  }
@@ -129,7 +130,15 @@ export function applyCompetitionPresentations(out,base,changes,{championshipAppl
   if([0xc9,...word(original)].some((v,i)=>base[at+i]!==v||out[at+i]!==v))throw Error('Duração da apresentação: assinatura incompatível '+id);
   out.set(word(values[hold]),at+1);timed.push(id);
  }
- if(!active.length)return timed;
+ // $50 is the native forward-scroll step; 2 and 4 divide the original
+ // 128-pixel travel evenly, without changing the destination or task phases.
+ const motion=changes.competitionVisuals?.victory?.motion;
+ if(motion&&motion!=='original'){
+  const at=pc(0x8bc51e),signature=[0xa9,1,0,0x85,0x50];
+  if(signature.some((v,i)=>base[at+i]!==v||out[at+i]!==v))throw Error('Movimento da celebração: assinatura incompatível.');
+  out[at+1]={fast:2,rapid:4}[motion];timed.push('victory');
+ }
+ if(!active.length)return [...new Set(timed)];
  const free=gradeFreeSpans(out,0x400).sort((a,b)=>a.end-a.start-(b.end-b.start));
  const exit=compileCompetitionExitTiles(competitionExitLabel(changes)),slot=free.find(f=>f.end-f.start>=exit.length);
  if(!slot)throw Error('Apresentações: espaço insuficiente para o texto de saída.');

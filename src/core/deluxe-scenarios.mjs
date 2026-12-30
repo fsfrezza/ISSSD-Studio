@@ -43,7 +43,7 @@ export function applyDeluxeScenarios(out,base,changes){
  const names=scenarioTeamNames(changes.structure),menus=structuredClone(changes.menuTexts??{}),section=menus['scenario-native']??={};
  // Existing translated headers may still contain the legacy scenario number.
  // The selection rectangles use a separate native number table; never modify it.
- for(let i=0;i<SCENARIO_COUNT;i++){const id=scenarioHeaderId(i),text=section[id];if(typeof text==='string')section[id]=text.replace(/^\s*N(?:O)?\.\s*\d+\s*/i,'');else if(values!==undefined)section[id]=scenarioTextField(id)[1].replace(/^\s*N(?:O)?\.\s*\d+\s*/i,'');}
+ for(let i=0;i<SCENARIO_COUNT;i++){const id=scenarioHeaderId(i),text=section[id];if(typeof text==='string'&&text!==scenarioTextField(id)[1])section[id]=text.replace(/^\s*N(?:O)?\.\s*\d+\s*/i,'');else if(text===undefined&&values!==undefined)section[id]=scenarioTextField(id)[1].replace(/^\s*N(?:O)?\.\s*\d+\s*/i,'');}
  for(const [key,v]of Object.entries(values??{})){
   const i=Number(key);if(String(i)!==key)throw Error('Índice de cenário inválido');
   Object.assign(section,validateDeluxeScenario(i,v,names));

@@ -61,7 +61,7 @@ test('ROM real: rejeita campos, glifos, tamanhos e paletas inválidos sem modifi
  for(const [key,value]of cases){const project=await createDeluxeProject(input);project.changes[key]=value;await assert.rejects(buildDeluxeProject(input,project));assert.deepEqual(input,snapshot);}
 });
 
-test('ROM real: 139 textos de menus editam somente segmentos nativos e restauram sem resíduos',{skip:!fixture},async()=>{
+test('ROM real: 145 textos de menus editam somente segmentos nativos e restauram sem resíduos',{skip:!fixture},async()=>{
  const {DELUXE_MENU_SECTIONS,encodeNativeMenuField}=await import('../src/core/deluxe-menu-text.mjs');
  const input=new Uint8Array(fs.readFileSync(fixture)),snapshot=input.slice(),base=splitRom(input).rom;
  const project=await createDeluxeProject(input),regions=[];
@@ -106,7 +106,7 @@ test('ROM real: menu principal preserva o fundo compartilhado, prévia OBJ coinc
  }
  assert.notDeepEqual(deluxeMainMenuPreview(base,p.changes.mainMenu,0).pixels,deluxeMainMenuPreview(base,p.changes.mainMenu,1).pixels);
  p.changes.mainMenu={texts:{openGame:PLUS_MAIN_MENU_ORIGINAL.openGame},scale:80};assert.deepEqual((await buildDeluxeProject(input,p)).rom,input);
- for(const value of [{texts:{openGame:'AMISTOSO'},scale:115},{texts:{openGame:'!'}},{texts:{bad:'A'}},{texts:{openGame:''}},{texts:{},scale:NaN},{texts:{},composition:{} }]){
+ for(const value of [{texts:{openGame:'AMISTOSO'},scale:161},{texts:{openGame:'!'}},{texts:{bad:'A'}},{texts:{openGame:''}},{texts:{},scale:NaN},{texts:{},composition:{} }]){
   p.changes.mainMenu=value;await assert.rejects(buildDeluxeProject(input,p));assert.deepEqual(input,snapshot);
  }
 });
