@@ -57,3 +57,13 @@ test('vertical digital HUD uses private BG3 color attributes and preserves trans
  assert.ok(loader.includes(Buffer.from([0x8f,0x1a,0x2c,0x7e])));
  assert.ok(loader.includes(Buffer.from([0x8f,0x1a,0x2e,0x7e])));
 });
+
+test('private HUD refreshes its atlas on native pause return',{skip:!fixture},()=>{
+ const base=fs.readFileSync(fixture),out=new Uint8Array(0x400000).fill(255);out.set(base);
+ const changes={structure:{teams:[{name:'BRASIL'},{name:'SUÉCIA'}]},screenDesigns:{scoreboard:{layout:'vertical',hud:{identity:'flag',clockStyle:'digital'}}}};
+ assert.equal(applyDeluxeSevenSegmentHud(out,base,changes),true);
+ const cpu=at=>out[at+1]|out[at+2]<<8|out[at+3]<<16;
+ const pc=a=>((a>>16)&127)*32768+(a&32767);
+ const resume=pc(cpu(0x336d)),entry=cpu(0x121206);
+ assert.deepEqual([...out.slice(resume,resume+8)],[0x22,0x4a,0xa6,0xa4,0x5c,(entry+4)&255,(entry+4)>>8&255,(entry+4)>>16&255]);
+});

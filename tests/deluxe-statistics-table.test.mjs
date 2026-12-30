@@ -28,7 +28,7 @@ test('statistics bitmap font supports localized data, scales and reserved name s
  const small=compileStatisticsGlyphs(values,80),large=compileStatisticsGlyphs(values,140);
  assert.ok(small&&large&&large.dash);
  assert.equal(small.glyphHeight,8);
- assert.equal(large.glyphHeight,14);
+ assert.equal(large.glyphHeight,12);
  assert.notDeepEqual(small.atlas,large.atlas);
  for(const pair of [...large.labels.flat().filter(Boolean),...large.digits,large.dash]){
   assert.equal(pair.length,2);

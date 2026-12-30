@@ -56,8 +56,8 @@ export const HUD_CLOCK_SKIN={marker:0x1cc,edge:0x1ce};
 export function compileHudClockStrip(changes,{canvasFactory}={}){
  const d=effectiveDesign(changes,'scoreboard'),o=hudOptions(d.hud),bg=o.clockShape==='none'?0:o.backgroundOpacity,r=o.clockShape==='oval'?8:o.clockShape==='rounded'?4:0;
  const inside=(x,y)=>{const xx=Math.min(x,55-x),yy=Math.min(y,23-y);return !r||xx>=r||yy>=r||(xx-r+.5)**2+(yy-r+.5)**2<=r*r;};
- const pixels=(text,w,h,size,offsetX,offsetY)=>hudTiles(hudTextPixels(hudTextMask(text,w,h,size,d.font,canvasFactory),w,h,{bg,data:o.dataOpacity,shadow:d.shadow,inside:(x,y)=>inside(x+offsetX,y+offsetY),offsetX,offsetY}),w,h);
- const phase=[o.normalTimeLabel,o.overtimeLabel].map(t=>pixels(o.phaseVisibility==='show'?t:'',56,8,7,0,0));
+ const pixels=(text,w,h,size,offsetX,offsetY)=>{const pad=w===56?2:w===8&&text?1:0,innerW=w-pad*2,innerH=w===56?h-2:h,mask=hudTextMask(text,innerW,innerH,size,d.font,canvasFactory),padded=new Uint8Array(w*h);for(let y=0;y<innerH;y++)padded.set(mask.subarray(y*innerW,(y+1)*innerW),(y+(h-innerH)/2)*w+pad);return hudTiles(hudTextPixels(padded,w,h,{bg,data:o.dataOpacity,shadow:d.shadow,inside:(x,y)=>inside(x+offsetX,y+offsetY),offsetX,offsetY}),w,h);};
+ const phase=[o.normalTimeLabel,o.overtimeLabel].map(t=>pixels(o.phaseVisibility==='show'?t:'',56,8,6,0,0));
  const periods=['1T','2T'].map(t=>pixels(t,8,16,Math.max(5,Math.min(15,Math.round(8*d.size/100*o.periodFontScale/100))),0,8));
  const edge=pixels('',8,16,8,48,8);
  return {data:Uint8Array.from([...phase.flatMap(x=>[...x]),...periods.flatMap(x=>[...x]),...edge]),phase,periods,edge};

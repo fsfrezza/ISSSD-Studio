@@ -126,7 +126,7 @@ export function applyDeluxeSevenSegmentHud(out,base,changes,options){
  const hook=0x121206,expected=[0x22,0x27,0xb5,0x80];
  if(expected.some((v,i)=>out[hook+i]!==v))throw Error('Placar: carregador numérico incompatível.');
  let slot=-1;
- for(let a=skin&&out.length===0x400000?0x2f0000:0x180000;a+payload.length+256<(skin&&out.length===0x400000?0x380000:0x200000);a+=16)if((a&0x7fff)+payload.length+256<=0x8000&&out.subarray(a,a+payload.length+256).every(v=>v===255)){slot=a;break;}
+ for(let a=skin&&out.length===0x400000?0x2f0000:0x180000;a+payload.length+512<(skin&&out.length===0x400000?0x380000:0x200000);a+=16)if((a&0x7fff)+payload.length+512<=0x8000&&out.subarray(a,a+payload.length+512).every(v=>v===255)){slot=a;break;}
  if(slot<0)throw Error('Placar: reserva de algarismos indisponível.');
  const cpu=0x800000+((slot>>>15)<<16)+0x8000+(slot&0x7fff);
  const themed=d.layout==='vertical'&&['flag','auto'].includes(hudOptions(d.hud).identity);
@@ -144,10 +144,20 @@ export function applyDeluxeSevenSegmentHud(out,base,changes,options){
     0x29,0xfe,0,...Array(skin.nameStride===256?7:6).fill(0x0a),0x18,0x69,...w(teamSource+(skin.nameStride===256?side*128:0)),0xa2,128,0,0xa0,...w(0x5000+(side?HUD_SKIN.name2:HUD_SKIN.name1)*8),0x22,...l(0x808e37));
   }
  }
- const code=[...expected,0x08,0xc2,0x30,0x48,0xda,0x5a,0xa5,0,0x48,...colors,
+ const loader=[0x08,0xc2,0x30,0x48,0xda,0x5a,0xa5,0,0x48,...colors,
   0xa9,cpu>>16,0,0x85,0,0xa9,...w(cpu),0xa2,...w(atlas.length),0xa0,...w(0x5600),0x22,...l(0x808e37),...uploadSkin,
   0x68,0x85,0,0x7a,0xfa,0x68,0x28,0x6b];
- out.set(payload,slot);out.set(code,slot+payload.length);out.set([0x22,...l(cpu+payload.length)],hook);
+ const entryAt=cpu+payload.length,entry=[...expected,...loader];
+ const resume=[0x22,...l(0xa4a64a),0x5c,...l(entryAt+expected.length)];
+ out.set(payload,slot);out.set(entry,slot+payload.length);out.set([0x22,...l(entryAt)],hook);
+ if(skin){
+  // Native pause/replay reloads graphics at $5D00/$5D80. Restore the
+  // private HUD atlas after the native resume setup, not during replay.
+  const at=0x336d,signature=[0x22,...l(0xa4a64a)];
+  if(signature.some((v,i)=>out[at+i]!==v))throw Error('Placar: retorno da pausa incompatível.');
+  out.set(resume,slot+payload.length+entry.length);
+  out.set([0x22,...l(entryAt+entry.length)],at);
+ }
  if(themed){
   for(const at of [0x1212d7,0x1212df,0x121346,0x12134e]){
    if(![0x20,0x24].includes(out[at]))throw Error('Placar: atributo do relógio incompatível em '+at.toString(16));

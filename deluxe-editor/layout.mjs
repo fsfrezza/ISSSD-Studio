@@ -1,4 +1,6 @@
 const pages={
+ 'cup-intro-screen':['Copa do Mundo · abertura','Edite o título e a composição da abertura existente.'],
+ 'league-intro-screen':['Liga Mundial · abertura','Edite o título e a composição da abertura existente.'],
  tactics:['Táticas e formações','Edite posições, funções e Atacar de forma independente para cada equipe.'],
  options:['Opções','Personalize os campos de nível, duração, som e acesso às regras.'],
  rules:['Regras e árbitro','Personalize faltas, cartões, impedimento, prorrogação e arbitragem.'],
@@ -7,7 +9,7 @@ const pages={
  'competition-menu':['Competições · consulta','Personalize o fundo e a borda do menu nativo.'],
  'competition-defeat':['Competições · derrota','Personalize o fundo e as mensagens de encerramento.'],
  'cup-bracket-screen':['Copa · eliminatórias','Personalize o fundo, os painéis e as conexões do chaveamento nativo.'],
- 'cup-group-screen':['Copa · fase de grupos','Personalize as duas visualizações da tabela de grupos existente.'],
+ 'cup-group-screen':['Copa do Mundo · fase de grupos','Personalize as duas visualizações da tabela de grupos existente.'],
  championship:['Copa do Mundo','Defina as 32 equipes e seus quatro potes de sorteio.'],
  megacup:['Liga Mundial','Escolha turno único ou turno e returno.'],
  scenarios:['Cenários','Edite as equipes, placares, tempo e descrição dos 12 desafios.'],
@@ -46,6 +48,7 @@ function selectPage(id){
  if(id==='overview')document.dispatchEvent?.(new CustomEvent('deluxe:overview-open'));
  if(id==='title-screen')document.dispatchEvent?.(new CustomEvent('deluxe:title-screen-open'));
  if(id==='team-selection')document.dispatchEvent?.(new CustomEvent('deluxe:team-selection-open'));
+ if(id==='cup-intro-screen'||id==='league-intro-screen')document.dispatchEvent?.(new CustomEvent('deluxe:competition-intro-open'));
  if(id==='league-table-screen')document.dispatchEvent?.(new CustomEvent('deluxe:league-table-open'));
  if(id==='competition-menu'||id==='competition-defeat')document.dispatchEvent?.(new CustomEvent('deluxe:competition-presentation-open'));
  if(id==='cup-bracket-screen')document.dispatchEvent?.(new CustomEvent('deluxe:cup-bracket-open'));

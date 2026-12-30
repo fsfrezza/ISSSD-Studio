@@ -63,7 +63,7 @@ export function compileStatisticsGlyphs(values,size=140,{font='sans-serif',canva
  };
  const fields=MATCH_STATISTICS_FIELDS.slice(0,7).map(([id,en])=>normalize(values?.[id]??en));
  if(fields.some(t=>t.length>14||[...t].some(c=>c!==' '&&!glyphRows(c))))return null;
- const glyphHeight=Math.min(14,Math.max(7,Math.round(size/10))),glyphWidth=Math.min(6,Math.max(4,Math.round(size/24)));
+ const glyphHeight=Math.min(12,Math.max(7,Math.round(size/10))),glyphWidth=Math.min(6,Math.max(4,Math.round(size/24)));
  function glyph(ch,heading=false){
   const key=(heading?'header:':'')+ch;if(chars.has(key))return chars.get(key);
   if(available.length<2)return null;
@@ -108,11 +108,11 @@ export function themedStatisticsAssets(rendered,base,values,size,header=false,op
  const colors=custom&&options?.palette?[options.palette.panel,options.palette.text,options.palette.shadow]:null,border=colors?hudPaletteMix(options.palette.border,colors):()=>3;
  const tiles=[];
  const tile=fn=>{for(let y=0;y<8;y++){let lo=0,hi=0;for(let x=0;x<8;x++){const v=fn(x,y);lo|=(v&1)<<(7-x);hi|=(v>>1)<<(7-x);}tiles.push(lo,hi);}return BASE+tiles.length/16-1;};
- const fill=tile(()=>1),horizontal=tile((x,y)=>y===7?border(x,y):1),vertical=tile((x,y)=>x===0?border(x,y):1),corner=tile((x,y)=>x===0||y===7?border(x,y):1);
+ const fill=tile(()=>1),horizontal=tile((x,y)=>y===7?border(x,y):1),vertical=tile((x,y)=>x===0?border(x,y):1),corner=horizontal;
  const title='ESTATISTICAS',titleTiles=[];
- for(let i=0;i<8;i++)titleTiles.push(tile((x,y)=>{
-  const pos=i*8+x,k=pos%5,ch=title[Math.floor(pos/5)];
-  return y===7?border(x,y):ch&&k<4&&(GLYPHS[ch][y]&(64>>Math.round(k*4/3)))?2:1;
+ for(let i=0;i<9;i++)titleTiles.push(tile((x,y)=>{
+  const pos=i*8+x,k=pos%6,ch=title[Math.floor(pos/6)];
+  return y===7?border(x,y):ch&&k<5&&(GLYPHS[ch][y]&(64>>k))?2:1;
  }));
  const top=header?1:4,map=new Uint16Array((20-top)*32),put=(x,y,t)=>map[(y-top)*32+x]=0x2c00|t;
  if(header)for(let y=1;y<4;y++){const h=custom?.head;for(let x=3;x<=28;x++)put(x,y,h?.fill??fill);put(3,y,h?.edge??vertical);put(28,y,(h?.edge??vertical)|0x4000);}
@@ -122,7 +122,7 @@ export function themedStatisticsAssets(rendered,base,values,size,header=false,op
   for(const x of [3,8,23])put(x,y,edge?corner:vertical);
   put(28,y,(edge?corner:vertical)|0x4000);
  }
- titleTiles.forEach((t,i)=>put(12+i,4,t));
+ titleTiles.forEach((t,i)=>put(11+i,4,t));
  if(custom){
   if(header&&custom.dash){const dash=custom.head?.dash??custom.dash;put(15,2,dash[0]);put(15,3,dash[1]);}
   custom.labels.forEach((label,i)=>{

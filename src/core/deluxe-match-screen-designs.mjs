@@ -25,10 +25,11 @@ export function matchDesignModel(id,project,selected=0,sim={}){
   // Weak/strong are both selectable native extremes.
   add('row0',s.handicapLabels.weak+' ↔ '+s.handicapLabels.strong,128,165,8);
  }else if(id==='07'){
-  model.title='PRÉ-PARTIDA';model.items=s.config.choices.map(k=>s.labels[k]);add('title',model.title,128,19,15);
+  model.title=sim.halftime?'INTERVALO':'PRÉ-PARTIDA';model.items=s.config.choices.map(k=>s.labels[k]);add('title',model.title,128,19,15);
   add('team1',home,60,43,11);add('team2',away,196,43,11);add('versus','×',128,43,13);
-  if(sim.knockout)model.items=[...model.items.slice(0,10),'CHAVEAMENTO'];
-  const visible=sim.knockout?Array.from({length:11},(_,i)=>i):selected>=10?[selected]:Array.from({length:10},(_,i)=>i);
+  if(sim.halftime)model.items=model.items.slice(0,8);
+  else if(sim.knockout)model.items=[...model.items.slice(0,10),'CHAVEAMENTO'];
+  const visible=sim.halftime?Array.from({length:8},(_,i)=>i):sim.knockout?Array.from({length:11},(_,i)=>i):selected>=10?[selected]:Array.from({length:10},(_,i)=>i);
   visible.forEach((i,k)=>add('item'+i,model.items[i],128,63+k*13,10,{active:i===selected}));
  }else if(id==='08'){
   model.title=v.data_87ca36;model.items=s.config.choiceLabels;
