@@ -73,3 +73,15 @@ test('actual project previews all three views with native identity resources',{s
  for(const view of ['fixtures','results','standings'])renderLeaguePreview(ctx,base,project,{view,round:53,page:8});
  assert.equal(flags,18);
 });
+
+test('custom round label moves the dynamic digits without overwriting the header',()=>{
+ const base=fixture(),m=new Uint8Array(0x1000000),entry=0xc09000,pal=0xc08000,digits=0xc18000,total=53;
+ const c={leagueVisual:{...visual,headings:{title:'LIGA TESTE',round:'JOGO',standings:'TABELA'}}};
+ validateLeagueVisual(c.leagueVisual);assert.throws(()=>validateLeagueVisual({...visual,headings:{round:'EXCEDEU'}}),/inválida/);
+ m.set(compileLeagueHeader(base,'standings',total,digits,pal,c),entry);m.set(compileLeaguePalette(c),pal);m.set(leagueRoundTiles(base,total),digits);
+ m[0x7e0048]=0;m[0x7e0049]=0x32;m[0x7e1652]=42;
+ executeHook(m,entry,{a:0,x:0,y:0,p:0},new Set([0x858670]));
+ const expected=leagueRoundLabel(42,total,c);assert.equal(expected,'JOGO 42/53');
+ const start=2+Math.floor((14-expected.length)/2);
+ for(const [i,ch]of [...expected].entries()){const a=0x7fe000+2*(4*32+start+i);assert.equal(m[a]|m[a+1]<<8,0x2000|(ch===' '?0:ch.charCodeAt(0)));}
+});

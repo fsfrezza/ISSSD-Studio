@@ -1,4 +1,4 @@
-import {cupGroupVisual,cupGroupColors,cupGroupPalette,cupRgbHex,CUP_GROUP_STYLES,CUP_GROUP_COLOR_NAMES,validateCupGroupVisual,cupTableLabels,competitionNamePalette} from '../src/core/deluxe-cup-group-visual.mjs';
+import {cupGroupVisual,cupGroupColors,cupGroupPalette,cupRgbHex,CUP_GROUP_STYLES,CUP_GROUP_COLOR_NAMES,validateCupGroupVisual,cupTableLabels,competitionNamePalette,cupHeadings,CUP_HEADING_LIMITS,normalizeCompetitionHeading} from '../src/core/deluxe-cup-group-visual.mjs';
 import {championshipTeams} from '../src/core/deluxe-competitions.mjs';
 import {splitRom} from '../src/core/deluxe-project.mjs';
 import {nativeMenuGlyphReader} from '../src/core/native-menu-glyphs.mjs';
@@ -27,7 +27,7 @@ export function renderCupGroupPreview(ctx,base,project,{group=0,completed=0,view
  const pal=new Map(themed?cupGroupPalette(changes):[]),color=(idx,fallback)=>pal.has(idx)?cupRgbHex(pal.get(idx)):fallback;
  const sample=cupGroupSample(changes,group,completed),readGlyph=nativeMenuGlyphReader(base);
  ctx.imageSmoothingEnabled=false;ctx.fillStyle=color(0x18,colors.background);ctx.fillRect(0,0,256,224);
- if(v.style!=='clean'){
+ if(v.style==='textured'||v.style==='original'){
   // A neutral pattern conveys the textured palette without embedding game
   // artwork in the editor. The actual ROM wallpaper is retained.
   ctx.fillStyle=color(0x1c,'#1030a4');for(let y=0;y<224;y+=24)for(let x=(y/24%2)*24-24;x<256;x+=48)ctx.fillRect(x,y,24,12);
@@ -47,9 +47,10 @@ export function renderCupGroupPreview(ctx,base,project,{group=0,completed=0,view
   }
   const a=images.get(team.slot);if(a)ctx.drawImage(a,x,y,w,h);else text('—',x+w/2,y+h/2,9);
  };
- if(themed)native('COPA DO MUNDO',72,8);else text('COPA DO MUNDO',8,16,13,'#ffffff','left');
+ const headings=cupHeadings(changes);
+ if(themed)native(headings.title,Math.floor((256-headings.title.length*8)/2),8);else text(headings.title,8,16,13,'#ffffff','left');
  panel(14,46,108,38);
- native(themed?'FASE GRUPOS':'COPA DO MUNDO',themed?24:16,48);
+ const phase=themed?headings.phase:headings.title;native(phase,14+Math.floor((108-phase.length*8)/2),48);
  native('GRUPO '+String.fromCharCode(65+group),40,64);
  const rows=view==='standings'?sample.records:sample.teams;
  rows.forEach((team,i)=>{
@@ -78,6 +79,7 @@ export function renderCupGroupEditor(root,project,file,onChange){
  const colorGrid=make('div');colorGrid.className='design-colors';controls.append(colorGrid);
  const inputs={};for(const [k,t]of Object.entries(CUP_GROUP_COLOR_NAMES)){const e=make('input');e.type='color';inputs[k]=field(colorGrid,t,e);}
  const labels={};for(const [k,caption] of Object.entries({points:'Pontos',wins:'Vitórias',draws:'Empates',losses:'Derrotas'})){const e=make('input');e.type='text';e.maxLength=1;labels[k]=field(controls,'Coluna · '+caption,e);}
+ const headingInputs={};for(const [k,caption]of Object.entries({title:'Título da competição',phase:'Título da fase'})){const e=make('input');e.type='text';e.maxLength=CUP_HEADING_LIMITS[k];headingInputs[k]=field(controls,caption,e);}
  const restore=make('button','Restaurar cores do tema');restore.type='button';controls.append(restore);
  const info=make('p');info.className='hint';controls.append(info);
  const group=select(preview,'Grupo de exemplo',Object.fromEntries(Array.from({length:8},(_,i)=>[i,'Grupo '+String.fromCharCode(65+i)])));
@@ -91,6 +93,7 @@ export function renderCupGroupEditor(root,project,file,onChange){
   const native=v.style==='original';theme.disabled=native||v.inherit;inherit.disabled=native;restore.disabled=false;
   for(const[k,e]of Object.entries(inputs)){e.value=p[k];e.disabled=native&&k!=='teamName';}
   for(const[k,e]of Object.entries(labels))e.value=cupTableLabels(changes)[k];
+  for(const[k,e]of Object.entries(headingInputs)){e.value=cupHeadings(changes)[k];e.disabled=native&&k==='phase';}
   info.textContent=changes.championshipPots?(native?'Preserva a disposição nativa, com grupo e confrontos corrigidos.':'Aplica a faixa de título e as cores nas duas visualizações da Copa. Preserva a fonte e as bandeiras nativas.'):'Configure os quatro potes na aba Copa do Mundo para aplicar a composição na ROM.';
  }
  function draw(){try{renderCupGroupPreview(canvas.getContext('2d'),base,project,{group:Number(group.value),completed:Number(stage.value),view:view.value});}catch(e){caption.textContent='Prévia indisponível: '+e.message;}}
@@ -98,5 +101,6 @@ export function renderCupGroupEditor(root,project,file,onChange){
  style.onchange=()=>update({style:style.value});const nameColor=()=>{const v=cupGroupVisual(changes).colors.teamName;return v?{teamName:v}:{};};theme.onchange=()=>update({theme:theme.value,colors:nameColor()});inherit.onchange=()=>update({inherit:inherit.checked,colors:nameColor()});restore.onclick=()=>update({colors:{}});
  for(const[k,e]of Object.entries(inputs))e.oninput=()=>update({colors:{...cupGroupVisual(changes).colors,[k]:e.value}});
  for(const[k,e]of Object.entries(labels))e.onchange=()=>{const val=e.value.toUpperCase().trim();if(/^[A-Z]$/.test(val))update({labels:{...cupTableLabels(changes),[k]:val}});else refresh();};
+ for(const[k,e]of Object.entries(headingInputs))e.onchange=()=>{const value=normalizeCompetitionHeading(e.value);if(/^[A-Z0-9 ]+$/.test(value)&&value.length<=CUP_HEADING_LIMITS[k])update({headings:{...cupHeadings(changes),[k]:value}});else refresh();};
  group.onchange=stage.onchange=view.onchange=draw;refresh();draw();
 }

@@ -6,7 +6,7 @@ import argparse
 import ctypes as C
 import json
 import sys
-from megacup_probe import Emulator, PREMATCH_SCREEN, ELAPSED, MATCH_CLOCK, CLOCK
+from megacup_probe import Emulator, PREMATCH_SCREEN, ELAPSED, MATCH_CLOCK, CLOCK, native_menu_state, gameplay_button
 
 def snapshot(e):
     return dict(screen=e.state(), player=e.read(0xda0), opponent=e.read(0xea0),
@@ -37,9 +37,9 @@ def finish_match(e, win=True):
         for i in range(45):
             if e.state()[0]==0 and e.read(0xa8)==period and e.read(ELAPSED) and e.read(MATCH_CLOCK)>1:
                 break
-            if e.state()[0]!=0 and e.state() not in (PREMATCH_SCREEN,(0x86,0xc3eb)):
+            if native_menu_state(e.state()) and e.state() not in (PREMATCH_SCREEN,(0x86,0xc3eb)):
                 raise RuntimeError('Unexpected start state '+str(e.state()))
-            e.press('a' if e.state()[0]!=0 else ('y','b','a')[i%3],180)
+            e.press('a' if native_menu_state(e.state()) else gameplay_button(e,i),180)
         else:
             raise RuntimeError('Period did not start')
         if period==1:
@@ -61,13 +61,13 @@ def finish_match(e, win=True):
                 raise RuntimeError('Unexpected clock transition '+str(dict(snapshot(e),period=e.read(0xa8),expected_period=period,clock=e.read(CLOCK),match_clock=e.read(MATCH_CLOCK),elapsed=e.read(ELAPSED),old=old,match_old=match_old)))
             e.press(('a','y','b')[retry%3],120)
         else:raise RuntimeError('Clock never resumed')
-        for _ in range(40):
+        for i in range(100):
             if period==0 and e.state()==PREMATCH_SCREEN:
                 break
-            if period==1 and e.state()[0]!=0 and e.state()!=(0x85,0x86d7):
+            if period==1 and native_menu_state(e.state()) and e.state() not in ((0x85,0x86d7),PREMATCH_SCREEN):
                 break
-            if e.state()[0]==0:
-                e.press('a',120)
+            if not native_menu_state(e.state()):
+                e.press(gameplay_button(e,i),120)
             else:
                 e.frames(60)
         else:

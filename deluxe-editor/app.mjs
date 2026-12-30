@@ -80,7 +80,7 @@ function refreshCompetitionIntro(){for(const [id,host] of [['cup','cupIntroField
 document.addEventListener('deluxe:competition-intro-open',refreshCompetitionIntro);
 function refreshLeagueTable(){renderLeagueTableEditor($('leagueTableFields'),project,file,()=>{fileActions.clearDownload();status('Composição das tabelas da Liga atualizada; salve o projeto.');});}
 document.addEventListener('deluxe:league-table-open',refreshLeagueTable);
-function refreshCompetitionPresentation(){for(const [id,host]of [['menu','competitionMenuFields'],['defeat','competitionDefeatFields']])renderCompetitionPresentationEditor($(host),project,file,id,()=>{fileActions.clearDownload();status('Composição da competição atualizada; salve o projeto.');});}
+function refreshCompetitionPresentation(){for(const [id,host]of [['menu','competitionMenuFields'],['defeat','competitionDefeatFields'],['victory','competitionVictoryFields'],['password','competitionPasswordFields']])renderCompetitionPresentationEditor($(host),project,file,id,()=>{fileActions.clearDownload();for(const row of $('menuTexts').querySelectorAll('.text-workspace-row')){const [section,key]=row.textWorkspaceField.key.split('/');if(['results-native','password-native'].includes(section))row.syncTextValue?.(project.changes.menuTexts?.[section]?.[key]??row.textWorkspaceField.original);}status('Composição da competição atualizada; salve o projeto.');});}
 document.addEventListener('deluxe:competition-presentation-open',refreshCompetitionPresentation);
 function refreshCupBracket(){renderCupBracketEditor($('cupBracketFields'),project,file,()=>{fileActions.clearDownload();status('Composição do chaveamento atualizada; salve o projeto.');});}
 document.addEventListener('deluxe:cup-bracket-open',refreshCupBracket);
@@ -200,6 +200,7 @@ function textControl(container,{label,value,original,multiline=false,validate,on
  container.append(row);
  let invalid=false;try{validate(value);}catch(e){invalid=true;input.setCustomValidity(e.message);}
  updateField=attachTextField(row,container,{label:labelText(),key,original,value,portuguese:pt,invalid});
+ row.syncTextValue=value=>{input.value=value;let invalid=false;try{validate(value);input.setCustomValidity('');}catch(e){invalid=true;input.setCustomValidity(e.message);}updateField(value,invalid);};
  row.revalidateText=()=>{caption.nodeValue=labelText();row.textWorkspaceField.label=caption.nodeValue;row.textWorkspaceField.portuguese=textPt(scope,key);let invalid=false;try{validate(input.value);input.setCustomValidity('');}catch(e){invalid=true;input.setCustomValidity(e.message);}updateField(input.value,invalid);};
 }
 const bgrToHex=v=>'#'+[0,5,10].map(shift=>Math.round(((v>>shift)&31)*255/31).toString(16).padStart(2,'0')).join('');

@@ -1,5 +1,5 @@
-import {leagueVisual,leagueColors,leaguePalette,leagueRoundLabel,validateLeagueVisual,leagueTableLabels} from '../src/core/deluxe-league-visual.mjs';
-import {CUP_GROUP_COLOR_NAMES,cupRgbHex,competitionNamePalette} from '../src/core/deluxe-cup-group-visual.mjs';
+import {leagueVisual,leagueColors,leaguePalette,leagueRoundLabel,validateLeagueVisual,leagueTableLabels,leagueHeadings,LEAGUE_HEADING_LIMITS} from '../src/core/deluxe-league-visual.mjs';
+import {CUP_GROUP_COLOR_NAMES,cupRgbHex,competitionNamePalette,normalizeCompetitionHeading} from '../src/core/deluxe-cup-group-visual.mjs';
 import {championshipTeams,megaCupFormatSummary} from '../src/core/deluxe-competitions.mjs';
 import {compileExpandedMegaCupCalendar,megaCupScheduledMatch} from '../src/core/deluxe-megacup-calendar.mjs';
 import {megaCupStandingsReference} from '../src/core/deluxe-megacup-standings.mjs';
@@ -7,7 +7,7 @@ import {splitRom} from '../src/core/deluxe-project.mjs';
 import {matchHudArtwork} from '../src/core/deluxe-selection-runtime.mjs';
 import {drawIndexedPreview} from '../src/core/deluxe-visual-preview.mjs';
 
-const styles={original:'Original (ROM)',textured:'Painéis com textura',clean:'Painéis limpos'};
+const styles={original:'Original (ROM)',textured:'Painéis com textura',clean:'Painéis limpos',contrast:'Alto contraste'};
 const themes={estadio:'Estádio',transmissao:'Transmissão',arcade:'Arcade',classico:'Clássico',placar:'Placar'};
 const views={fixtures:'Jogos da rodada',results:'Resultados da rodada',standings:'Classificação'};
 const originalColors={background:'#3150cd',panel:'#00286a',border:'#f6ee9c',text:'#eeffff',accent:'#b49d39',shadow:'#293039'};
@@ -36,7 +36,7 @@ export function renderLeaguePreview(ctx,base,project,{view='standings',round=1,p
  const pal=new Map(leaguePalette(project.changes)),color=(i,f)=>pal.has(i)?cupRgbHex(pal.get(i)):f;
  const bg=color(0x18,p.background),panel=color(0x48,p.panel),border=color(0x7b,p.border),textColor=color(1,p.text),shadow=color(3,p.shadow),accent=color(0x7c,p.accent);
  ctx.imageSmoothingEnabled=false;ctx.fillStyle=bg;ctx.fillRect(0,0,256,224);
- if(visual.style!=='clean'){ctx.fillStyle=color(0x1c,'#1839aa');for(let y=0;y<224;y+=32)for(let x=(y/32%2)*32-32;x<256;x+=64)ctx.fillRect(x,y,32,12);}
+ if(visual.style==='original'||visual.style==='textured'){ctx.fillStyle=color(0x1c,'#1839aa');for(let y=0;y<224;y+=32)for(let x=(y/32%2)*32-32;x<256;x+=64)ctx.fillRect(x,y,32,12);}
  const box=(x,y,w,h)=>{ctx.fillStyle=panel;ctx.fillRect(x,y,w,h);ctx.strokeStyle=border;ctx.strokeRect(x+.5,y+.5,w-1,h-1);};
  const text=(s,x,y,size=11,fill=textColor,align='center',width=undefined)=>{
   ctx.font='bold '+size+'px monospace';ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=shadow;ctx.fillText(s,x+1,y+1,...(width===undefined?[]:[width]));ctx.fillStyle=fill;ctx.fillText(s,x,y,...(width===undefined?[]:[width]));
@@ -48,10 +48,11 @@ export function renderLeaguePreview(ctx,base,project,{view='standings',round=1,p
   const a=artwork.get(team.slot);if(a)ctx.drawImage(a,x,y,w,h);
  };
  const teamName=(t,x,y,w,align='left')=>text(t.name.toUpperCase(),x,y,12,cupRgbHex(new Map(competitionNamePalette({cupGroupVisual:project.changes.leagueVisual})).get(0xda)),align,w);
+ const headings=leagueHeadings(project.changes);
  if(view==='standings'){
-  text('LIGA MUNDIAL',192,15,12);
-  box(14,16,116,36);text('CLASSIFICACAO',72,25,10,textColor,'center',110);
-  text(leagueRoundLabel(round,sample.total),72,42,11,textColor,'center',112);
+  text(headings.title,192,15,12);
+  box(14,16,116,36);text(headings.standings,72,25,10,textColor,'center',110);
+  text(leagueRoundLabel(round,sample.total,project.changes),72,42,11,textColor,'center',112);
   box(158,30,36,19);box(206,30,36,19);text(leagueTableLabels(project.changes).wins,176,40);text(leagueTableLabels(project.changes).losses,224,40);
   sample.standings.slice(page*6,page*6+6).forEach((s,i)=>{
    const y=55+i*24;box(14,y,116,19);box(158,y,36,19);box(206,y,36,19);
@@ -60,16 +61,16 @@ export function renderLeaguePreview(ctx,base,project,{view='standings',round=1,p
   });
   if(sample.next){text('PROX. JOGO',82,208,11);flag(sample.next[0],126,200);text('VS',158,208);flag(sample.next[1],166,200);}
  }else{
-  text('LIGA MUNDIAL',themed?128:190,16,12);
-  text(leagueRoundLabel(round,sample.total),128,40,11,textColor,'center',220);
-  text(view==='fixtures'?(themed?'JOGOS DA RODADA':'JOGO DE HOJE'):(themed?'RESULTADOS':'RESULTADO DE HOJE'),128,56,11);
+  text(headings.title,themed?128:190,16,12);
+  text(leagueRoundLabel(round,sample.total,project.changes),128,40,11,textColor,'center',220);
+  text(headings[view],128,56,11,textColor,'center',230);
   sample.matches.slice(page*3,page*3+3).forEach((m,i)=>{
    const y=64+i*48;ctx.fillStyle=panel;ctx.fillRect(23,y,210,17);flag(m.a,24,y);flag(m.b,209,y);
    teamName(m.a,49,y+8,70);text('VS',128,y+8);teamName(m.b,207,y+8,70,'right');
    if(view==='results')text(m.score.join(' - '),128,y+25,14,m.selected?accent:textColor);
   });
  }
- if(page>0)text('◀',10,209,12,'#ffff80');if(page+1<Math.ceil(sample.standings.length/6))text('▶',246,209,12,'#ffff80');
+ if(page>0)text('◀',10,209,12,'#ffff80');if(page+1<Math.ceil(view==='standings'?sample.standings.length/6:sample.matches.length/3))text('▶',246,209,12,'#ffff80');
 }
 export function renderLeagueTableEditor(root,project,file,onChange){
  if(!root)return;root.replaceChildren();if(!project||!file)return;
@@ -83,6 +84,7 @@ export function renderLeagueTableEditor(root,project,file,onChange){
  const colors=el('div');colors.className='design-colors';controls.append(colors);
  const inputs={};for(const [k,t]of Object.entries(CUP_GROUP_COLOR_NAMES)){if(k==='accent')continue;const input=el('input');input.type='color';inputs[k]=field(colors,t,input);}
  const labels={};for(const [k,caption] of Object.entries({wins:'Vitórias',losses:'Derrotas'})){const e=el('input');e.type='text';e.maxLength=4;labels[k]=field(controls,'Coluna · '+caption,e);}
+ const headingInputs={};for(const [k,caption]of Object.entries({title:'Título da competição',standings:'Classificação',fixtures:'Jogos da rodada',results:'Resultados',round:'Rodada'})){const e=el('input');e.type='text';e.maxLength=LEAGUE_HEADING_LIMITS[k];headingInputs[k]=field(controls,caption,e);}
  const restore=el('button','Restaurar cores do tema');restore.type='button';controls.append(restore);
  const info=el('p');info.className='hint';controls.append(info);
  const view=select(preview,'Visualização',views);view.value='standings';
@@ -97,6 +99,7 @@ export function renderLeagueTableEditor(root,project,file,onChange){
   theme.disabled=native||v.inherit;inherit.disabled=native;restore.disabled=false;
   Object.entries(inputs).forEach(([k,e])=>{e.value=p[k];e.disabled=native&&k!=='teamName';});
   for(const[k,e]of Object.entries(labels))e.value=leagueTableLabels(c)[k];
+  for(const[k,e]of Object.entries(headingInputs))e.value=leagueHeadings(c)[k];
   info.textContent=!c.megaCup?'Defina o formato na aba Liga Mundial para aplicar a composição na ROM.':native?'Preserva as três tabelas nativas.':'Aplica o mesmo tema às três telas, com rótulos em português, mantendo a fonte e as bandeiras nativas.';
  }
  function draw(){try{renderLeaguePreview(canvas.getContext('2d'),base,project,{view:view.value,round:Number(round.value||1),page:Number(page.value||0),playerSlot:Number(player.value)});}catch(e){caption.textContent='Prévia indisponível: '+e.message;}}
@@ -104,5 +107,7 @@ export function renderLeagueTableEditor(root,project,file,onChange){
  style.onchange=()=>update({style:style.value});const nameColor=()=>{const v=leagueVisual(c).colors.teamName;return v?{teamName:v}:{};};theme.onchange=()=>update({theme:theme.value,colors:nameColor()});inherit.onchange=()=>update({inherit:inherit.checked,colors:nameColor()});restore.onclick=()=>update({colors:{}});
  for(const[k,e]of Object.entries(inputs))e.oninput=()=>update({colors:{...leagueVisual(c).colors,[k]:e.value}});
  for(const[k,e]of Object.entries(labels))e.onchange=()=>{const val=e.value.toUpperCase().trim();if(/^[A-Z]{1,4}$/.test(val))update({labels:{...leagueTableLabels(c),[k]:val}});else refresh();};
- view.onchange=round.onchange=page.onchange=player.onchange=draw;refresh();draw();
+ for(const[k,e]of Object.entries(headingInputs))e.onchange=()=>{const value=normalizeCompetitionHeading(e.value);if(/^[A-Z0-9 ]+$/.test(value)&&value.length<=LEAGUE_HEADING_LIMITS[k])update({headings:{...leagueHeadings(c),[k]:value}});else refresh();};
+ function updatePages(){const count=Math.ceil(teams/6),previous=Number(page.value);page.replaceChildren();for(let i=0;i<count;i++){const o=el('option',(i+1)+' / '+count);o.value=i;page.append(o);}page.value=String(Math.min(previous,count-1));draw();}
+ view.onchange=updatePages;round.onchange=page.onchange=player.onchange=draw;refresh();draw();
 }

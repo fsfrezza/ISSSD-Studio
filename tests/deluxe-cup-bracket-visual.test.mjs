@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cupBracketPalette,cupBracketColors,validateCupBracketVisual,compileCupBracketFade,CUP_BRACKET_FADE_ORIGINAL} from '../src/core/deluxe-cup-bracket-visual.mjs';
-import {bracketSample} from '../deluxe-editor/cup-bracket-editor.mjs';
+import {bracketSample,bracketStageSample} from '../deluxe-editor/cup-bracket-editor.mjs';
 import {DELUXE_SCHEMA} from '../src/core/deluxe-project.mjs';
 import {exportDeluxeModule,importDeluxeModule} from '../src/core/deluxe-module-transfer.mjs';
 const config={style:'clean',theme:'estadio',inherit:false,colors:{background:'#123456',panel:'#345678',border:'#abcdef'}};
@@ -27,4 +27,10 @@ test('illustrative bracket uses exactly two teams per group and does not mutate 
  const changes={},before=structuredClone(changes),pairs=bracketSample(changes);
  assert.equal(pairs.length,8);assert.equal(new Set(pairs.flat().map(t=>t.id)).size,16);
  assert.deepEqual(changes,before);
+});
+
+test('preview can select all four knockout stages with actual project team identities',()=>{
+ const c={},before=structuredClone(c);
+ for(let stage=0;stage<4;stage++){const pairs=bracketStageSample(c,stage);assert.equal(pairs.length,8>>stage);assert.equal(new Set(pairs.flat().map(t=>t.id)).size,16>>stage);}
+ assert.deepEqual(c,before);
 });
