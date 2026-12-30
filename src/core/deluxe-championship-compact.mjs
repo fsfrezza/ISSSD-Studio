@@ -115,7 +115,7 @@ export function applyChampionshipDiagnostic(input,base,changes,{megaHooks,batter
  out.set(header,headerAt);
  add(CUP_HEADER_CALL,CUP_HEADER_ORIGINAL,[0x22,...le24(headerCpu)]);
  if(cupBracketVisualActive(changes)){
-  const at=free+CUP_BRACKET_WORKSPACE,code=compileCupBracketFade(changes);
+  const at=free+CUP_BRACKET_WORKSPACE,code=compileCupBracketFade(changes,cpu(at));
   if(at+code.length>free+reserveSize||out.subarray(at,at+code.length).some(v=>v!==255))throw Error('Copa do Mundo: reserva visual do chaveamento ocupada.');
   out.set(code,at);add(CUP_BRACKET_FADE_CALL,CUP_BRACKET_FADE_ORIGINAL,[0x22,...le24(cpu(at))]);
  }

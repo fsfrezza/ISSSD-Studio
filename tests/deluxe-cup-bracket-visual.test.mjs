@@ -34,3 +34,21 @@ test('preview can select all four knockout stages with actual project team ident
  for(let stage=0;stage<4;stage++){const pairs=bracketStageSample(c,stage);assert.equal(pairs.length,8>>stage);assert.equal(new Set(pairs.flat().map(t=>t.id)).size,16>>stage);}
  assert.deepEqual(c,before);
 });
+
+test('new bracket geometry changes panel tiles independently of palette, preserves connector slots and module',async()=>{
+ const {cupBracketGeometryTiles,cupBracketVisualActive}=await import('../src/core/deluxe-cup-bracket-visual.mjs');
+ const a={...config,style:'original',geometry:'rounded'},b={...a,geometry:'underline'};
+ validateCupBracketVisual(a);validateCupBracketVisual(b);
+ assert.throws(()=>validateCupBracketVisual({...a,geometry:'bad'}),/inválida/);
+ assert.ok(cupBracketVisualActive({cupBracketVisual:a}));
+ assert.deepEqual(cupBracketPalette({cupBracketVisual:a}),[]);
+ const rounded=cupBracketGeometryTiles('rounded'),underline=cupBracketGeometryTiles('underline');
+ assert.equal(rounded.length,128);assert.equal(underline.length,128);assert.notDeepEqual(rounded,underline);
+ assert.ok(underline.slice(0,64).every(v=>v===0));
+ const code=compileCupBracketFade({cupBracketVisual:a},0xa09c00);
+ assert.deepEqual(code.slice(-128),rounded);
+ assert.deepEqual([...code.slice(-132,-128)],[0x5c,...CUP_BRACKET_FADE_ORIGINAL.slice(1)]);
+ const project={schema:DELUXE_SCHEMA,version:1,base:{sha256:'test'},changes:{strategyTexts:{},improvements:[],cupBracketVisual:a}};
+ const target=structuredClone(project);delete target.changes.cupBracketVisual;
+ assert.deepEqual(importDeluxeModule(target,'cup-bracket-screen',exportDeluxeModule(project,'cup-bracket-screen')),project);
+});

@@ -1,3 +1,4 @@
+import {mountNativePreview} from './native-preview.mjs';
 import {DELUXE_MENU_SECTIONS,validateMenuTextField,menuFieldCapacityLabel} from '../src/core/deluxe-menu-text.mjs';
 import {COMPETITION_PRESENTATIONS,competitionPresentation,competitionPresentationColors,competitionPresentationPalette,validateCompetitionPresentation,competitionExitLabel,competitionExitPixels,competitionPasswordTitle} from '../src/core/deluxe-competition-presentation.mjs';
 import {splitRom} from '../src/core/deluxe-project.mjs';
@@ -61,13 +62,13 @@ export function renderCompetitionPresentationEditor(root,project,file,id,onChang
  const inputs={};for(const k of s.fields){const e=make('input');e.type='color';inputs[k]=field(controls,names[k],e);}
  if(id==='victory'){style.parentElement.hidden=true;theme.parentElement.hidden=true;inherit.parentElement.hidden=true;}
  const hold=['defeat','victory'].includes(id)?select(controls,id==='defeat'?'Espera antes de aceitar controle':'Pausa final da animação',{short:'Curta',original:'Original',long:'Longa'}):null;
- const motion=id==='victory'?select(controls,'Velocidade do deslocamento',{original:'Original',fast:'Rápida (2×)',rapid:'Muito rápida (4×)'}):null;
+ const motion=id==='victory'?select(controls,'Transição da celebração',{original:'Original',fast:'Rápida (2×)',rapid:'Muito rápida (4×)',cut:'Corte direto (sem deslocamento gradual)',stepped:'Movimento em etapas'}):null;
  const nativeTextInputs=[];
  for(const [section,f]of fieldsFor(id)){
   const e=make('input');e.type='text';e.maxLength=f[3].pool.segments[0].original.length;
   field(controls,f[3].label+' · '+menuFieldCapacityLabel(section,f,changes),e);nativeTextInputs.push([section,f,e]);
   const tools=make('div'),pt=make('button','Português'),reset=make('button','Restaurar original');pt.type=reset.type='button';tools.append(pt,reset);controls.append(tools);
-  const write=value=>{try{validateMenuTextField(section,f,value,changes);e.setCustomValidity('');const menus=changes.menuTexts??={},items=menus[section]??={};if(value===f[1])delete items[f[0]];else items[f[0]]=value;if(!Object.keys(items).length)delete menus[section];if(!Object.keys(menus).length)delete changes.menuTexts;e.value=value;drawCompetitionPresentation(canvas.getContext('2d'),changes,id,readGlyph);onChange();}catch(error){e.setCustomValidity(error.message);e.reportValidity();}};
+  const write=value=>{try{validateMenuTextField(section,f,value,changes);e.setCustomValidity('');const menus=changes.menuTexts??={},items=menus[section]??={};if(value===f[1])delete items[f[0]];else items[f[0]]=value;if(!Object.keys(items).length)delete menus[section];if(!Object.keys(menus).length)delete changes.menuTexts;e.value=value;drawCompetitionPresentation(canvas.getContext('2d'),changes,id,readGlyph);invalidateNative();onChange();}catch(error){e.setCustomValidity(error.message);e.reportValidity();}};
   e.oninput=()=>write(e.value);pt.onclick=()=>write(f[2]);reset.onclick=()=>write(f[1]);
  }
  const passwordTitle=make('input');if(id==='password'){passwordTitle.type='text';passwordTitle.maxLength=18;field(controls,'Título da tela de emissão da senha',passwordTitle);}
@@ -75,7 +76,8 @@ export function renderCompetitionPresentationEditor(root,project,file,id,onChang
  const reset=make('button','Restaurar cores do tema');reset.type='button';controls.append(reset);reset.hidden=id==='victory';
  const info=make('p');info.className='hint';controls.append(info);
  const wrap=make('div');wrap.className='preview-wrap';const canvas=make('canvas');canvas.width=256;canvas.height=224;canvas.setAttribute('aria-label','Simulação da composição de '+s.title);wrap.append(canvas);preview.append(wrap);
- const hint=make('p',id==='password'?'Prévia da área de emissão: dimensões e posições medidas no emulador; a fotografia está representada por um espaço reservado. Os outros dois campos pertencem ao menu de retomada.':id==='victory'?'Prévia esquemática: a imagem e a sequência permanecem nativas; a velocidade do deslocamento, a pausa final e os textos são editáveis.':'Prévia esquemática em 256 × 224 com posições medidas no emulador; imagens nativas representadas por espaços reservados.');hint.className='hint';preview.append(hint);
+ const hint=make('p',id==='password'?'Prévia da área de emissão: dimensões e posições medidas no emulador; a fotografia está representada por um espaço reservado. Os outros dois campos pertencem ao menu de retomada.':id==='victory'?'Prévia esquemática: a imagem e a sequência permanecem nativas; a transição do deslocamento, a pausa final e os textos são editáveis.':'Prévia esquemática em 256 × 224 com posições medidas no emulador; imagens nativas representadas por espaços reservados.');hint.className='hint';preview.append(hint);
+ const invalidateNative=mountNativePreview({host:preview,canvas,project,file,scene:id});
  function refresh(){const v=competitionPresentation(changes,id),original=v.style==='original';style.value=v.style;theme.value=v.theme;inherit.checked=v.inherit;theme.disabled=original||v.inherit;inherit.disabled=reset.disabled=original;
   for(const [k,e]of Object.entries(inputs)){e.value=competitionPresentationColors(changes,id)[k];e.disabled=original;}
   if(id==='menu')exit.value=competitionExitLabel(changes);
@@ -83,7 +85,7 @@ export function renderCompetitionPresentationEditor(root,project,file,id,onChang
   info.textContent=changes.championshipPots||changes.megaCup?'Aplicação nas competições configuradas no projeto: Copa do Mundo e Liga Mundial.':'Configure ao menos uma das competições para aplicar na ROM.';
   drawCompetitionPresentation(canvas.getContext('2d'),changes,id,readGlyph);
  }
- function update(patch){const v={...competitionPresentation(changes,id),...patch},next={...changes.competitionVisuals,[id]:v};validateCompetitionPresentation(next);changes.competitionVisuals=next;refresh();onChange();}
+ function update(patch){const v={...competitionPresentation(changes,id),...patch},next={...changes.competitionVisuals,[id]:v};validateCompetitionPresentation(next);changes.competitionVisuals=next;refresh();invalidateNative();onChange();}
  if(hold)hold.onchange=()=>update({hold:hold.value});
  if(motion)motion.onchange=()=>update({motion:motion.value});
  passwordTitle.onchange=()=>{const value=normalizeCompetitionHeading(passwordTitle.value);if(/^[A-Z0-9 !]{1,18}$/.test(value))update({passwordTitle:value});else refresh();};

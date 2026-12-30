@@ -24,7 +24,7 @@ export function validateCompetitionPresentation(v){
   if(exitLabel!==undefined&&(id!=='menu'||typeof exitLabel!=='string'||! /^[A-Z]{1,5}$/.test(exitLabel)))throw Error('Saída: informe de 1 a 5 letras.');
   if(passwordTitle!==undefined&&(id!=='password'||typeof passwordTitle!=='string'||! /^[A-Z0-9 !]{1,18}$/.test(passwordTitle)||!passwordTitle.trim()))throw Error('Senha: título inválido (até 18 caracteres).');
   if(hold!==undefined&&(!['defeat','victory'].includes(id)||!['short','original','long'].includes(hold)))throw Error('Duração da apresentação inválida.');
-  if(motion!==undefined&&(id!=='victory'||!['original','fast','rapid'].includes(motion)))throw Error('Movimento da celebração inválido.');
+  if(motion!==undefined&&(id!=='victory'||!['original','fast','rapid','cut','stepped'].includes(motion)))throw Error('Movimento da celebração inválido.');
   if(id==='victory'&&config.style!=='original')throw Error('Celebração: preserve a composição nativa.');
   if(['defeat','password'].includes(id)&&!['original','clean'].includes(config.style))throw Error('Composição indisponível nesta apresentação.');
   if(Object.keys(config.colors).some(k=>!COMPETITION_PRESENTATIONS[id].fields.includes(k)))throw Error('Cor não disponível na apresentação da competição.');
@@ -130,13 +130,20 @@ export function applyCompetitionPresentations(out,base,changes,{championshipAppl
   if([0xc9,...word(original)].some((v,i)=>base[at+i]!==v||out[at+i]!==v))throw Error('Duração da apresentação: assinatura incompatível '+id);
   out.set(word(values[hold]),at+1);timed.push(id);
  }
- // $50 is the native forward-scroll step; 2 and 4 divide the original
+ // $50 is the native forward-scroll step; 2, 4 and 128 divide the original
  // 128-pixel travel evenly, without changing the destination or task phases.
  const motion=changes.competitionVisuals?.victory?.motion;
  if(motion&&motion!=='original'){
   const at=pc(0x8bc51e),signature=[0xa9,1,0,0x85,0x50];
   if(signature.some((v,i)=>base[at+i]!==v||out[at+i]!==v))throw Error('Movimento da celebração: assinatura incompatível.');
-  out[at+1]={fast:2,rapid:4}[motion];timed.push('victory');
+  out[at+1]={fast:2,rapid:4,cut:128,stepped:8}[motion];timed.push('victory');
+  if(motion==='stepped'){
+   // Native phase 5 advances one pixel once per three frames. Eight
+   // pixels per 24 frames preserve the time but create discrete steps.
+   const tick=pc(0x8bc5b4),before=[0xa5,0x46,0x49,3,0];
+   if(before.some((v,i)=>base[tick+i]!==v||out[tick+i]!==v))throw Error('Cadência da celebração: assinatura incompatível.');
+   out[tick+3]=24;
+  }
  }
  if(!active.length)return [...new Set(timed)];
  const free=gradeFreeSpans(out,0x400).sort((a,b)=>a.end-a.start-(b.end-b.start));

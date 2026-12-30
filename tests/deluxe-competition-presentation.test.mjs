@@ -64,3 +64,22 @@ test('password tone and timing settings are independent, guarded, and exported w
  assert.deepEqual(importDeluxeModule(target,'competition-victory',exportDeluxeModule(p,'competition-victory')),p);
  assert.deepEqual(Object.keys(exportDeluxeModule(p,'competition-password').data).sort(),['competitionVisuals.password','menuTexts.password-native.data_87edd6']);
 });
+
+test('direct celebration cut is a guarded native scroll step and saved independently',{skip:!process.env.ISSSD_DELUXE_ROM},()=>{
+ const base=new Uint8Array(fs.readFileSync(process.env.ISSSD_DELUXE_ROM)),out=new Uint8Array(0x400000).fill(255);out.set(base);
+ const c={competitionVisuals:{victory:{style:'original',theme:'estadio',inherit:false,colors:{},motion:'cut'}}};
+ validateCompetitionPresentation(c.competitionVisuals);
+ assert.deepEqual(applyCompetitionPresentations(out,base,c,{championshipApplied:true}),['menu','victory']);
+ const at=0x0b*32768+(0xc51e&32767);
+ assert.deepEqual([...out.slice(at,at+5)],[0xa9,128,0,0x85,0x50]);
+ assert.equal(base[at+1],1);
+ const stepped=new Uint8Array(0x400000).fill(255);stepped.set(base);
+ const stepChanges={competitionVisuals:{victory:{...c.competitionVisuals.victory,motion:'stepped'}}};
+ validateCompetitionPresentation(stepChanges.competitionVisuals);
+ assert.deepEqual(applyCompetitionPresentations(stepped,base,stepChanges,{championshipApplied:true}),['menu','victory']);
+ assert.equal(stepped[at+1],8);
+ assert.equal(stepped[0x0b*32768+(0xc5b7&32767)],24);
+ const p={schema:DELUXE_SCHEMA,version:1,base:{sha256:'test'},changes:{strategyTexts:{},improvements:[],...c}};
+ const target=structuredClone(p);delete target.changes.competitionVisuals;
+ assert.deepEqual(importDeluxeModule(target,'competition-victory',exportDeluxeModule(p,'competition-victory')),p);
+});

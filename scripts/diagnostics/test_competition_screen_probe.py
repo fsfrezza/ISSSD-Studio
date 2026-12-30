@@ -4,6 +4,7 @@ import unittest
 import zlib
 
 from competition_screen_probe import png_rgb, FrameAudit
+from game_modes_probe import PartialAudit
 
 
 class VideoTests(unittest.TestCase):
@@ -29,6 +30,19 @@ class VideoTests(unittest.TestCase):
             audit.record(scene,frame,i)
         self.assertEqual([x['frame'] for x in audit.recurrences],[5])
         self.assertEqual(len(audit.transitions),2)
+
+    def test_partial_recurrence_candidate(self):
+        audit=PartialAudit()
+        a,b=(0xa4,0x9d72),(0x8a,0xa105)
+        old=bytes([1])*128*64*2
+        new=bytes([2])*128*64*2
+        partial=bytearray(new)
+        for y in range(32):
+            partial[y*256:(y+1)*256]=old[y*256:(y+1)*256]
+        for i,(scene,sig,pixels) in enumerate([(a,'a',old),(a,'a',old),(b,'b',new),(b,'b',new),(b,'partial',bytes(partial))]):
+            audit.record(scene,sig,pixels,128,64,2,i)
+        self.assertEqual(len(audit.candidates),1)
+        self.assertEqual(audit.candidates[0]['blocks'],16)
 
     def test_invalid_pitch(self):
         with self.assertRaises(ValueError):

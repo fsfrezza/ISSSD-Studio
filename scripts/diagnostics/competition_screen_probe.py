@@ -61,7 +61,8 @@ class FrameAudit:
     screen has shown a different stable frame. Unknown states and intentional
     returns to the previous state are not counted as stale screens.
     """
-    def __init__(self):
+    def __init__(self, screens=None):
+        self.screens = SCREENS if screens is None else screens
         self.frames = 0
         self.scene = None
         self.last = None
@@ -74,18 +75,18 @@ class FrameAudit:
 
     def record(self, scene, frame, index):
         self.frames += 1
-        if scene not in SCREENS or SCREENS[scene] == 'transition':
+        if scene not in self.screens or self.screens[scene] == 'transition':
             return
         if scene != self.scene:
             if self.scene is not None:
-                self.transitions.append(dict(frame=index, source=SCREENS[self.scene], target=SCREENS[scene]))
+                self.transitions.append(dict(frame=index, source=self.screens[self.scene], target=self.screens[scene]))
             self.outgoing, self.stable = self.stable, set()
             self.scene, self.last, self.repeat = scene, None, 0
             self.incoming_ready = False
         if frame is None:
             return
         if self.incoming_ready and frame in self.outgoing and frame not in self.stable:
-            self.recurrences.append(dict(frame=index, scene=SCREENS[scene], signature=frame))
+            self.recurrences.append(dict(frame=index, scene=self.screens[scene], signature=frame))
         self.repeat = self.repeat + 1 if frame == self.last else 1
         self.last = frame
         if self.repeat >= 2 and frame not in self.outgoing:
@@ -245,7 +246,13 @@ class Capture:
             if r < 3 and not defeat:
                 self.advance_to_prematch('cup-next-ko%d' % (r+1))
         for j in range(24):
-            e.press(('a','start','b')[j%3],240)
+            if e.state()==(0x8b,0xc8c0):
+                # The post-final menu defaults to the bracket action. Select
+                # SAIR explicitly instead of cycling between menu and bracket.
+                e.press('down',24)
+                e.press('a',240)
+            else:
+                e.press(('a','start','b')[j%3],240)
             self.snap('cup-end')
             if e.read(0x1648)==0:
                 return
