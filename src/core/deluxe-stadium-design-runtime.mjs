@@ -40,7 +40,11 @@ export function stadiumDesignFrames(base,project,options={}){
  const tops=[],bottoms=[],result=[];
  for(let stadium=0;stadium<8;stadium++)tops[stadium]=[0,1].map(focus=>region(render(stadium,0,0,focus,true),0,STADIUM_MAP_SPLIT));
  for(let focus=0;focus<3;focus++)for(let weather=0;weather<3;weather++)for(let hour=0;hour<4;hour++)bottoms[focus*12+weather*4+hour]=region(render(0,weather,hour,focus,false),STADIUM_MAP_SPLIT,1792);
- const upperSlots=Math.max(...tops.flat().map(f=>f.count)),lowerSlots=Math.max(...bottoms.map(f=>f.count));
+ const minimumUpper=Math.max(...tops.flat().map(f=>f.count)),lowerSlots=Math.max(...bottoms.map(f=>f.count));
+ // Align the independent stadium and controls regions to a tile-reference
+ // block whenever the VRAM budget permits. No mixed-state blocks are needed.
+ const alignedUpper=Math.ceil(minimumUpper/32)*32;
+ const upperSlots=alignedUpper+lowerSlots<=totalSlots?alignedUpper:minimumUpper;
  if(upperSlots+lowerSlots>totalSlots)throw Error('Estádio: composição de '+(upperSlots+lowerSlots)+' tiles excede o limite de '+totalSlots+'.');
  for(const f of bottoms)for(let i=0;i<f.map.length;i+=2){const v=word(f.map,i);put(f.map,i,(v&0xfc00)|((v&1023)+upperSlots));}
  for(let stadium=0;stadium<8;stadium++)for(let focus=0;focus<3;focus++)for(let weather=0;weather<3;weather++)for(let hour=0;hour<4;hour++){

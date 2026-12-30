@@ -45,22 +45,27 @@ export function compactSceneGraph(frames,{blockTiles=COMPACT_BLOCK_TILES,headerR
  });
  return {tiles,blocks,rows,headers,blockTiles};
 }
-export function measureCompactScene(frames,{extra=[],headerRecords=[],blockTiles=COMPACT_BLOCK_TILES,mapChunk=128,runtimeReserve=6144}={}){
+export function measureCompactScene(frames,{extra=[],headerRecords=[],blockTiles=COMPACT_BLOCK_TILES,mapChunk=COMPACT_MAP_CHUNK,runtimeReserve=6144}={}){
  const graph=compactSceneGraph(frames,{blockTiles,headerRecords}),unique=new Map();
  for(const r of graph.rows){const f=r.frame;r.mapBlocks=[];for(let i=0;i<f.map.length;i+=mapChunk){const b=f.map.slice(i,i+mapChunk);unique.set(key(b),b);r.mapBlocks.push(b);}unique.set(key(f.palette),f.palette);}
+ // Reuse the lists of map-row references independently across frames.
+ const mapLists=new Map();
+ for(const r of graph.rows){r.mapLists=[];const half=r.mapBlocks.length/2;for(let i=0;i<2;i++){
+  const list=r.mapBlocks.slice(i*half,(i+1)*half),k=list.map(key).join('|');if(!mapLists.has(k))mapLists.set(k,list);r.mapLists.push(k);
+ }}
  const recordKey=r=>[r.count,key(r.frame.palette),...r.mapBlocks.map(key),...r.blocks].join("|");
  const uniqueRows=new Map();for(const r of graph.rows){r.recordKey=recordKey(r);if(!uniqueRows.has(r.recordKey))uniqueRows.set(r.recordKey,r);}
  for(const b of extra)unique.set(key(b),b);
  for(const h of graph.headers)unique.set(key(h.palette),h.palette);
- const parts={tiles:graph.tiles.length*32,references:graph.blocks.length*blockTiles*2,records:[...uniqueRows.values()].reduce((n,r)=>n+8+(r.blocks.length+r.mapBlocks.length)*2,0),
-  headers:[...new Map(graph.headers.map(h=>[key(h.palette)+"|"+key(h.references),h])).values()].reduce((n,h)=>n+4+h.references.length*2,0),
+ const parts={tiles:graph.tiles.length*32,references:graph.blocks.length*blockTiles*2,records:[...uniqueRows.values()].reduce((n,r)=>n+COMPACT_RECORD_TILES+r.blocks.length*2,0),
+  mapLists:[...mapLists.values()].reduce((n,list)=>n+list.length*2,0),headers:[...new Map(graph.headers.map(h=>[key(h.palette)+"|"+key(h.references),h])).values()].reduce((n,h)=>n+4+h.references.length*2,0),
   mapsPalettesAndExtra:[...unique.values()].reduce((n,b)=>n+((b.length+1)&~1),0),table:Math.max(128,frames.length)*4,runtime:runtimeReserve};
  return {graph,parts,required:Object.values(parts).reduce((a,b)=>a+b,0)};
 }
 
 // 4-byte palette pointer, 16-bit tile count, 16-bit reserved cell (patch lives in table ordinal),
-// fourteen 4-byte map segment pointers, then groups of 32 tile references.
-export const COMPACT_RUNTIME_BLOCK_TILES=32,COMPACT_MAP_CHUNK=128,COMPACT_RECORD_MAP=8,COMPACT_RECORD_TILES=36;
+// two 4-byte pointers to shared half-map reference lists, then tile references.
+export const COMPACT_RUNTIME_BLOCK_TILES=32,COMPACT_MAP_CHUNK=64,COMPACT_MAP_ROWS=1792/COMPACT_MAP_CHUNK,COMPACT_RECORD_MAP=8,COMPACT_RECORD_TILES=16;
 const word=n=>[n&255,n>>>8&255],long=n=>[...word(n),n>>>16&255,0];
 const cpu=pc=>0x800000|((pc>>15)<<16)|0x8000|(pc&32767);
 const pc=a=>(a>>>16&127)*32768+(a&32767);
@@ -89,10 +94,12 @@ export function allocateCompactScene(input,frames,spans,{headerRecords=[],extraR
  }
  const dict=new Map(),intern=(bytes,alignment=2)=>{const k=key(bytes);if(!dict.has(k))dict.set(k,{bytes,address:0,alignment});const r=dict.get(k);r.alignment=Math.max(r.alignment,alignment);return r;};
  const blocks=graph.blocks.map(ids=>intern(Uint8Array.from(ids.flatMap(i=>word(tileIds[i]))),64));
+ const mapLists=new Map();
  const rows=graph.rows.map(r=>{
   if(r.frame.map.length!==1792||r.frame.palette.length!==256)throw Error('Atlas: dimensões de quadro inválidas.');
   const maps=r.mapBlocks.map(b=>intern(b,64)),palette=intern(r.frame.palette),refs=r.blocks.map(i=>blocks[i]);
-  return {...r,maps,palette,refs,bytes:new Uint8Array(COMPACT_RECORD_TILES+refs.length*2)};
+  const lists=r.mapLists.map((k,i)=>{if(!mapLists.has(k)){const entries=maps.slice(i*COMPACT_MAP_ROWS/2,(i+1)*COMPACT_MAP_ROWS/2);mapLists.set(k,{entries,bytes:new Uint8Array(entries.length*2)});}return mapLists.get(k);});
+  return {...r,lists,palette,refs,bytes:new Uint8Array(COMPACT_RECORD_TILES+refs.length*2)};
  });
  const headerDict=new Map();const headers=graph.headers.map(h=>{const k=key(h.palette)+"|"+key(h.references);if(!headerDict.has(k))headerDict.set(k,{palette:intern(h.palette),refs:h.references.map(i=>tileIds[i]),bytes:new Uint8Array(4+h.references.length*2)});return headerDict.get(k);});
  const extras=extraRecords.map(b=>intern(b));
@@ -101,11 +108,12 @@ export function allocateCompactScene(input,frames,spans,{headerRecords=[],extraR
  const patchCells=[...new Set([0,...rows.map(r=>r.frame.patchCell??0)])];
  if(patchCells.length>256)throw Error("Atlas: excesso de posições de marcador.");
  const patchTableAt=allocRuntime(Uint8Array.from(patchCells.flatMap(word)));
- const placements=[...dict.values(),...uniqueRows.values(),...headerDict.values(),{bytes:table,isTable:true}].sort((a,b)=>(b.alignment??2)-(a.alignment??2)||b.bytes.length-a.bytes.length);
+ const placements=[...dict.values(),...mapLists.values(),...uniqueRows.values(),...headerDict.values(),{bytes:table,isTable:true}].sort((a,b)=>(b.alignment??2)-(a.alignment??2)||b.bytes.length-a.bytes.length);
  let tableAt;
  for(const p of placements){p.address=alloc(p.bytes,p.alignment??2);if(p.isTable)tableAt=p.address;}
+ for(const list of mapLists.values()){list.bytes.set(list.entries.flatMap(m=>word(compactRefAddress(pc(m.address)))));out.set(list.bytes,pc(list.address));}
  for(const r of uniqueRows.values()){
-  r.bytes.set([...long(r.palette.address),...word(r.count),...word(0),...r.maps.flatMap(m=>word(compactRefAddress(pc(m.address)))),...r.refs.flatMap(b=>word(compactRefAddress(pc(b.address))))]);
+  r.bytes.set([...long(r.palette.address),...word(r.count),...word(0),...r.lists.flatMap(m=>long(m.address)),...r.refs.flatMap(b=>word(compactRefAddress(pc(b.address))))]);
   out.set(r.bytes,pc(r.address));
  }
  for(const r of rows){table.set(long(uniqueRows.get(r.recordKey).address),r.i*4);table[r.i*4+3]=patchCells.indexOf(r.frame.patchCell??0);}

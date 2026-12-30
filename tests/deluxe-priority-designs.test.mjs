@@ -65,8 +65,10 @@ test('stable menu slots preserve rendered pixels across mutually exclusive tiles
  const {prepareGradePages}=await import('../src/core/deluxe-grade-runtime.mjs');
  const {menuFrames,OPTIONS_SCENE}=await import('../src/core/deluxe-menu-design-frames.mjs');
  const p=fixture();writeScreenDesign(p.changes,'options',{...screenDesign(p.changes,'options'),layout:'compacto'});
- const frames=await menuFrames(p),families=frames.map(()=>112),normal=prepareGradePages(frames,families).frames,stable=prepareGradePages(frames,families,0,new Set([112])).frames;
- for(let i=OPTIONS_SCENE.offset;i<OPTIONS_SCENE.offset+OPTIONS_SCENE.count;i++){
+ writeScreenDesign(p.changes,'01',{...screenDesign(p.changes,'01'),layout:'lista'});
+ writeScreenDesign(p.changes,'rules',{...screenDesign(p.changes,'rules'),layout:'compacto'});
+ const frames=await menuFrames(p),families=frames.map((_,i)=>i<OPTIONS_SCENE.offset?1:i<OPTIONS_SCENE.offset+OPTIONS_SCENE.count?112:113),normal=prepareGradePages(frames,families).frames,stable=prepareGradePages(frames,families,0,new Set([1,112,113])).frames;
+ for(let i=0;i<frames.length;i++){if(!frames[i])continue;
   const a=normal[i],b=stable[i];assert.ok(b.count<=384);
   assert.deepEqual(a.palette,b.palette);
   for(let j=0;j<a.map.length;j+=2){
