@@ -1,5 +1,5 @@
 import unittest
-from megacup_probe import Calendar, Probe, FIXTURE_SCREEN, PREMATCH_SCREEN, ROUND, PLAYER, SEED, RECORDS, CLOCK, ELAPSED, MATCH_CLOCK
+from megacup_probe import Calendar, Probe, FIXTURE_SCREEN, PREMATCH_SCREEN, ROUND, PLAYER, SEED, RECORDS, CLOCK, ELAPSED, MATCH_CLOCK, native_menu_state, gameplay_button
 
 def calendar(n, legs):
     ring=list(range(0,2*n,2))
@@ -27,6 +27,19 @@ class Memory:
         self.words[MATCH_CLOCK]-=2
 
 class ProbeTests(unittest.TestCase):
+    def test_gameplay_scratch_is_not_a_menu_pointer(self):
+        for state in [(0,0),(0,63),(22,22),(2,4),(65534,65532),(0x85,0x1234)]:
+            self.assertFalse(native_menu_state(state))
+        for state in [PREMATCH_SCREEN,FIXTURE_SCREEN,(0x8b,0x9496)]:
+            self.assertTrue(native_menu_state(state))
+
+    def test_replay_exit_does_not_pause_live_play(self):
+        e=Memory()
+        self.assertNotEqual(gameplay_button(e,0),'start')
+        e.words[0xba]=5
+        self.assertEqual(gameplay_button(e,0),'start')
+        self.assertNotEqual(gameplay_button(e,1),'start')
+
     def test_histories(self):
         for n in (36,42,48,54,60):
             for legs in (1,2):

@@ -13,6 +13,21 @@ ROUND, PLAYER, SEED, RECORDS = 0x1652, 0x19a6, 0xdc24, 0xdc26
 CLOCK, ELAPSED, MATCH_CLOCK = 0x16d2, 0x16e8, 0x16d0
 FIXTURE_SCREEN = (0x8b, 0x9414)
 PREMATCH_SCREEN = (0xa4, 0xbe46)
+# During gameplay the two words used by the front-end screen task are
+# reused by other routines. They are not necessarily zero while the ball
+# is still in play after the clock expires. Native menu pointers have a
+# ROM bank and a LoROM address, not player coordinates or scratch words.
+def native_menu_state(state):
+    bank, address = state
+    return 0x80 <= bank <= 0xff and 0x8000 <= address <= 0xffff
+
+def gameplay_button(emulator, step):
+    # Native goal/replay state: START exits the replay. A/B/X/Y control
+    # replay playback and cannot guarantee return to live gameplay.
+    if emulator.read(0x00ba) == 5 and step % 4 == 0:
+        return 'start'
+    return ('y', 'b', 'a', 'right', 'x')[step % 5]
+
 BUTTONS = dict(start=3, a=8, b=0, x=9, y=1, up=4, down=5,
                left=6, right=7, r=11, l=10)
 
@@ -224,41 +239,58 @@ class Probe:
         return dict(action='fixture-confirmed', home=actual[0], away=actual[1])
 
     def finish_round(self):
-        """Accelerate both halves, simulate a non-draw score only if needed,
+        """Accelerate regulation/extra time, simulate a non-draw score only if needed,
         then let the native round processor execute. Stop on result screen."""
         e, c = self.emu, self.calendar
         self.assert_fixture()
         round_index, seed = e.read(ROUND), e.read(SEED)
         before = [e.read(RECORDS + 2*i) for i in range(60)]
         simulated = False
-        for period in (0, 1):
+        # The native league resolves ties in extra time. The final-attack
+        # protection can allow an equalizer after the diagnostic score.
+        for period in range(4):
             # Advance preparation/announcement and perform kickoff. The
             # period and elapsed-clock guard prevents skipping an unknown menu.
             for i in range(45):
                 if e.state() == (0, 0) and e.read(0xa8) == period and e.read(ELAPSED) and e.read(MATCH_CLOCK) > 1:
                     break
-                if e.state() not in ((0, 0), PREMATCH_SCREEN, (0x86, 0xc3eb)):
+                if native_menu_state(e.state()) and e.state() not in (PREMATCH_SCREEN, (0x86, 0xc3eb)):
                     raise RuntimeError('Unexpected screen while starting period: %r' % (e.state(),))
-                button = 'a' if e.state() != (0, 0) else ('y', 'b', 'a')[i % 3]
+                button = 'a' if native_menu_state(e.state()) else gameplay_button(e, i)
                 e.press(button, 180)
             else:
                 raise RuntimeError('Period did not start')
-            if period == 1 and e.read(0xda2) == e.read(0xea2):
+            if period in (1, 2, 3) and e.read(0xda2) == e.read(0xea2):
                 e.write(0xda2, e.read(0xda2)+1)
                 simulated = True
             self.shorten()
             wanted = PREMATCH_SCREEN if period == 0 else (0x8b, 0x9496)
-            for i in range(40):
-                if e.state() == wanted:
+            # The final-attack improvement can keep play running after zero.
+            # Wait for the actual native transition and vary the controls to
+            # allow a stoppage; do not alter memory or fake a result here.
+            for i in range(100):
+                state = e.state()
+                if state == wanted:
                     break
-                if e.state() not in ((0, 0), (0x85, 0x86d7), (0x8b, 0xa0b2)):
-                    raise RuntimeError('Unexpected screen after whistle: %r' % (e.state(),))
-                if e.state() == (0, 0):
-                    e.press('a', 120)
-                else:
+                if (period in (1, 2) and state == PREMATCH_SCREEN
+                        and e.read(ROUND) == round_index
+                        and (period == 2 or e.read(0xda2) == e.read(0xea2))):
+                    # Native interval before the next overtime period.
+                    # With ordinary extra time the second half is played
+                    # even if the first ended with an unequal score.
+                    break
+                if native_menu_state(state):
+                    if state not in ((0x85, 0x86d7), (0x8b, 0xa0b2)):
+                        raise RuntimeError('Unexpected screen after whistle: %r' % (state,))
                     e.frames(60)
+                else:
+                    e.press(gameplay_button(e, i), 120)
             else:
                 raise RuntimeError('Native result transition did not complete')
+            if e.state() == (0x8b, 0x9496):
+                break
+        else:
+            raise RuntimeError('Native result not reached after regulation and overtime')
         after = [e.read(RECORDS + 2*i) for i in range(60)]
         if e.read(ROUND) != round_index + 1 or e.read(SEED) != seed:
             raise AssertionError('Native counter/seed incorrect after match')
@@ -269,7 +301,7 @@ class Probe:
         if sum(y-x for x,y in zip(before,after)) != c.n//2 * 257:
             raise AssertionError('Wins/losses not balanced')
         return dict(action='round-processed', completed=round_index+1,
-                    simulated_score=simulated, fixtures=c.n//2)
+                    simulated_score=simulated, periods_played=period+1, fixtures=c.n//2)
 
     def assert_battery_resume(self):
         e, c = self.emu, self.calendar
