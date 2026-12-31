@@ -65,3 +65,76 @@ não foi criado um campo que apenas simula uma aparência não aplicada.
   do byte; modificar seleção de sobreposição, tabelas de ponteiros, atlas,
   replays, prévia e retratos conjuntamente. Caso exista uso conflitante,
   preferir tabela externa de IDs. Não criar IDs de projeto sem leitor ativo.
+
+## Prova de alocação dinâmica — 31/12/2026
+
+### Correção de uma divergência real entre ROM e Editor
+O loader do Deluxe usa a tabela 82:837C para pele (5 words; destino
+A=20/28) e 82:83D2 para cabelo (1 word; destino A=22/2A).
+O writer expandido estava invertendo as duas. Além disso, o leitor
+de prévia sem catálogo ampliado apontava para tabelas diferentes.
+Corrigimos os dois caminhos. O probe compara as 16 entradas de cada
+uma das quatro paletas OBJ dos jogadores de linha, incluindo os
+uniformes principal e reserva, com o catálogo do projeto. Resultado
+Argentina x Inglaterra: 4/4 exatas nos dois sentidos de uniforme
+(0,1 e 1,0), 8/8 no total.
+
+### Mapeamento de hardware e rotina nativa
+- OBJ 0/2: linha lado 1; OBJ 1/3: linha lado 2.
+- OBJ 4/5: goleiros e números; OBJ 6: árbitro; OBJ 7: efeitos.
+- OAM baixa: WRAM 7E:01E0..03DF lida em sentido inverso pelo DMA
+  80:81FF. OAM alta: 7E:03E0..03FF; DMA 80:8214. O buffer produzido
+  no quadro anterior coincide byte a byte com o OAM transferido.
+- Entrada do renderer perto de 80:9536; no push em 80:9563 X contém
+  a página do ator (0500..0F00, 1000..1A00). Os writes de atributo
+  em 80:98E3, 80:9971, 80:99E4, 80:9A72 podem ser associados ao ator.
+  O slot do ator está em página+68 e os índices de elenco em
+  7E:3F90/3FA4. Não inferir identidade pela cor ou posição na tela.
+- A fonte da transferência CGRAM é `$42` (2C00 durante jogo) e o
+  bit 15 de `$40` solicita transferência no VBlank (80:81B5).
+- Alguns objetos não jogadores usam paletas de linha. No quadro
+  experimental havia um objeto adicional usando slot 0; mantivemos
+  a paleta original 0, mesmo não sendo jogador.
+
+### Prova de conceito em Snes9x
+`src/core/deluxe-appearance-palette-plan.mjs` é o algoritmo de
+planejamento, ainda não chamado pelo gerador da ROM. Agrupa por 15
+cores efetivas, mantém alocações idênticas de quadros anteriores,
+e rejeita explicitamente excesso de quatro perfis. Não modifica
+atributos de números, goleiros ou árbitro. Não considera cores de
+uniforme intercambiáveis.
+
+`scripts/diagnostics/appearance-palette-probe.py` obteve:
+- frame 4057: seis jogadores reconhecidos, 27 entradas OBJ
+  remapeadas e uma entrada compartilhada nativa preservada;
+- três perfis para o lado 1, um para o lado 2;
+- três uploads de paletas, 544 bytes de OAM conferidos exatamente;
+- 192 words de CGRAM restantes intactos.
+O experimento de um quadro usou escritas de diagnóstico na WRAM e
+deixou o DMA nativo transferir para a PPU. Não é uma implementação
+autônoma dentro da ROM nem uma garantia de desempenho em toda a partida.
+
+Reprodução: gerar o catálogo com `node scripts/diagnostics/appearance-palette-profile.mjs BASE PROJETO`,
+e usar `appearance-palette-probe.py --core CORE --catalog CATALOGO`
+com ROM compilada em stdin. Para `--experiment`, é necessário
+o Snes9x diagnóstico que expõe `retro_camera_palette` e
+`retro_camera_trace`; instrumentar CameraTraceWrite para acrescentar
+`D=%04x X=%04x Y=%04x S=%04x` com Registers.D.W/X.W/Y.W/S.W.
+`--oam-offset` é a diferença de offsets OAMData-CGDATA na estrutura
+SPPU do mesmo build (2070 no binário local). Não presumir o offset
+para outros binários. Sem `--experiment`, o probe não acessa OAM
+nem altera paletas; a segunda execução inverte o bit de uniforme
+no anúncio para validar a segunda combinação.
+
+### Pendências antes de liberar a opção por jogador
+1. Implementar leitor dos perfis individuais e identificação do
+   ator na própria ROM. Usar a rotina de renderização e os buffers
+   validados, não depender de APIs do emulador.
+2. Aplicar o planejamento por quadro como unidade, incluindo
+   objetos não jogadores que compartilham um dos slots 0..3.
+3. Resolver a saturação: cinco ou mais perfis distintos em tela não
+   cabem em quatro slots. Avaliar compactação de cores e remapeamento
+   de tiles, separação de regiões ou outro método que não mude a
+   identidade durante a partida. Não substituir cores sem autorização.
+4. Medir custo CPU/VBlank, validar partidas/replay/substituições e
+   só então retirar o limite nos campos do Editor.
