@@ -8,10 +8,10 @@ rom=next(root.glob('Jikkyou*Fighting*.sfc' if jp else '*Deluxe (USA).sfc')).read
 assert zlib.crc32(rom)==(0xe7559d73 if jp else 0xa20e602)
 # Only the disposable emulation buffer is instrumented. Never write a ROM.
 case=sys.argv[2]
-if case=='goals':
+if case in ('goals','clocktest'):
     import fe_goal_test
     assert jp
-    rom=fe_goal_test.fixture(rom)
+    rom=fe_goal_test.fixture(rom,case=="clocktest")
 if case in ('store','verify'):
     assert not jp
     width=int(sys.argv[3])
@@ -53,6 +53,10 @@ if case=='tracegoals':
     image[0x37f98:0x37f98+len(hook)]=hook
     image[0x36b1e:0x36b21]=bytes.fromhex('2098ff')
     rom=bytes(image)
+if case in ('hudprobe','edit12','load12','game12'):
+    assert not jp
+    if os.environ.get('FE_TEST_ROM'):
+        rom=Path(os.environ['FE_TEST_ROM']).read_bytes()
 dll=c.CDLL(str(os.environ.get('FE_CORE',Path.home()/'AppData/Local/Temp'/'fe-core/snes9x_libretro.dll')))
 P,U=c.c_void_p,c.c_uint
 refs=[]
@@ -93,8 +97,8 @@ if case in ('store','verify'):
     if case=='store':
         subprocess.run([sys.executable,__file__,'usa','verify',*sys.argv[3:]],input=expected+payload,check=True)
     sys.exit()
-if case=='goals':
-    fe_goal_test.exercise(dll,c,rom)
+if case in ('goals','clocktest'):
+    (fe_goal_test.clock_tests if case=="clocktest" else fe_goal_test.exercise)(dll,c,rom)
     sys.exit()
 def snap():
     data,w,h,s=screen
@@ -134,13 +138,25 @@ if case in ('nameprobe','reload'):
     old=bytes(save)
 qprev=None
 last_trace=None
-if case in cases and case!='pad' and not jp:
+if case in ('edit12','load12','game12'):
+    assert dll.retro_get_memory_size(0)==16384
+    save=(c.c_ubyte*16384).from_address(dll.retro_get_memory_data(0))
+    if case=='load12':
+        save[:]=sys.stdin.buffer.read()
+    if case=='game12':
+        save[:2]=b'N1'
+        save[256:256+8640]=bytes(ord(ch)+39 for ch in 'ALBUQUERQUES')*720
+    cases['edit12']='hold '+'r '.join(['Y A ']*12)+'S 300'
+    cases['load12']='hold 30'
+    cases['game12']='220 S 60 S 60 S 60 S 75 A 60 A 60 A 60 A 60 A 60 A 60 A 60 A 60 A 60 S 75 A 100 S 80 S 90 S 90 S 150 120 A 60 A 60 A 60 S 90 180'
+if case in cases and case not in ('pad','edit12','load12','game12') and not jp:
     raise SystemExit('Roteiro exclusivo da vers?o japonesa')
-for token in cases.get(case,' '.join(sys.argv[2:])).split():
+for token in cases.get(case,' '.join(sys.argv[3:] if case=='hudprobe' else sys.argv[2:])).split():
     if token=='_':
         capture()
         continue
-    if token.isdigit():key=0;n=int(token)
+    if token=='hold':key=4;n=45
+    elif token.isdigit():key=0;n=int(token)
     else:key=sum(1<<'BYsSudlrAXLR'.index(k) for k in token);n=4
     prev=bytes(ram)
     for frame in range(n+12):
@@ -198,6 +214,18 @@ if case in ('reload','nameprobe'):
     assert names[0]==bytes.fromhex('0303032a19000000')
     assert b''.join(names[1:])==rom[0x387bb:0x38853]
     assert read_names(rom,save,1)[:2]==('ROM',0x38853)
+if case in ('edit12','load12'):
+    assert bytes(save[256:268])==bytes([0x68])*12, bytes(save[256:268]).hex()
+    assert bytes(save[268:276])==rom[0x38196:0x3819e]
+    assert bytes(save[256+719*12:264+719*12])==rom[0x3818e+719*8:0x38196+719*8]
+    if case=='edit12':
+        import subprocess
+        assert bytes(save[0x2400:0x2408])==bytes([0x68])*8
+        subprocess.run([sys.executable,'-B',__file__,'usa','load12'],input=bytes(save),check=True)
+        sys.exit()
+if case=='game12':
+    assert bytes(ram[0xd478:0xd480])==bytes(ord(ch)+39 for ch in 'ALBUQUER')
+    assert bytes(ram[0xd518:0xd520])==bytes(ord(ch)+39 for ch in 'ALBUQUER')
 capture()
 if len(shots)>1:
     _,w,h,s=shots[-1]

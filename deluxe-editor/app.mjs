@@ -16,6 +16,7 @@ import {validateTitlePresentation,hasTitlePresentationDraft} from '../src/core/d
 import {installScreenAdjustments} from './screen-adjustments.mjs';
 import {migrateScreenAdjustments,validateScreenAdjustments} from '../src/core/deluxe-screen-adjustments.mjs';
 import {installProjectFileActions} from './project-file-actions.mjs';
+import {installMatchHuds} from './match-huds.mjs';
 import {installScreenDesigns} from './screen-designs.mjs';
 import {DESIGN_SCREENS,MATCH_DESIGN_SCREENS,validateScreenDesigns,isExperimentalScreenLayout} from '../src/core/deluxe-screen-designs.mjs';
 import {automaticTeamAbbreviation,explicitTeamAbbreviation,setTeamAbbreviation,ensureDeluxeTeamAbbreviations,preserveNativeTeamAbbreviations,validateNativeTeamAbbreviations} from '../src/core/deluxe-team-abbreviation.mjs';
@@ -96,6 +97,7 @@ function render(){
   renderOverview(document,project);
   renderImprovements();
   screenEditors.render();
+  refreshMatchHuds();
   screenDesigns.render();
   screenAdjustments.render();
   openingEditors.render();
@@ -569,6 +571,7 @@ const scenarioEditor=installScenarioEditor({getProject:()=>project,getFile:()=>f
 const screenAdjustments=installScreenAdjustments({getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,onStatus:status,onPreviewChange:id=>screenDesigns.draw(Object.keys(MATCH_DESIGN_SCREENS).find(k=>MATCH_DESIGN_SCREENS[k]===id)??id)});
 document.addEventListener('deluxe:rules-layout-change',()=>{for(const row of $('rulesTextFields').querySelectorAll('.text-workspace-row'))row.revalidateText?.();});
 const screenDesigns=installScreenDesigns({getProject:()=>project,getFile:()=>file,onStatus:status,drawNative:(id,mode)=>id==='01'?drawNativeMenu(mode):screenEditors.drawNative(MATCH_DESIGN_SCREENS[id]??'open-game',mode)});
+const refreshMatchHuds=installMatchHuds(()=>project,()=>screenDesigns.draw('scoreboard'),status);
 const screenEditors=installScreenEditors({getProject:()=>project,getFile:()=>file,textControl,addPresetButtons,onStatus:status,updateImprovements,onDesignChange:id=>id?screenDesigns.draw(Object.keys(MATCH_DESIGN_SCREENS).find(k=>MATCH_DESIGN_SCREENS[k]===id)??'02'):(screenDesigns.render(),true)});
 const titleComposer=installTitleComposer({getProject:()=>project,getFile:()=>file,onStatus:status});
 

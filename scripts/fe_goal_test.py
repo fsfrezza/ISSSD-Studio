@@ -4,17 +4,25 @@ import struct
 from pathlib import Path
 from fe_records import goal_routes, word
 
-def fixture(rom):
+def fixture(rom,clock=False):
     data=bytearray(rom)
     code=bytearray.fromhex('18 fb c2 30 a2 ff 1f 9a')
     # Emulation starts with DB=0. Assign the inputs through the WRAM mirror.
-    for j,addr in enumerate((0x19d0,0x488,0x3a,0x17b2,0x12f6,0x1e56,0x17c4)):
+    inputs=(0x19d0,0x488,0x3a,0x17b2,0x12f6,0x1e56,0x17c4)
+    if clock:
+        inputs=(0x16d2,0x16e8,0xa8,0x13c0,0x17c0,0x17c2,0x1cb6,0xc0,0x86,0x1e56,0x17c4)
+    for j,addr in enumerate(inputs):
         code+=struct.pack('<BHB BH',0xaf,2*j,0x70,0x8d,addr)
     code+=bytes.fromhex('9c a2 17')
     for j in range(8):
         code+=struct.pack('<BHB BHB',0xaf,16+2*j,0x70,0x8f,0x3fe6+2*j,0x7e)
-    code+=bytes.fromhex('22 16 eb 86')
-    for j,addr in enumerate((0x17a2,0x17b2,0x19d0)):
+    if clock:
+        assert data[0x37f98:0x37f9f]==bytes([255])*7
+        data[0x37f98:0x37f9f]=bytes.fromhex('20 56 e5 20 b7 e5 6b')
+        code+=bytes.fromhex('f4 81 81 ab ab 22 98 ff 86')
+    else:
+        code+=bytes.fromhex('22 16 eb 86')
+    for j,addr in enumerate((0x17a2,0x17c0,0x17c2) if clock else (0x17a2,0x17b2,0x19d0)):
         code+=struct.pack('<BH BHB',0xad,addr,0x8f,32+2*j,0x70)
     # Copy the complete 24-word queue, then wait instead of entering the game.
     code+=bytes.fromhex('a2 2e 00 bd a0 14 9f 40 00 70 ca ca 10 f5 a9 34 12 8f 26 00 70 80 fe')
@@ -70,5 +78,34 @@ def exercise(dll,c,rom):
     with (Path(__file__).resolve().parents[1]/'docs/fe-goal-tests.csv').open('w',newline='') as f:
         w=csv.writer(f)
         w.writerow('19d0 0488 003a 17b2 12f6 1e56 17c4 previous next17b2 next19d0 queue'.split())
+        w.writerows(rows)
+    print(len(rows),'tests')
+
+def clock_tests(dll,c,rom):
+    ram=(c.c_ubyte*8192).from_address(dll.retro_get_memory_data(0))
+    rows=[]
+    def run(remaining,elapsed,position=0x400,already=0,delay=0,paused=0):
+        dll.retro_reset()
+        ram[:112]=bytes(112)
+        struct.pack_into('<11H',ram,0,remaining,elapsed,0,position,already,0,delay,paused,0,0,0)
+        dll.retro_run()
+        assert word(ram,38)==0x1234
+        n=word(ram,32)
+        ids=[word(rom,0x9264+word(ram,64+i))&1023 for i in range(0,n,2)]
+        rows.append([remaining,elapsed,position,already,delay,paused,word(ram,34),word(ram,36),' '.join(map(str,ids))])
+        return [i for i in ids if i]
+    for i in range(1,6):
+        assert run(0x300,i*256)==[447+i],rows[-1]
+        assert not run(0x300,i*256,already=1<<i)
+    assert run(0x100,0x400)==[383],rows[-1]
+    for x in (0x35f,0x660):
+        assert not run(0x300,0x100,x)
+    for x in (0x360,0x65f):
+        assert run(0x300,0x100,x)==[448]
+    assert not run(0x300,0x100,delay=2)
+    assert not run(0x300,0x100,paused=1)
+    with (Path(__file__).resolve().parents[1]/'docs/fe-tempo.csv').open('w',newline='') as f:
+        w=csv.writer(f)
+        w.writerow('16d2 16e8 13c0 17c0 1cb6 00c0 next17c0 next17c2 queue'.split())
         w.writerows(rows)
     print(len(rows),'tests')
