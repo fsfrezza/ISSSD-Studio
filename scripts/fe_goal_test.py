@@ -1,0 +1,74 @@
+"""Execute the unmodified $86:EB16 routine with synthetic inputs at reset."""
+import csv
+import struct
+from pathlib import Path
+from fe_records import goal_routes, word
+
+def fixture(rom):
+    data=bytearray(rom)
+    code=bytearray.fromhex('18 fb c2 30 a2 ff 1f 9a')
+    # Emulation starts with DB=0. Assign the inputs through the WRAM mirror.
+    for j,addr in enumerate((0x19d0,0x488,0x3a,0x17b2,0x12f6,0x1e56,0x17c4)):
+        code+=struct.pack('<BHB BH',0xaf,2*j,0x70,0x8d,addr)
+    code+=bytes.fromhex('9c a2 17')
+    for j in range(8):
+        code+=struct.pack('<BHB BHB',0xaf,16+2*j,0x70,0x8f,0x3fe6+2*j,0x7e)
+    code+=bytes.fromhex('22 16 eb 86')
+    for j,addr in enumerate((0x17a2,0x17b2,0x19d0)):
+        code+=struct.pack('<BH BHB',0xad,addr,0x8f,32+2*j,0x70)
+    # Copy the complete 24-word queue, then wait instead of entering the game.
+    code+=bytes.fromhex('a2 2e 00 bd a0 14 9f 40 00 70 ca ca 10 f5 a9 34 12 8f 26 00 70 80 fe')
+    assert data[0x7bb1:0x7bb1+len(code)]==bytes([255])*len(code)
+    data[0x7bb1:0x7bb1+len(code)]=code
+    data[0x7ffc:0x7ffe]=bytes.fromhex('b1 fb')
+    return bytes(data)
+
+def exercise(dll,c,rom):
+    ram=(c.c_ubyte*8192).from_address(dll.retro_get_memory_data(0))
+    rows=[]
+    def run(flags,kind=0,parity=1,toggle=0,gate=0,mute=0,lock=0,prev=-1):
+        dll.retro_reset()
+        ram[:112]=bytes(112)
+        struct.pack_into('<7H',ram,0,flags,kind,parity,toggle,gate,mute,lock)
+        struct.pack_into('<8h',ram,16,*([prev]*8))
+        dll.retro_run()
+        assert word(ram,38)==0x1234
+        n=word(ram,32)
+        assert n<=48 and n%2==0
+        offsets=[word(ram,i) for i in range(64,64+n,2)]
+        ids=[word(rom,0x9264+k)&1023 for k in offsets]
+        rows.append([hex(flags),kind,parity,hex(toggle),gate,mute,lock,prev,hex(word(ram,34)),hex(word(ram,36)),' '.join(map(str,ids))])
+        return [i for i in ids if i]
+    for counter,index,pc,ids,complete in goal_routes(rom):
+        group=(int(counter,16)-0x3fe6)//2
+        flag=[0,0x8000,0,0x4000,0x2000,0x1000,0x800,0x400][group]
+        got=run(flag,2 if group==2 else 0,0 if group==6 else 1,prev=index-1)
+        assert complete and got[-len(ids.split()):]==list(map(int,ids.split())),(counter,index,got,ids)
+    for k in range(128):
+        for parity in (0,1):
+            flags=k<<9
+            if flags&0x8000:
+                answer=[72]
+            elif flags&0x4800:
+                answer=[555] if flags&0x800 and not parity else [73]
+            elif flags&0x2000:
+                answer=[102]
+            elif flags&0x1000:
+                answer=[90]
+            elif flags&0x400 and parity:
+                answer=[59]
+            else:
+                answer=[102,105]
+            question=[248,260] if flags&0x200 else [373,259]
+            assert run(flags,parity=parity)==question+answer,(flags,parity)
+            assert rows[-1][9]=='0x0'
+    for bit in range(1,8):
+        assert run([0,0x8000,0,0x4000,0x2000,0x1000,0x800,0x400][bit],
+            2 if bit==2 else 0,0 if bit==6 else 1,toggle=1<<bit)[-2:]==[102,105]
+    for arg in ('gate','mute','lock'):
+        assert not run(0x400,**{arg:2})
+    with (Path(__file__).resolve().parents[1]/'docs/fe-goal-tests.csv').open('w',newline='') as f:
+        w=csv.writer(f)
+        w.writerow('19d0 0488 003a 17b2 12f6 1e56 17c4 previous next17b2 next19d0 queue'.split())
+        w.writerows(rows)
+    print(len(rows),'tests')

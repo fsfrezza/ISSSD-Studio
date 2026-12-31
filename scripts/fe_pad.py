@@ -1,11 +1,58 @@
 import os,sys,ctypes as c,struct,zlib
 from pathlib import Path
 if len(sys.argv)<3 or sys.argv[1] not in ('jp','usa'):
-    raise SystemExit('fe_pad.py jp|usa [pad|names|match|control|sequ?ncia de bot?es]')
+    raise SystemExit('fe_pad.py jp|usa [pad|names|match|control|tracegoals|store|verify|tokens]')
 jp=sys.argv[1]=='jp'
 root=Path(os.environ.get('FE_ROMS',r'C:\EMULADORES\Super Nintendo\JOGOS'))
 rom=next(root.glob('Jikkyou*Fighting*.sfc' if jp else '*Deluxe (USA).sfc')).read_bytes()
 assert zlib.crc32(rom)==(0xe7559d73 if jp else 0xa20e602)
+# Only the disposable emulation buffer is instrumented. Never write a ROM.
+case=sys.argv[2]
+if case=='goals':
+    import fe_goal_test
+    assert jp
+    rom=fe_goal_test.fixture(rom)
+if case in ('store','verify'):
+    assert not jp
+    width=int(sys.argv[3])
+    assert width in (10,12)
+    packed=sys.argv[4:]==['packed']
+    assert not packed or width==12
+    size=8192 if width==10 or packed else 16384
+    length=7560 if packed else 720*width
+    expected=sys.stdin.buffer.read(length)
+    assert len(expected)==length
+    image=bytearray(rom)
+    image[0x7fd6]=2
+    image[0x7fd8]=size.bit_length()-11
+    # Temporary boot test. Copy a host fixture from WRAM or compare a reloaded
+    # save against it. Return to the original reset entry in emulation mode.
+    assert image[0x7ffc:0x7ffe]==bytes.fromhex('90 ff')
+    code=bytearray.fromhex('18 fb c2 30 a2 00 00')
+    loop=len(code)
+    code+=bytes.fromhex('bf 00 40 7f')
+    code+=bytes.fromhex('9f 00 01 70' if case=='store' else 'df 00 01 70 d0 11')
+    code+=bytes.fromhex('e8 e8 e0')+struct.pack('<H',len(expected))
+    code+=bytes([0xd0,(loop-len(code)-2)&255])
+    code+=bytes.fromhex('a9 5a a5 8f 00 00 70 80 08 ea a9 00 00 8f 00 00 70')
+    code+=bytes.fromhex('38 fb 4c 90 ff')
+    assert image[0x7828:0x7828+len(code)]==b'\xff'*len(code)
+    image[0x7828:0x7828+len(code)]=code
+    image[0x7ffc:0x7ffe]=bytes.fromhex('28 f8')
+    rom=bytes(image)
+if case=='tracegoals':
+    assert jp and rom[0x36b1e:0x36b21]==bytes.fromhex('202eeb')
+    image=bytearray(rom)
+    image[0x7fd8]=4
+    # Enter before the question, preserve A/P and tail-call the original JSR target.
+    hook=bytearray.fromhex('08 48')
+    for j,addr in enumerate((0x19d0,0x0488,0x003a,0x17b2,0x12f6)):
+        hook+=struct.pack('<BHBHB',0xad,addr,0x8f,0x2000+2*j,0x70)
+    hook+=bytes.fromhex('68 28 4c 2e eb')
+    assert image[0x37f98:0x37f98+len(hook)]==b'\xff'*len(hook)
+    image[0x37f98:0x37f98+len(hook)]=hook
+    image[0x36b1e:0x36b21]=bytes.fromhex('2098ff')
+    rom=bytes(image)
 dll=c.CDLL(str(os.environ.get('FE_CORE',Path.home()/'AppData/Local/Temp'/'fe-core/snes9x_libretro.dll')))
 P,U=c.c_void_p,c.c_uint
 refs=[]
@@ -30,6 +77,25 @@ game=(P*4)(None,c.addressof(buf),len(rom),None)
 assert dll.retro_load_game(game)
 dll.retro_get_memory_data.restype=P
 ram=(c.c_ubyte*131072).from_address(dll.retro_get_memory_data(2))
+if case in ('store','verify'):
+    import subprocess
+    assert dll.retro_get_memory_size(0)==size
+    save=(c.c_ubyte*size).from_address(dll.retro_get_memory_data(0))
+    if case=='verify':
+        save[0x100:0x100+len(expected)]=sys.stdin.buffer.read()
+    ram[0x14000:0x14000+len(expected)]=expected
+    for _ in range(5):
+        dll.retro_run()
+    assert bytes(save[:2])==b'\x5a\xa5'
+    payload=bytes(save[0x100:0x100+len(expected)])
+    assert payload==expected
+    print(case,width,size,len(payload))
+    if case=='store':
+        subprocess.run([sys.executable,__file__,'usa','verify',*sys.argv[3:]],input=expected+payload,check=True)
+    sys.exit()
+if case=='goals':
+    fe_goal_test.exercise(dll,c,rom)
+    sys.exit()
 def snap():
     data,w,h,s=screen
     def chunk(t,x):return struct.pack('>I',len(x))+t+x+struct.pack('>I',zlib.crc32(t+x))
@@ -52,7 +118,10 @@ cases={'pad':menu+'u u A 60 d _ sL _ sR _ sX',
        'names':intro+'A 60 r u A 60 d d d d d A 60 A 60 A 60 _ d A _ A _ R',
        'match':game_start+'B 100 A 90 Y 100 600 1200',
        'control':game_start+'500'}
-case=sys.argv[2]
+if case=='tracegoals':
+    assert dll.retro_get_memory_size(0)==16384
+    trace=(c.c_ushort*5).from_address(dll.retro_get_memory_data(0)+0x2000)
+    cases['tracegoals']=cases['cpu']
 cases['nameprobe']=cases['names'].split(' _')[0]+' _ d A A A u A 50 B 50 _ A 50 _ A 50 _ A 50'
 cases['reload']=cases['names'].split(' _')[0]
 if case in ('nameprobe','reload'):
@@ -64,6 +133,7 @@ if case in ('nameprobe','reload'):
         save[:]=data
     old=bytes(save)
 qprev=None
+last_trace=None
 if case in cases and case!='pad' and not jp:
     raise SystemExit('Roteiro exclusivo da vers?o japonesa')
 for token in cases.get(case,' '.join(sys.argv[2:])).split():
@@ -81,11 +151,14 @@ for token in cases.get(case,' '.join(sys.argv[2:])).split():
         if state!=last and 0<state[0]<=574 and (not last or state[0]!=last[0]):
             print(tick,token,state)
         last=state
-        if case=='cpu' and tick>1500:
+        if case in ('cpu','tracegoals') and tick>1500:
+            if case=='tracegoals' and tuple(trace)!=last_trace:
+                last_trace=tuple(trace)
+                print('ENTRY',tick,*map(hex,trace))
             if tick in (8431,12062,12515,17018):
                 flags=[hex(struct.unpack_from('<H',ram,k)[0]) for k in (0x488,0x19d0,0x17b2,0x3a)]
                 print('flags',tick,*flags)
-            if tick in (12515,17018):
+            if case=='cpu' and tick in (12515,17018):
                 expected=59 if tick==12515 else 90
                 slot=0x3ff4 if expected==59 else 0x3ff0
                 assert bytes(ram[slot:slot+2])==bytes(2)
@@ -94,7 +167,7 @@ for token in cases.get(case,' '.join(sys.argv[2:])).split():
                 q=struct.unpack_from('<%dH'%(size//2),ram,0x14a0)
                 if q!=qprev:
                     ids=[struct.unpack_from('<H',rom,0x9264+k)[0]&1023 for k in q if k<=1710]
-                    if tick in (12515,17018):
+                    if case=='cpu' and tick in (12515,17018):
                         assert ids[-6:]==[373,0,259,0,expected,0]
                     print('Q',tick,ids,bytes(ram[0x3fe6:0x3ff6]).hex(),bytes(ram[0x17c0:0x17c6]).hex())
                 qprev=q
