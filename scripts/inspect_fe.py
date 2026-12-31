@@ -9,6 +9,9 @@ def index(data,base,end):
     for i in range(1,end):
         pos=base+i*3
         addr=int.from_bytes(data[pos:pos+3],"little")
+        if not addr:
+            continue
+        assert addr & 0x8000 and addr>=0x800000
         offset=((addr>>16)&127)*32768+(addr&32767)
         size=struct.unpack_from("<H",data,offset)[0]*3
         headers=data[offset+2:offset+2+size:9]
@@ -30,6 +33,42 @@ for label,d,t,n in [('jp',jp,0x11c1d,575),('usa',us,0x11d98,75)]:
             counts[status]+=1
             w.writerow([i,addr,pc,size,end,status])
     print(label,counts)
+    if label=='jp':
+        docs=Path(__file__).resolve().parents[1]/'docs'
+        with (docs/'fe-escuta.csv').open(encoding='utf8') as f:
+            tags={int(i):tag for i,tag in list(csv.reader(f))[1:]}
+        sources={}
+        with (docs/'fe-jp-catalogo.csv').open('w',encoding='utf8',newline='') as f:
+            w=csv.writer(f)
+            w.writerow(['id','fonte','grupo','tema','deslocamentos_decimais_9264'])
+            for i,addr,pc,*_ in index(d,t,n):
+                ref=sources.setdefault(pc,i)
+                tag=tags[ref]
+                group=('comentário provável' if tag.startswith('!') else
+                       'pergunta provável' if tag.startswith('?') else
+                       'efeito' if ref in (120,121) else
+                       'título' if ref in (40,41) else
+                       'número' if tag.startswith('camisa') else
+                       'equipe ou local' if 149<=ref<=237 or ref in (2,518,519,520,521,522,526) else
+                       'placar' if 476<=ref<=494 else 'narração ou reação')
+                offsets=[str(k) for k in range(0,1713,3)
+                         if struct.unpack_from('<H',d,0x9264+k)[0]&1023==i]
+                w.writerow([i,ref,group,tag.lstrip('!?'),' '.join(offsets)])
+        assert len(sources)==len(tags)==495
+        with (docs/'fe-chamadas.csv').open('w',encoding='utf8',newline='') as f:
+            w=csv.writer(f)
+            w.writerow(['pc_candidato','indice_dec','id','tema','instrucao_seguinte'])
+            by_id={i:sources[pc] for i,_,pc,*_ in index(d,t,n)}
+            for pc in range(0x359cb,0x37460):
+                if d[pc]!=0xa9:
+                    continue
+                k=struct.unpack_from('<H',d,pc+1)[0]
+                if k%3 or k>1710:
+                    continue
+                voice=struct.unpack_from('<H',d,0x9264+k)[0]&1023
+                tag=tags.get(by_id.get(voice),'')
+                if tag.startswith(('!','?')):
+                    w.writerow([hex(pc),k,voice,tag[1:],d[pc+3:pc+6].hex()])
 
     # Trace the consecutive (10-bit sound ID, timer) records at the playback site.
     offset=0x9267 if label=='jp' else 0x92a5

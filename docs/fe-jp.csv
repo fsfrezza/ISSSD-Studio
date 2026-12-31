@@ -254,7 +254,6 @@ id,lorom_header,pc_payload,declared_bytes,first_end_bytes,status
 253,0xbeba91,0x1f3a93,2745,2745,exact
 254,0xb6986a,0x1b186c,1893,1890,early
 255,0xb4f6e4,0x1a76e6,2322,2322,exact
-256,0x0,0x2,192840,27,early
 257,0xbeed1d,0x1f6d1f,2547,2547,exact
 258,0xb38000,0x198002,2691,2691,exact
 259,0xbee0f1,0x1f60f3,3114,3114,exact
@@ -510,7 +509,6 @@ id,lorom_header,pc_payload,declared_bytes,first_end_bytes,status
 509,0xce8e4b,0x270e4d,2271,2268,early
 510,0xd3c080,0x29c082,2250,2250,exact
 511,0xc3e384,0x21e386,1908,1908,exact
-512,0x0,0x2,192840,27,early
 513,0xc7cd76,0x23cd78,2358,2358,exact
 514,0xc3d9d7,0x21d9d9,2475,2475,exact
 515,0xd6bafa,0x2b3afc,2277,2277,exact
