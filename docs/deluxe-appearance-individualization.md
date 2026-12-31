@@ -195,3 +195,22 @@ para 16 cortes, sem tabelas). Portanto a solução deve reutilizar
 corpos e compor as cabeças no caminho de cache/upload, ou estender a
 sobreposição nativa sem herdar o limite de três titulares especiais.
 Não foi alterado o limite de IDs da interface nesta etapa.
+
+### Auditoria dos sprites não classificados
+
+Com leitura de VRAM, OAM e configuração OBSEL pelo core diagnóstico,
+66 das 74 entradas não classificadas dos slots 2/3 puderam ter suas
+cores de tile examinadas em quadros com OAM coincidente. Dessas, 60
+usavam pelo menos um índice de 1 a 6 (cabelo ou rampa de pele).
+Portanto não basta presumir que esses objetos usam só cores de
+uniforme. A análise adicional do trace associou 11 entradas por
+execução a subobjetos nas páginas 0AA0/0AD0 (não às páginas alinhadas
+dos atores), e outras 26 não tiveram write de atributo identificado
+pelo trace. O próximo passo é mapear os subobjetos e a origem das
+entradas restantes, inclusive aquelas que persistem entre quadros.
+
+Para reproduzir a leitura de pixels, acrescentar
+`--obj-offsets BASE SELECT SIZE` com os offsets, relativos a
+CGDATA, dos campos OBJNameBase, OBJNameSelect e OBJSizeSelect de SPPU
+(2052, 2054 e 2056 no build local; não usar cegamente com outro build).
+A leitura de VRAM é feita apenas nos quadros de OAM coincidente.

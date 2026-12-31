@@ -94,7 +94,27 @@ def load_probe():
     return module
 
 
-def audit(rom, catalog, core, samples, oam_offset, flip=False):
+def obj_pixels(vram, low, high, index, base, select):
+    """4bpp color indices for size mode 0 (8x8 or 16x16)."""
+    attr = low[index*4+3]
+    name = low[index*4+2] + 256*(attr&1)
+    large = bool(high[index//4] >> ((index%4)*2) & 2)
+    indices = set()
+    for ty in range(1+large):
+        for tx in range(1+large):
+            tile = ((name&0x1f0) | ((name+tx)&15)) + ty*16
+            tile &= 511
+            loc = (base+tile*32+(select if tile&256 else 0))&65535
+            for y in range(8):
+                for x in range(8):
+                    indices.add(sum(
+                        ((vram[(loc+(p//2)*16+2*y+p%2)&65535]>>(7-x))&1)<<p
+                        for p in range(4)
+                    ))
+    return indices
+
+
+def audit(rom, catalog, core, samples, oam_offset, flip=False, obj_offsets=None):
     m = load_probe()
     e = m.Emulator(core, rom)
     try:
@@ -117,9 +137,12 @@ def audit(rom, catalog, core, samples, oam_offset, flip=False):
                 continue
             attrs, vis = m.trace_frame(e), m.visible_line_attributes(e)
             rows = {}
+            unclassified = []
             for a, v in vis.items():
                 if a not in attrs or attrs[a][1] != v:
                     unknown[v>>1&7] += 1
+                    if v>>1&7 in (2,3):
+                        unclassified.append(a)
                     continue
                 try:
                     identity = m.actor_identity(e, attrs[a][0])
@@ -141,8 +164,25 @@ def audit(rom, catalog, core, samples, oam_offset, flip=False):
             low = C.string_at(e.ram+0x1e0,512)[::-1]
             high = C.string_at(e.ram+0x3e0,32)
             e.frames(1)
-            if C.string_at(m.palette_ptr(e)+oam_offset,544) != low+high:
+            ptr = m.palette_ptr(e)
+            if C.string_at(ptr+oam_offset,544) != low+high:
                 errors['oam_mismatch'] += 1
+            elif obj_offsets is not None and unclassified:
+                bo, so, zo = obj_offsets
+                base = C.c_uint16.from_address(ptr+bo).value
+                select = C.c_uint16.from_address(ptr+so).value
+                size = C.c_uint8.from_address(ptr+zo).value
+                if size != 0:
+                    errors['unsupported_obj_size'] += 1
+                else:
+                    vram_ptr = e.lib.retro_get_memory_data(3)
+                    if not vram_ptr or e.lib.retro_get_memory_size(3) != 65536:
+                        raise RuntimeError('Diagnostic VRAM is unavailable')
+                    vram = C.string_at(vram_ptr,65536)
+                    for a in unclassified:
+                        counts['unclassified_changed_slot_tiles'] += 1
+                        if obj_pixels(vram,low,high,(0x3dc-a)//4,base,select) & set(range(1,7)):
+                            counts['unclassified_using_skin_or_hair_indices'] += 1
             counts['frames'] += 1
             if m.cgram(e)[128:192] != pal[128:192]:
                 errors['cgram_changed'] += 1
@@ -159,12 +199,15 @@ if __name__ == '__main__':
     p.add_argument('--samples', type=int, default=80)
     p.add_argument('--oam-offset', type=int, required=True,
                    help='Build-specific CGDATA to OAMData offset in diagnostic core')
+    p.add_argument('--obj-offsets', type=int, nargs=3,
+                   metavar=('BASE','SELECT','SIZE'),
+                   help='Optional build-specific offsets of OBJNameBase/Select/SizeSelect relative to CGDATA')
     args = p.parse_args()
     if args.samples <= 0:
         p.error('samples must be positive')
     catalog = json.loads(Path(args.catalog).read_text())
     rom = build_prototype(sys.stdin.buffer.read(), catalog)
-    results = [audit(rom,catalog,args.core,args.samples,args.oam_offset,flip)
+    results = [audit(rom,catalog,args.core,args.samples,args.oam_offset,flip,args.obj_offsets)
                for flip in (False, True)]
     print(json.dumps(dict(experimental=True, production_ready=False, runs=results),indent=2))
     if any(r['errors'].get('wrong_assignment') or not r['counts'].get('three_plus_one_frames') for r in results):
