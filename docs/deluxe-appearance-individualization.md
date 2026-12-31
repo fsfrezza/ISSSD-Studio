@@ -389,3 +389,69 @@ de descritores e frames, reservar um pool de staging que respeite a
 vida de cada DMA, medir o custo numa partida com todos os atletas
 usando cabelos personalizados e testar as interações com paletas.
 O recurso permanece indisponível na compilação de produção.
+
+### Seleção nativa pela identidade do elenco (IDs 16–31)
+
+A leitura da WRAM na partida confirmou os slots de linha: páginas
+0600–0F00 (lado 1) e 1100–1A00 (lado 2), índice em `$68` da página.
+Os índices 1–10 remetem às posições das duas listas de 20 registros
+em 7E:3F90 e 7E:3FA4. As páginas 0500 e 1000 correspondem aos slots
+de goleiro; não são tratadas como jogadores de linha. Os words de
+equipe em 7E:0DA0/0EA0 contêm o índice multiplicado por dois.
+
+O modo de diagnóstico `roster` acrescenta uma tabela externa de
+1.200 bytes (60 × 20 registros) de IDs de cabelo, preservando o byte
+nativo de aparência. 0xFF mantém a rota original; 16–31 selecionam
+um dos 16 quadros canônicos sintéticos de 32 bytes do descritor em
+teste. O hardware consulta a posição do elenco, valida o registro
+(sem incluir goleiros), calcula equipe × 20 + registro, e usa o
+resultado para escolher o quadro, sem o host escrever os gráficos.
+Ainda há guardas de ator, pose, confronto e ponteiro específicas
+do protótipo anterior; não constitui lookup geral de poses.
+
+A auditoria de 4 execuções de 900 quadros cada, com o projeto de
+30/12, verificou os dois lados. No quadro 60 de cada execução, o
+host trocou **apenas** duas posições de cada lista de elenco (7↔12
+e 9↔13); os registros ativos passaram a selecionar outros estilos.
+É uma simulação controlada da mudança de identidade, não uma
+substituição feita pelo menu, e não confere atualização dos demais
+campos de um jogador substituído.
+
+| IDs testados | Metades exatas | Bytes exatos |
+| --- | ---: | ---: |
+| 16–19 | 42 | 9.888 |
+| 20–23 | 38 | 8.992 |
+| 24–27 | 40 | 9.440 |
+| 28–31 | 40 | 9.440 |
+| Total | 160 | 37.760 |
+
+Cada ID foi observado na VRAM; nenhum byte divergente e nenhum
+erro de fila foi registrado. O campo de estilo é selecionado pela
+CPU e a comparação usa a identidade do elenco capturada no fim
+do quadro (a troca do teste é entre quadros). O teste não demonstra
+que todos os modos usam a mesma tabela de escalação, nem que a
+rotina nativa de substituição invalida imediatamente o cache dos
+sprites. A tentativa mais tardia de troca (quadro 900) não chegou
+a observar as duas novas identidades; por isso o roteiro usa a
+janela de quadro 60, verificada em quatro execuções.
+
+Reprodução com os mesmos arquivos locais (não versionar a saída):
+
+```sh
+for batch in 0 1 2 3; do
+  node scripts/diagnostics/hair-compositor-fixture.mjs \
+    ROM_BASE ROM_COMPILADA 1 roster "$batch" > /tmp/hair-roster.json
+  python scripts/diagnostics/hair-native-compositor-probe.py \
+    --fixture /tmp/hair-roster.json --core CORE --compact \
+    --roster-swap --swap-frame 60 --frames 900 < ROM_COMPILADA
+done
+```
+
+O core deve registrar D/X/Y/S nos eventos WRITE e os eventos ASSET
+das transferências OBJ, como nas provas anteriores. Os 16 estilos
+são padrões sintéticos diferenciados, não desenhos finais de
+cortes. Nenhuma mudança à estrutura do arquivo de projeto ou ao
+Editor nesta fase. Continuam pendentes o atlas genérico de poses
+e frames, a reserva segura de WRAM (a tabela é de ROM, não de WRAM),
+o teste com todos os jogadores, a substituição real e a integração
+das paletas. A segunda cor independente continua fora do escopo.

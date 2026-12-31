@@ -49,3 +49,24 @@ class HairNativeCompositorTest(unittest.TestCase):
         original=rom();original[probe.SITE]=0
         with self.assertRaises(ValueError):probe.build(original,fixture())
         with self.assertRaises(ValueError):probe.build(rom(),[fixture(),fixture()])
+
+    def test_roster_table_and_16_packed_frames(self):
+        original=rom()
+        f=fixture()
+        f['variants']={str(style):dict(headPacked=[style-16|(style-16)<<4]*32,
+                                       drawOrder=[style-16]*64,expected=[0]*68)
+                       for style in range(16,32)}
+        table=[255]*1200
+        table[31*20+7]=16
+        table[2*20+9]=31
+        patched=probe.build(original,[f],True,table)
+        self.assertEqual(patched[0x258100+31*20+7],16)
+        self.assertEqual(patched[0x258100+2*20+9],31)
+        self.assertEqual(patched[0x259800:0x259820],bytes([0]*32))
+        self.assertEqual(patched[0x2599e0:0x259a00],bytes([255]*32))
+        for invalid in (table[:-1],[32]+table[1:],[15]+table[1:]):
+            with self.assertRaises(ValueError):probe.build(original,[f],True,invalid)
+        with self.assertRaises(ValueError):probe.build(original,f,True,table)
+        with self.assertRaises(ValueError):probe.build(original,[f],False,table)
+        f['variants']['31']['headPacked'][0]=0
+        with self.assertRaises(ValueError):probe.build(original,[f],True,table)

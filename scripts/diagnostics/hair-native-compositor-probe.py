@@ -1,6 +1,6 @@
 """Isolated native 65c816 hair composition / actual VRAM readback.
-Uses audited actors/poses and synthetic 64-pixel patterns. No editor
-integration, no new player ID, no ROM output. Scratch WRAM was unchanged
+Uses audited actors/poses and synthetic 64-pixel patterns. Optional native
+roster-to-style lookup exercises IDs 16–31. No editor integration or ROM output. Scratch WRAM was unchanged
 in the sampled baseline but is NOT a production reservation.
 """
 import argparse
@@ -42,9 +42,10 @@ def decode_map(data):
         next_start=start+count
     return out
 
-def build_case(b,f,base,compact=False):
+def build_case(b,f,base,compact=False,roster_table=None):
     stage=f.get('stage',STAGE)
-    if b[base:base+0x800]!=b'\xff'*0x800 or stage not in (0xdb00,STAGE):
+    space=0x1000 if roster_table is not None else 0x800
+    if b[base:base+space]!=b'\xff'*space or stage not in (0xdb00,STAGE):
         raise ValueError('Diagnostic case/space incompatible')
     size=f['top']+f['bottom']+4
     if size>0x200 or size<4 or len(f['map'])!=64 or len(f['drawOrder'])!=64 or len(f['expected'])!=size:
@@ -59,7 +60,7 @@ def build_case(b,f,base,compact=False):
             raise ValueError('Invalid map destination')
     src=cpu(f['source'])
     if (src&0xffff)+size>0x10000:raise ValueError('Body crosses source bank')
-    data_map=base+0x400;data_head=base+0x490;data_mask=base+0x510;data_colors=base+0x520
+    data_map=base+0x400;data_head=base+(0x800 if roster_table is not None else 0x490);data_mask=base+0x510;data_colors=base+0x520
     if compact:
         encoded=bytes(f['compactMap'])
         if decode_map(encoded)!=f['map']:raise ValueError('Packed map parity failed')
@@ -71,7 +72,15 @@ def build_case(b,f,base,compact=False):
         flip_xor=(7 if flip&64 else 0)|(56 if flip&128 else 0)
         decoded=[(head[(i^flip_xor)//2]>>((i^flip_xor)%2*4))&15 for i in range(64)]
         if decoded!=f['drawOrder']:raise ValueError('Packed head parity failed')
-        b[data_head:data_head+32]=head
+        if roster_table is not None:
+            for j,style in enumerate(range(16,32)):
+                variant=f['variants'][str(style)]
+                packed=bytes(variant['headPacked'])
+                if len(packed)!=32 or len(variant['expected'])!=size or [
+                    (packed[(i^flip_xor)//2]>>((i^flip_xor)%2*4))&15 for i in range(64)
+                ]!=variant['drawOrder']:raise ValueError('Invalid roster frame')
+                b[data_head+j*32:data_head+(j+1)*32]=packed
+        else:b[data_head:data_head+32]=head
     else:b[data_head:data_head+128]=b''.join(word(v) for v in f['drawOrder'])
     masks=[0xffff^((1<<i)|(1<<(i+8))) for i in range(8)]
     b[data_mask:data_mask+16]=b''.join(word(v) for v in masks)
@@ -101,6 +110,23 @@ def build_case(b,f,base,compact=False):
         longop(0xaf,a);imm(0xc9,v);br(0xd0,'original')
     imm(0xc0,0x3200);br(0x90,'original')
     imm(0xc0,0x3250);br(0xb0,'original')
+    if roster_table is not None:
+        # Read native lineup slot and resolve current roster record. Do not
+        # use actor page as a player ID: the lineup can change.
+        side=int(f['actor']>=0x1000)
+        emit('a5 68');imm(0x29,255);imm(0xc9,1);br(0x90,'original')
+        imm(0xc9,11);br(0xb0,'original');emit('aa')
+        longop(0xbf,0x7e3fa4 if side else 0x7e3f90);imm(0x29,31)
+        br(0xf0,'original');imm(0xc9,11);br(0xf0,'original')
+        imm(0xc9,20);br(0xb0,'original')
+        # Team word is doubled; team*20 = team*4 + team*16.
+        emit('48');longop(0xaf,0x7e0ea0 if side else 0x7e0da0)
+        emit('0a');longop(0x8f,0x7f0000+WORK+20)
+        emit('0a 0a 18');longop(0x6f,0x7f0000+WORK+20)
+        emit('18 63 01 aa 68') # ADC roster on stack, restore stack
+        longop(0xbf,cpu(roster_table));imm(0x29,255)
+        imm(0xc9,16);br(0x90,'original');imm(0xc9,32);br(0xb0,'original')
+        emit('38');imm(0xe9,16);emit('0a 0a 0a 0a 0a');longop(0x8f,0x7f0000+WORK+18)
     # Copy only the bald body block, including its two native length words.
     imm(0xa9,size-1);imm(0xa2,src&0xffff);imm(0xa0,stage)
     c.extend([0x54,0x7f,src>>16]) # MVN, DB becomes 7F
@@ -138,7 +164,10 @@ def build_case(b,f,base,compact=False):
     if compact:
         # Canonical 32-byte frame, flip both axes by XOR on pixel index.
         # The two nibbles preserve the 16 palette indices independently.
-        emit('98 4a');imm(0x49,flip_xor);emit('4a aa')
+        emit('98 4a');imm(0x49,flip_xor);emit('4a')
+        if roster_table is not None:
+            emit('08 18');absop(0x6d,WORK+18);emit('aa 28')
+        else:emit('aa')
         longop(0xbf,cpu(data_head));br(0x90,'low_nibble')
         emit('4a 4a 4a 4a')
         label('low_nibble');imm(0x29,15)
@@ -166,26 +195,34 @@ def build_case(b,f,base,compact=False):
     if len(c)>0x400:raise ValueError('Code overlaps diagnostic tables')
     b[base:base+len(c)]=c
 
-def build(rom,fixtures,compact=False):
+def build(rom,fixtures,compact=False,roster_table=None):
     b=bytearray(rom)
     if len(b)!=0x400000 or b[SITE:SITE+len(SIG)]!=SIG:
         raise ValueError('Diagnostic hook incompatible')
     if isinstance(fixtures,dict):
+        if roster_table is not None:raise ValueError('Roster mode requires multi-pose fixture')
         build_case(b,fixtures,BASE,compact)
         entry=BASE
     else:
         # Separate diagnostic reservation, do not use a hole in production.
         entry=0x258000
-        if not 1<=len(fixtures)<=4 or b[entry:entry+0x2800]!=b'\xff'*0x2800:
+        stride=0x1000 if roster_table is not None else 0x800
+        extent=stride*(len(fixtures)+1)
+        if not 1<=len(fixtures)<=4 or b[entry:entry+extent]!=b'\xff'*extent:
             raise ValueError('Multi-pose diagnostic range occupied')
         if len({f['descriptor'] for f in fixtures})!=len(fixtures):
             raise ValueError('Duplicate dispatcher descriptor')
+        table_pc=entry+0x100 if roster_table is not None else None
+        if roster_table is not None:
+            if not compact or len(roster_table)!=60*20 or any(v!=255 and not 16<=v<32 for v in roster_table):
+                raise ValueError('Invalid diagnostic roster table')
+            b[table_pc:table_pc+len(roster_table)]=bytes(roster_table)
         # Dispatch without changing the width or condition flags seen by
         # the original AND/STA. A single JSL returns from either case.
         dispatch=bytearray(b'\x08')
         for i,f in enumerate(fixtures):
-            base=entry+0x800*(i+1)
-            build_case(b,f,base,compact)
+            base=entry+stride*(i+1)
+            build_case(b,f,base,compact,table_pc)
             dispatch.extend(b'\xe0'+word(f['descriptor'])+b'\xd0\x05\x28\x5c'+long(cpu(base)))
         dispatch.extend(b'\x28'+SIG+b'\x6b')
         b[entry:entry+len(dispatch)]=dispatch
@@ -240,10 +277,10 @@ def run_single(rom,f,core,frames):
 
 
 QUEUE=re.compile(r'^WRITE (84e716|84e726|84e762) 7e([0-9a-f]+) ([0-9a-f]+) 2 D=([0-9a-f]+) X=([0-9a-f]+) Y=([0-9a-f]+)',re.I)
-def run_multi(rom,fixtures,core,frames):
+def run_multi(rom,fixtures,core,frames,roster_table=None,swap=False,swap_frame=None):
     m=load_probe();e=m.Emulator(core,rom);counts=Counter();errors=Counter()
     by_identity={(f['actor'],f['descriptor']):f for f in fixtures}
-    stages={f['stage'] for f in fixtures};queued={};pending=[]
+    stages={f['stage'] for f in fixtures};queued={};pending=[];swap_done=False
     def parse_lines(lines):
         transfers=[]
         for line in lines:
@@ -254,6 +291,14 @@ def run_multi(rom,fixtures,core,frames):
                     if v!=0x7f80:queued.pop(y,None);continue
                     f=by_identity.get((actor,desc))
                     if not f:errors['unexpected_staged_actor']+=1;continue
+                    if roster_table is not None:
+                        side,roster=m.actor_identity(e,actor)
+                        team=e.read(0xea0 if side else 0xda0)//2
+                        style=roster_table[team*20+roster]
+                        if not 16<=style<32:
+                            errors['unexpected_style']+=1;continue
+                        f={**f,**f['variants'][str(style)],'style':style,'roster':roster}
+                        counts[f'selected_{team}_{roster}_{style}']+=1
                     stage=f['stage']
                     if any(p[0]['stage']==stage for p in pending) or any(z['stage']==stage for z in queued.values()):
                         errors['stage_reused_before_dma']+=1
@@ -296,6 +341,14 @@ def run_multi(rom,fixtures,core,frames):
         if [e.read(0xda0)//2,e.read(0xea0)//2]!=[31,2]:raise RuntimeError('Wrong pairing')
         clock_start=e.read(m.MATCH_CLOCK)
         for step in range(frames):
+            if swap and step==(frames//2 if swap_frame is None else swap_frame):
+                # Controlled substitution-table perturbation, not a native
+                # substitution-menu test. Never change actor graphics via host.
+                for a,b in ((0x3f90+7,0x3f90+12),(0x3fa4+9,0x3fa4+13)):
+                    pa=C.c_uint8.from_address(e.ram+a);pb=C.c_uint8.from_address(e.ram+b)
+                    pa.value,pb.value=pb.value,pa.value
+                swap_done=True
+                counts['swap_at_frame']=step
             transfers=capture(lambda:e.frames(1,m.gameplay_button(e,step//30) if step%30<2 else None))
             if not any(x[2] for x in transfers):continue
             counts['frames_with_staged_dma']+=1
@@ -311,8 +364,10 @@ def run_multi(rom,fixtures,core,frames):
                 else:
                     counts['parts_exact']+=1;counts['bytes_exact']+=n
                     counts['exact_'+hex(f['actor'])+'_'+hex(f['descriptor'])]+=1
+                    if roster_table is not None:
+                        counts[f"exact_style_{f['actor']:x}_{f['roster']}_{f['style']}"]+=1
             if len(seen)>1:counts['frames_with_two_staged_actors']+=1
-        return dict(counts=dict(counts),errors=dict(errors),pending_parts_at_stop=len(pending),warmup=warmup_counts,clock_start=clock_start,clock_end=e.read(m.MATCH_CLOCK))
+        return dict(counts=dict(counts),errors=dict(errors),pending_parts_at_stop=len(pending),roster_swap=swap_done,warmup=warmup_counts,clock_start=clock_start,clock_end=e.read(m.MATCH_CLOCK))
     finally:e.close()
 
 if __name__=='__main__':
@@ -321,11 +376,19 @@ if __name__=='__main__':
     p.add_argument('--core',required=True)
     p.add_argument('--frames',type=int,default=900)
     p.add_argument('--compact',action='store_true')
-    args=p.parse_args();f=json.loads(Path(args.fixture).read_text())
+    p.add_argument('--roster-swap',action='store_true')
+    p.add_argument('--swap-frame',type=int)
+    args=p.parse_args();f=json.loads(Path(args.fixture).read_text());table=None
+    if isinstance(f,dict) and 'fixtures' in f:
+        table=f['table'];f=f['fixtures']
+    if args.swap_frame is not None and (not args.roster_swap or not 0<=args.swap_frame<args.frames):p.error('Swap frame requires roster swap and must be inside sample')
+    if args.roster_swap and table is None:p.error('Roster swap requires roster fixture')
     if args.frames<1:p.error('frames must be positive')
-    rom=build(sys.stdin.buffer.read(),f,args.compact)
-    r=run_single(rom,f,args.core,args.frames) if isinstance(f,dict) else run_multi(rom,f,args.core,args.frames)
-    print(json.dumps(dict(experimental=True,production_ready=False,compact=args.compact,fixtures=[dict(actor=z['actor'],descriptor=z['descriptor'],pattern=z['pattern'],changed_body_bytes=z['changed']) for z in ([f] if isinstance(f,dict) else f)],result=r),indent=2))
+    rom=build(sys.stdin.buffer.read(),f,args.compact,table)
+    r=run_single(rom,f,args.core,args.frames) if isinstance(f,dict) else run_multi(rom,f,args.core,args.frames,table,args.roster_swap,args.swap_frame)
+    print(json.dumps(dict(experimental=True,production_ready=False,compact=args.compact,roster_lookup=table is not None,fixtures=[dict(actor=z['actor'],descriptor=z['descriptor'],pattern=z['pattern'],changed_body_bytes=z['changed']) for z in ([f] if isinstance(f,dict) else f)],result=r),indent=2))
     if r['errors'] or r['counts'].get('parts_exact',0)<2:sys.exit(1)
     if isinstance(f,list) and any(r['counts'].get('exact_'+hex(z['actor'])+'_'+hex(z['descriptor']),0)<2 for z in f):
         sys.exit('Not all fixture poses reached VRAM')
+    if args.roster_swap and not all(r['counts'].get(f'exact_style_{actor:x}_{roster}_{table[team*20+roster]}',0) for actor,team,roster in ((0xc00,31,7),(0xc00,31,12),(0x1900,2,9),(0x1900,2,13))):
+        sys.exit('Not all lineup identities reached VRAM')
