@@ -323,3 +323,69 @@ jogador não é suficiente. Esse ponto precisa de trace de consumo e
 medição do máximo de blocos pendentes, plano de WRAM sem conflito e
 teste com a melhoria do goleiro ativada. Ainda não foi alocada WRAM
 para isso.
+
+### Composição nativa: prova de CPU e DMA
+
+O diagnóstico de 300 quadros da fila de objetos observou 702 metades de
+corpo consumidas, até seis metades simultaneamente pendentes (três
+atores), e nenhuma reutilização prematura do registro. A amostra
+estática de WRAM de 600 quadros identificou áreas candidatas, mas
+**não prova** que não sejam lidas por outros modos ou durante uma
+transição.
+
+Os scripts `scripts/diagnostics/hair-compositor-fixture.mjs` e
+`scripts/diagnostics/hair-native-compositor-probe.py` fazem a prova
+isolada: a CPU 65c816 copia o bloco de corpo para WRAM, combina a
+cabeça sintética com os quatro planos de bits e redireciona os dois
+DMAs originais. O resultado é lido diretamente da VRAM pelo emulador
+instrumentado. Nenhuma escrita de gráficos pelo host durante a partida.
+O hook é específico da compilação analisada e confirma o banco,
+ponteiro, ator, pose e confronto antes de intervir. Os dois buffers
+experimentais, cada um de 512 bytes, ficam em 7F:DB00 e 7F:EC00,
+com área de trabalho em 7F:EE00–EE9F. Não são reservas de produção.
+
+- Primeiro teste de um ator, dois padrões sintéticos, 900 quadros
+  por padrão: 28 metades, 6.720 bytes iguais à referência.
+- Segundo teste de dois atores, quatro poses, mapa bruto: 40 metades,
+  9.440 bytes iguais à referência.
+- Terceiro teste: decodificador nativo do mapa compactado, com trechos
+  ascendentes e descendentes e opção de mapa bruto de 129 bytes.
+  Quatro poses distintas; 40 metades, 9.472 bytes iguais à referência.
+- Quarto teste: cabeças em 32 bytes por frame (dois índices de
+  paleta por byte, formato nibble canônico), com reflexão horizontal e
+  vertical feita na CPU. O modo de cobertura força os quatro sentidos
+  e o fallback bruto, mantendo a referência de pixels. Em 900 quadros,
+  40 metades e 9.472 bytes idênticos, verificados para todas as quatro
+  poses. Em um quadro, os dois atores tiveram transferências verificadas
+  juntas. Outras 24 metades foram rastreadas durante a entrada em campo
+  (não comparadas byte a byte); quatro ainda pendentes na entrada
+  foram consumidas e comparadas no primeiro quadro de teste. Nenhuma
+  reutilização de buffer antes do DMA, transferência sem correspondência
+  ou parte pendente no término. Relógio avançou de 1113 para 1093;
+  isso não é benchmark de custo do compositor.
+
+O teste evita distribuir ROM ou gráficos: o fixture contém a geometria
+derivada dos arquivos locais e padrões sintéticos. Nunca versionar o
+JSON gerado. Reproduzir somente com a ROM fornecida pelo usuário e
+o core instrumentado de diagnóstico:
+
+```sh
+node scripts/diagnostics/hair-compositor-fixture.mjs \
+  ROM_BASE ROM_COMPILADA 1 multi-coverage > /tmp/hair-fixture.json
+python scripts/diagnostics/hair-native-compositor-probe.py \
+  --fixture /tmp/hair-fixture.json --core CORE --compact --frames 900 \
+  < ROM_COMPILADA
+python -m unittest discover -s scripts/diagnostics -p 'test_hair_native_compositor.py'
+```
+
+A compactação nativa agora é comprovada para os casos isolados; os
+32 bytes por frame continuam compatíveis com o orçamento de dados
+do catálogo. Ainda não existe busca de descritor ou escolha de estilo
+por atleta em tempo de execução, nem reserva de WRAM compartilhada
+com capacidade para todos os atores. Os casos não exercitam todos
+os replays, goleiros e cenas. Próximos pontos: identificar o momento
+de leitura do ID do atleta (inclusive substituição), integrar lookup
+de descritores e frames, reservar um pool de staging que respeite a
+vida de cada DMA, medir o custo numa partida com todos os atletas
+usando cabelos personalizados e testar as interações com paletas.
+O recurso permanece indisponível na compilação de produção.
