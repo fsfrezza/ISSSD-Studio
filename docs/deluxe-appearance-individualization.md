@@ -138,3 +138,60 @@ no anúncio para validar a segunda combinação.
    identidade durante a partida. Não substituir cores sem autorização.
 4. Medir custo CPU/VBlank, validar partidas/replay/substituições e
    só então retirar o limite nos campos do Editor.
+
+## Prova autônoma no CPU do SNES (31/12/2026)
+
+O script isolado `scripts/diagnostics/appearance-native-prototype.py`
+aplica os hooks em uma cópia **em memória** de uma ROM já compilada a
+partir do projeto. O gerador do Editor não o chama. O código 65c816
+carrega duas novas combinações de pele/cabelo nos slots 2 e 3, copiando
+as outras cores do uniforme do lado 1. O lado 2 usa o slot 1.
+A atribuição é feita no renderer pelo índice real no elenco, não pela
+posição em campo. Para a prova, o mapa fixo é 0/2/3, alternado por
+índice de elenco; não são escolhas do projeto. Não há segunda cor de
+cabelo. A assinatura dos cinco pontos alterados e a região livre
+experimental são verificadas antes de executar.
+
+Resultados (Snes9x diagnóstico, Argentina x Inglaterra, 80 quadros
+amostrados de jogo por combinação de uniformes):
+- 160 quadros amostrados, 1.714 entradas OBJ de jogadores identificadas;
+  todas receberam o slot esperado.
+- 12 quadros com três perfis simultâneos de um lado e um do outro.
+- As quatro paletas permaneceram exatas em todos os quadros amostrados.
+- 158/160 verificações OAM de 544 bytes coincidiram com o buffer
+  anterior. Uma divergência por execução, ainda não investigada.
+- 74 entradas visíveis não atribuídas a um ator conhecido usaram slots
+  2/3 nas duas execuções. Ainda não é seguro modificar essas paletas em
+  produção; podem corresponder a objetos compartilhados.
+- A primeira execução não escreve na WRAM pelo host. A segunda só
+  alterna os bits nativos do uniforme antes de iniciar a partida;
+  nenhuma alteração de aparência é injetada pelo emulador.
+
+Reprodução, com o catálogo e o core já descritos:
+```sh
+python scripts/diagnostics/appearance-native-prototype.py \
+  --catalog CATALOGO --core CORE --oam-offset OFFSET_VERIFICADO \
+  < ROM_COMPILADA
+```
+
+Não se trata de um alocador dinâmico completo. O hook é exclusivamente
+diagnóstico: ainda é necessário confirmar a identidade dos objetos
+restantes, o contrato de pilha do renderer, o custo VBlank, o caminho
+das outras telas (incluindo replay), jogadores substituídos e
+saturação de paletas. Não publicar essa ROM de diagnóstico nem habilitar
+campos adicionais até que essas condições sejam satisfeitas.
+
+### Expansão dos tipos de cabelo: orçamento de gráficos
+
+O catálogo atual tem 857 corpos e 929 poses (922 com cabeça).
+O atlas de corpo original tem 857 blocos distintos, 336.260 bytes;
+o atlas Cascão tem 860 blocos distintos, 337.264 bytes (medição
+da ROM de teste, sem contar as tabelas de ponteiros). A região
+reservada aos dois atlas termina em PC 0x3DC000 e o último bloco
+medido termina em 0x3CDCAC. Replicar um atlas de corpo por corte
+adicional não cabe em 4 MiB para 16 novos cortes. Já os 24 quadros
+8x8 4bpp de um novo cabelo ocupam apenas 768 bytes (12.288 bytes
+para 16 cortes, sem tabelas). Portanto a solução deve reutilizar
+corpos e compor as cabeças no caminho de cache/upload, ou estender a
+sobreposição nativa sem herdar o limite de três titulares especiais.
+Não foi alterado o limite de IDs da interface nesta etapa.
