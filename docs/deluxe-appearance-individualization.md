@@ -455,3 +455,93 @@ Editor nesta fase. Continuam pendentes o atlas genérico de poses
 e frames, a reserva segura de WRAM (a tabela é de ROM, não de WRAM),
 o teste com todos os jogadores, a substituição real e a integração
 das paletas. A segunda cor independente continua fora do escopo.
+
+### Compositor genérico e pool de DMA — prova ampliada
+
+Os novos scripts `hair-generic-fixture.mjs` e `hair-generic-probe.py`
+substituem os quatro casos fixos por uma consulta de descritor compartilhada.
+São 922 poses com cabeça (as outras sete não têm sobreposição), 444 mapas,
+16 estilos × 24 frames e uma tabela de 1.200 registros de elenco. O mesmo
+código lê a pose atual, verifica os dois tamanhos do corpo nativo, consulta
+a identidade do atleta, copia a base careca e aplica os pixels do frame
+selecionado. As imagens dos novos estilos continuam sintéticas.
+
+O pool experimental é de quatro blocos de 544 bytes em
+7F:DB00, DD20, EB00 e ED20; suporta inclusive corpos de 516 bytes.
+O trabalho síncrono usa 192 bytes em 7F:EF40–EFFF.
+Antes de alocar, o compositor examina os registros anteriores ao
+registro em construção da fila de DMA, verificando banco e ponteiro
+de origem. Um buffer referenciado não é reutilizado. A fila observada
+manteve até seis metades pendentes; os quatro endereços foram utilizados
+em execuções distintas, não se observou ocupação simultânea dos quatro.
+O diagnóstico recusa índices de fila fora do intervalo auditado ou
+sem buffer livre e conserva a rota nativa. Isso é uma proteção
+experimental, **não** um comportamento aceitável para o recurso final:
+a escolha de cabelo não pode ser ignorada em silêncio.
+
+A auditoria adicional de leitura/escrita CPU (script
+`instrument-hair-scratch-core.py`, para uma cópia do core Snes9x
+de diagnóstico já instrumentado) constatou acessos nativos ao
+intervalo durante a inicialização e menus. Assim, o compositor agora
+rejeita contextos de menus conhecidos, confronto divergente e páginas
+não correspondentes aos jogadores de linha **antes de escrever na
+área de trabalho**. Nos trechos de partida auditados não houve acesso
+CPU estranho ao compositor e aos dois leitores nativos do cabeçalho
+do corpo, nem acesso estranho a buffer pendente. O rastreamento CPU
+não captura necessariamente todas as rotas internas de DMA/HDMA;
+não certifica a área para todos os modos e transições.
+
+Resultados do protótipo com a proteção de contexto ativa:
+
+| Roteiro | Quadros | Poses distintas no roteiro | Metades exatas | Bytes exatos |
+| --- | ---: | ---: | ---: | ---: |
+| Uniformes iniciais | 1.800 | 198 | 2.252 | 467.936 |
+| Uniformes alternados e rotação do pool | 1.800 | 204 | 2.770 | 577.248 |
+| Controles direcionais sustentados | 2.400 | 186 | 2.745 | 574.336 |
+| Total | 6.000 | — | 7.767 | 1.619.520 |
+
+Nenhuma diferença de VRAM, transferência não identificada ou
+reutilização prematura foi detectada. 103 metades foram sobrescritas
+por transferências posteriores no mesmo quadro e não entraram na
+comparação; seis metades permaneceram pendentes no fim de cada um
+dos roteiros inicial e direcional (zero no alternativo). Uma solicitação
+do roteiro alternativo retornou à rota nativa por exceder o intervalo
+de fila permitido. O conjunto dos testes protegidos chegou a 16
+dos 20 jogadores de linha, embora todos os 20 sejam elegíveis.
+Uma versão anterior à proteção demonstrou 18 jogadores; não confundir
+essa cobertura com a da versão final. Não foram validados goleiros,
+substituição real, todas as cenas ou a velocidade em hardware.
+
+O catálogo genérico usa 29.614 bytes para índice direto e descritores
+(incluindo origem, tamanhos e frame), 22.336 de mapas, 12.288 de frames,
+1.200 de elenco e 1.021 de código, além de 544 bytes de máscaras/tabelas.
+Total de **67.003 bytes** de dados e código; a estimativa de 40.159
+bytes anterior não incluía o índice direto e os campos de origem
+necessários para esta prova. O índice pode ser reduzido em etapa futura.
+As faixas ROM 258000, 380000, 388000 e 390000 são bancos que estavam
+em branco na compilação auditada, com verificação integral antes de
+instalar. Não estão alocados no pipeline de produção.
+
+Reproduzir usando apenas arquivos locais:
+```sh
+node scripts/diagnostics/hair-generic-fixture.mjs ROM_BASE ROM_COMPILADA > /tmp/hair-generic.json
+python scripts/diagnostics/hair-generic-probe.py --fixture /tmp/hair-generic.json \
+  --core CORE --frames 1800 --require-scratch-audit < ROM_COMPILADA
+python scripts/diagnostics/hair-generic-probe.py --fixture /tmp/hair-generic.json \
+  --core CORE --frames 1800 --alternate-kits --rotate-pool 3 \
+  --require-scratch-audit < ROM_COMPILADA
+python scripts/diagnostics/hair-generic-probe.py --fixture /tmp/hair-generic.json \
+  --core CORE --frames 2400 --movement --require-scratch-audit < ROM_COMPILADA
+python -m unittest discover -s scripts/diagnostics -p 'test_hair*.py'
+```
+O core deve ser uma cópia já instrumentalizada com os eventos WRITE/ASSET;
+execute `python scripts/diagnostics/instrument-hair-scratch-core.py DIRETORIO_CORE`
+e recompile o libretro. A reprodução da instrumentação foi comparada byte
+a byte aos arquivos-fonte do core usado nesses testes.
+
+Próximos riscos a resolver: ampliar o intervalo de fila com prova de
+vida dos buffers, eliminar a solicitação que retornou ao gráfico nativo,
+auditar as transições e substituições, medir custo real de CPU e VBlank,
+reduzir o custo das operações por pixel, integrar as paletas individuais
+e os desenhos finais, e só então liberar os IDs no Editor. O projeto e
+o compilador de produção não foram alterados.
