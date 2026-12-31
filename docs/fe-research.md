@@ -20,7 +20,8 @@ Para mapear eventos, observar escritas em $14A0 e $1900 e registrar PC de origem
 | Cabelo | 32DCD / 32D31 | 32E09 / 32D6D | byte +6 baixo, zero bloqueado, 13 volta a 1 |
 | Posição | 3304C / 32FB0 | 33082 / 32FE6 | byte +4 alto, 6 volta a 2 |
 
-As rotinas testam máscara 2000 e rejeitam índices 0 e 11. Preservam a outra metade do byte na RAM do banco 7E. Os testes de L/R/X estão no relatório de execução. XOR 1 não percorre sete tons. Uma melhoria futura deve respeitar o catálogo expandido e preservar cabelos especiais.
+As rotinas testam máscara 2000 e rejeitam índices 0 e 11. Preservam a outra metade do byte na RAM do banco 7E. Os testes de L/R/X estão no relatório de execução. XOR 1 não percorre sete tons. Os atalhos são nativos e ficam fora de Melhorias.
 
 29 dos 36 blocos americanos de 20 registros de 7 bytes aparecem integralmente na região japonesa iniciada em 50000. Comparar por conteúdo antes de associar seleções. Reutilizar o modelo de deluxe-players.mjs para campos compatíveis. Não importar nomes como se fossem codificados em inglês. Teclado, gravação de nomes e trajeto completo de edição ainda não rastreados.
+
 
