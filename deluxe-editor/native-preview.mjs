@@ -4,10 +4,10 @@ import {buildDeluxeProject} from '../src/core/deluxe-project.mjs';
 export function nativePreviewBytes(rom){
  if(!(rom instanceof Uint8Array))throw Error('ROM compilada inválida.');
  const offset=rom.length%0x8000===512?512:0;
- if(rom.length-offset!==0x400000)throw Error('A captura requer a estrutura expandida de 4 MB.');
+ if(![0x200000,0x400000].includes(rom.length-offset))throw Error('A captura exige uma ROM de 2 ou 4 MB.');
  return rom.subarray(offset);
 }
-export function mountNativePreview({host,canvas,project,file,scene,phase=()=>0}){
+export function mountNativePreview({host,canvas,project,file,getProject=()=>project,getFile=()=>file,scene,phase=()=>0,autoRefresh=true}){
  const doc=host.ownerDocument,make=(tag,t)=>{const e=doc.createElement(tag);if(t!==undefined)e.textContent=t;return e;};
  const button=make('button','Capturar no SNES');button.type='button';
  const back=make('button','Voltar à prévia editável');back.type='button';back.hidden=true;
@@ -16,7 +16,7 @@ export function mountNativePreview({host,canvas,project,file,scene,phase=()=>0})
  const play=make('button','Reproduzir sequência');play.type='button';play.hidden=true;
  const frame=make('select');frame.hidden=true;frame.setAttribute('aria-label','Quadro da celebração');
  const auto=make('input');auto.type='checkbox';const autoLabel=make('label','Atualizar captura automaticamente após alterações');autoLabel.append(auto);
- canvas.parentElement.append(image);host.append(button,back,play,frame,autoLabel,hint);
+ canvas.parentElement.append(image);host.append(button,back,play,frame,autoLabel,hint);autoLabel.hidden=!autoRefresh;
  let generation=0,data=null,running=false,timer=null,refreshTimer=null,pending=false;
  function schedule(){if(!auto.checked||host.isConnected===false)return;pending=true;if(refreshTimer!==null)clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{refreshTimer=null;if(host.isConnected===false||!auto.checked){pending=false;return;}if(!running){pending=false;button.onclick();}},1200);}
  function stop(){if(timer!==null)clearInterval(timer);timer=null;play.textContent='Reproduzir sequência';}
@@ -29,16 +29,16 @@ export function mountNativePreview({host,canvas,project,file,scene,phase=()=>0})
    const api='/api/native-preview';
    const availability=await fetch(api,{cache:'no-store'}).then(r=>r.json());
    if(!availability.available)throw Error('Configure ISSSD_SNES_CORE com o núcleo Snes9x libretro e reinicie o servidor.');
-   const p=Number(phase()),built=await buildDeluxeProject(file,structuredClone(project));
+   const p=Number(phase()),current=getProject(),base=getFile();if(!current||!base)throw Error('Abra a ROM e o projeto antes de capturar.');const built=await buildDeluxeProject(base,structuredClone(current));
    if(id!==generation)return;
-   if(!built.championshipApplied)throw Error('Configure e aplique a Copa do Mundo para capturar essa tela.');
+   if(['password','defeat','victory','menu','bracket','group'].includes(scene)&&!built.championshipApplied)throw Error('Configure e aplique a Copa do Mundo para capturar essa tela.');
    const res=await fetch(api+'?scene='+encodeURIComponent(scene)+'&phase='+p,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:nativePreviewBytes(built.rom)});
    const value=await res.json();
    if(!res.ok)throw Error(value.error||'Falha na captura.');
    if(id!==generation)return;
    if(value.scene!==scene||!value.frames?.length)throw Error('Resposta de captura inválida.');
    data=value;frame.replaceChildren();for(const [i,f]of value.frames.entries()){const o=make('option','Quadro '+(i+1)+' · '+((f.frame-value.frames[0].frame)/60).toFixed(1)+' s');o.value=String(i);frame.append(o);}frame.value='0';frame.hidden=play.hidden=value.frames.length<=1;
-   display();hint.textContent='Imagem real da ROM compilada; resultados e senha pertencem à partida de diagnóstico. A captura não altera o projeto.';
+   display();hint.textContent='Imagem real da ROM compilada, em uma rota de exemplo. A captura não altera o projeto.';
   }catch(e){if(id===generation){restore('Captura indisponível: '+e.message);}}
   finally{running=false;button.disabled=false;if(pending)schedule();}
  };

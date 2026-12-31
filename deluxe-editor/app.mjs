@@ -530,7 +530,7 @@ function renderSelectionScreen(){
   project.changes.selectionLayoutApplied=layout;
  }
  installSelectionDesignEditor(previewHost,{
-     getProject:()=>project,groups,teamSlot:team,getFlag,
+     getProject:()=>project,getFile:()=>file,groups,teamSlot:team,getFlag,
      getGradeArtwork:(slot,d,area,selected)=>{const composition=d.gradeComposition??'crest-flag',kind=composition.split('-')[area==='grid'?1:0];return getArtwork(gradeDisplayArtwork(gradeAreaArtwork(base,project,slot,composition,area),kind,area,d.palette,selected));},
      getPlayers:slot=>Array.from({length:20},(_,i)=>readDeluxePlayer(playerBase(),slot,i,project.changes.players)),
      onSelectTeam,onStatus:status,onApplyGrade:applySelectionLayout,

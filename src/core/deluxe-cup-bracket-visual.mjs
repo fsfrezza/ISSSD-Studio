@@ -1,6 +1,12 @@
 // The native bracket owns scrolling, flags, trophy and advancement.
 // Wallpaper and palettes, plus optional new panel geometry, before native fade-in.
 import {cupGroupVisual,cupGroupColors,cupGroupPalette,validateCupGroupVisual,compileCupPaletteWords} from './deluxe-cup-group-visual.mjs';
+import {DESIGN_SCREENS,effectiveDesign} from './deluxe-screen-designs.mjs';
+export function copyCupBracketStyle(changes,id){
+ if(!Object.hasOwn(DESIGN_SCREENS,id))throw Error('Tela de origem inválida.');
+ const source=effectiveDesign(changes,id),current=cupBracketVisual(changes);
+ return {...current,style:current.style==='original'?'clean':current.style,theme:source.theme,inherit:false,colors:Object.fromEntries(['background','panel','border'].map(k=>[k,source.palette[k]]))};
+}
 export const CUP_BRACKET_FADE_CALL=0x85d329;
 export const CUP_BRACKET_FADE_ORIGINAL=Object.freeze([0x22,0x70,0x86,0x85]);
 export const CUP_BRACKET_WORKSPACE=0x1c00;

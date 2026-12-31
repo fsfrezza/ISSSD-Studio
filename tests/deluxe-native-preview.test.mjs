@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {previewRequest,parseNativePreview,createNativePreviewHandler} from '../scripts/deluxe-native-preview-server.mjs';
 import {nativePreviewBytes} from '../deluxe-editor/native-preview.mjs';
-test('native capture request accepts only allowed screens/phases and headerless 4 MiB',()=>{
+test('native capture request accepts only allowed screens/phases and headerless 2 or 4 MiB',()=>{
  assert.deepEqual(previewRequest(new URL('http://localhost/api/native-preview?scene=bracket&phase=3')),{scene:'bracket',phase:'3'});
  assert.throws(()=>previewRequest(new URL('http://localhost/api/native-preview?scene=..')));
  assert.throws(()=>previewRequest(new URL('http://localhost/api/native-preview?scene=bracket&phase=4')));
  const rom=new Uint8Array(0x400200);rom[512]=23;assert.equal(nativePreviewBytes(rom)[0],23);
- assert.throws(()=>nativePreviewBytes(new Uint8Array(0x200000)));
+ assert.equal(nativePreviewBytes(new Uint8Array(0x200000)).length,0x200000);
+ assert.throws(()=>nativePreviewBytes(new Uint8Array(0x100000)));
+ assert.equal(previewRequest(new URL('http://localhost/api/native-preview?scene=training-options')).scene,'training-options');
 });
 test('native response cannot substitute schematic or malformed data',()=>{
  const data={scene:'password',frames:[{frame:10,png:'iVBORw0KGgo='}]};

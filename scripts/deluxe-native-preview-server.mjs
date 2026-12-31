@@ -2,7 +2,7 @@ import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const runner=fileURLToPath(new URL('./diagnostics/native_preview.py',import.meta.url));
-const scenes=new Set(['password','defeat','victory','menu','bracket','group']);
+const scenes=new Set(['password','defeat','victory','menu','bracket','group','main-menu','open-game','participants','teams','handicap','stadium','prematch','announcement','scenarios','penalty-match','training-menu','training-options','training-start','options']);
 export const NATIVE_PREVIEW_BYTES=0x400000;
 export function previewRequest(url){
  const scene=url.searchParams.get('scene'),phase=url.searchParams.get('phase')??'0';
@@ -27,14 +27,14 @@ export function createNativePreviewHandler({core=process.env.ISSSD_SNES_CORE,pyt
   if(!core||!fs.existsSync(core)){json(res,503,{error:'Configure ISSSD_SNES_CORE com o núcleo Snes9x libretro local.'});return true;}
   if(busy){json(res,409,{error:'Já existe uma captura nativa em andamento.'});return true;}
   let options;
-  try{options=previewRequest(url);if(req.headers['content-type']!=='application/octet-stream'||Number(req.headers['content-length'])!==NATIVE_PREVIEW_BYTES)throw Error('Envie somente a ROM compilada de 4 MB.');}
+  try{options=previewRequest(url);if(req.headers['content-type']!=='application/octet-stream'||![NATIVE_PREVIEW_BYTES/2,NATIVE_PREVIEW_BYTES].includes(Number(req.headers['content-length'])))throw Error('Envie somente a ROM compilada de 2 ou 4 MB.');}
   catch(e){json(res,400,{error:e.message});return true;}
   busy=true;
   let child;
   try{
    const chunks=[];let total=0;
    for await(const chunk of req){total+=chunk.length;if(total>NATIVE_PREVIEW_BYTES)throw Error('ROM acima do limite.');chunks.push(chunk);}
-   if(total!==NATIVE_PREVIEW_BYTES)throw Error('ROM incompleta.');
+   if(total!==Number(req.headers['content-length']))throw Error('ROM incompleta.');
    const result=await new Promise((resolve,reject)=>{
     child=spawn(python,[runner,'--core',core,'--scene',options.scene,'--phase',options.phase],{stdio:['pipe','pipe','pipe'],windowsHide:true});
     const timer=setTimeout(()=>{child.kill();reject(Error('Tempo limite da captura atingido.'));},timeout);

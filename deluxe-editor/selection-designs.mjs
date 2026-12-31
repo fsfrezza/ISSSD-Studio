@@ -1,3 +1,4 @@
+import {mountNativePreview} from './native-preview.mjs';
 import {GRADE_PARTICIPANTS} from '../src/core/deluxe-grade-participant.mjs';
 import {renderSelectionDesign,teamSectorRatings,SELECTION_LAYERS} from '../src/core/deluxe-grade-renderer.mjs';
 export {renderSelectionDesign,teamSectorRatings,SELECTION_LAYERS,SECTORS} from '../src/core/deluxe-grade-renderer.mjs';
@@ -34,7 +35,7 @@ export function selectionIdentityChoice(changes,team,requested='auto'){
 
 }
 const layerNames={group:'Nome do grupo',title:'Nome da equipe',identity:'Bandeira ou escudo',gk:'Goleiro (barra e texto)',df:'Defesa (barra e texto)',mf:'Meio-campo (barra e texto)',fw:'Ataque (barra e texto)',position:'Posição no grupo',footer:'Confirma / Cancela'};
-export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,getFlag,getGradeArtwork=null,getPlayers,onSelectTeam,onStatus,mountNative=null,onApplyGrade=null}){
+export function installSelectionDesignEditor(root,{getProject,getFile=null,groups,teamSlot,getFlag,getGradeArtwork=null,getPlayers,onSelectTeam,onStatus,mountNative=null,onApplyGrade=null}){
  const make=(tag,content)=>{const e=document.createElement(tag);if(content)e.textContent=content;return e;};
  const card=make('details');card.className='card design-card';card.open=true;
  card.append(make('summary','Layout e prévia da seleção de equipes'));
@@ -69,6 +70,7 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
  const align=select(custom,'Alinhamento',{left:'Esquerda',center:'Centro',right:'Direita'});
  button(custom,'Restaurar posições',()=>update({positions:{}}));custom.append(make('small','Arraste os elementos ou ajuste suas coordenadas. As setas de navegação permanecem fixas.'));
  const canvas=make('canvas');canvas.width=256;canvas.height=224;canvas.tabIndex=0;canvas.setAttribute('aria-label','Prévia interativa da seleção de equipes');view.append(canvas);
+ const invalidateNative=getFile?mountNativePreview({host:view,canvas,getProject,getFile,scene:'teams',autoRefresh:false}):()=>{};
  const participant=select(view,'Simular jogador ativo',Object.fromEntries(GRADE_PARTICIPANTS.map((label,i)=>[i,label])));
  const unlocked=check(view,'Simular desbloqueio do grupo secreto');unlocked.parentElement.hidden=!getProject().changes.structure?.secret;
  const nav=make('div');nav.className='selection-design-nav';view.append(nav);
@@ -115,6 +117,7 @@ export function installSelectionDesignEditor(root,{getProject,groups,teamSlot,ge
  function syncPosition(){const p=position();coords.size.max=layer.value==='identity'?112:40;for(const [k,e] of Object.entries(coords))e.value=p[k];align.value=p.align;}
  function move(patch){update({positions:{...current().positions,[layer.value]:{...position(),...patch}}});}
  function refresh(){
+  invalidateNative();
   const d=current(),effective=effectiveDesign(getProject().changes,'05'),native=d.layout==='original';const nativeChoice=selectionComposition(selectionLayout(getProject()));layout.value=native&&mountNative?(nativeChoice==='classic'?'original':nativeChoice):d.layout;grid.hidden=native;nativeHost.hidden=!native||!mountNative;custom.hidden=d.layout!=='personalizada';
   const grade=d.layout==='grade-destaque'&&!!onApplyGrade,applied=getProject().changes.selectionLayoutApplied,gradeApplied=grade&&applied?.gridLabels===true;
   applyGrade.hidden=!grade;gradeFeedback.hidden=!grade;applyGrade.disabled=applyingGrade;applyGrade.textContent=applyingGrade?'Verificando ROM…':gradeApplied&&!gradeError?'Reaplicar na ROM':'Implementar na ROM (experimental)';

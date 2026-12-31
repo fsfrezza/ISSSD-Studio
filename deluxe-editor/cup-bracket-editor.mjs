@@ -1,5 +1,6 @@
+import {DESIGN_SCREENS} from '../src/core/deluxe-screen-designs.mjs';
 import {mountNativePreview} from './native-preview.mjs';
-import {cupBracketGeometry,CUP_BRACKET_GEOMETRIES,cupBracketVisual,cupBracketColors,cupBracketPalette,validateCupBracketVisual} from '../src/core/deluxe-cup-bracket-visual.mjs';
+import {copyCupBracketStyle,cupBracketGeometry,CUP_BRACKET_GEOMETRIES,cupBracketVisual,cupBracketColors,cupBracketPalette,validateCupBracketVisual} from '../src/core/deluxe-cup-bracket-visual.mjs';
 import {cupRgbHex} from '../src/core/deluxe-cup-group-visual.mjs';
 import {splitRom} from '../src/core/deluxe-project.mjs';
 import {matchHudArtwork} from '../src/core/deluxe-selection-runtime.mjs';
@@ -31,9 +32,11 @@ export function renderCupBracketEditor(root,project,file,onChange){
  const select=(host,label,opts)=>{const e=make('select');for(const [id,t]of Object.entries(opts)){const o=make('option',t);o.value=id;e.append(o);}return field(host,label,e);};
  const style=select(controls,'Composição',{original:'Original',textured:'Tema com textura',clean:'Tema limpo',contrast:'Alto contraste'});
  const geometry=select(controls,'Geometria dos cartões',CUP_BRACKET_GEOMETRIES);
- const theme=select(controls,'Tema',{estadio:'Estádio',transmissao:'Transmissão',arcade:'Arcade',classico:'Clássico',placar:'Placar'});
+ const theme=select(controls,'Tema',{estadio:'Estádio',transmissao:'Transmissão',arcade:'Arcade',classico:'Clássico',placar:'Placar',jornal:'Jornal'});
  const inherit=make('input');inherit.type='checkbox';field(controls,'Herdar cores do menu principal',inherit);
  const inputs={};for(const [k,label] of [['background','Fundo'],['panel','Painéis'],['border','Bordas e conexões']]){const e=make('input');e.type='color';inputs[k]=field(controls,label,e);}
+ const source=select(controls,'Copiar cores de outra tela',Object.fromEntries(Object.entries(DESIGN_SCREENS).map(([k,v])=>[k,v.title])));
+ const copy=make('button','Copiar estilo');copy.type='button';controls.append(copy);
  const reset=make('button','Restaurar cores do tema');reset.type='button';controls.append(reset);
  const info=make('p');info.className='hint';controls.append(info);
  const stage=select(preview,'Fase de exemplo',{0:'Oitavas de final',1:'Quartas de final',2:'Semifinal',3:'Final'});
@@ -62,5 +65,5 @@ export function renderCupBracketEditor(root,project,file,onChange){
   info.textContent=changes.championshipPots?'As eliminatórias continuam com os classificados e o avanço nativos.':'Configure os quatro potes da Copa do Mundo para aplicar esta opção.';
  }
  function update(patch){const v={...cupBracketVisual(changes),...patch};validateCupBracketVisual(v);changes.cupBracketVisual=v;refresh();draw();invalidateNative();onChange();}
- style.onchange=()=>update({style:style.value});geometry.onchange=()=>update({geometry:geometry.value});theme.onchange=()=>update({theme:theme.value,colors:{}});inherit.onchange=()=>update({inherit:inherit.checked,colors:{}});for(const [k,e]of Object.entries(inputs))e.oninput=()=>update({colors:{...cupBracketVisual(changes).colors,[k]:e.value}});reset.onclick=()=>update({colors:{}});region.onchange=stage.onchange=()=>{draw();invalidateNative();};refresh();draw();
+ copy.onclick=()=>update(copyCupBracketStyle(changes,source.value));style.onchange=()=>update({style:style.value});geometry.onchange=()=>update({geometry:geometry.value});theme.onchange=()=>update({theme:theme.value,colors:{}});inherit.onchange=()=>update({inherit:inherit.checked,colors:{}});for(const [k,e]of Object.entries(inputs))e.oninput=()=>update({colors:{...cupBracketVisual(changes).colors,[k]:e.value}});reset.onclick=()=>update({colors:{}});region.onchange=stage.onchange=()=>{draw();invalidateNative();};refresh();draw();
 }

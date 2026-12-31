@@ -18,3 +18,21 @@ test('Plus corner gate permits roster zero only for corners, not free kicks or o
 test('hour picker cycles automatic/day/evening/night independently of stadium and weather',{skip:!fixture||!projectPath},async()=>{const file=new Uint8Array(fs.readFileSync(fixture)),base=splitRom(file).rom,out=applyDeluxeGameplay(base,base,['match-hour']),m=new Uint8Array(0x1000000);m.set(out.slice(0x126700,0x12670c),0xa4e700);for(let i=0;i<6;i++){executeHook(m,0xa4e700,{dp:0x1500});assert.equal(m[0x151c],(i+1)%3);}m.set(out.slice(0x34b9e,0x34baf),0x86cb9e);for(let value=1;value<=3;value++){m[0x1510]=value;const r=executeHook(m,0x86cb9e,{dp:0x1500});assert.equal(r.r.a,value-1);}const p=JSON.parse(fs.readFileSync(projectPath)),before=structuredClone(p);p.changes.improvements=[...DELUXE_GAMEPLAY_IDS];await buildDeluxeProject(file,p);p.changes.improvements=before.changes.improvements;assert.deepEqual(p,before);});
 
 test('per-player skin and hair use the Plus two-combination allocator without changing other teams',{skip:!fixture||!projectPath},async()=>{const file=new Uint8Array(fs.readFileSync(fixture)),base=splitRom(file).rom,p=JSON.parse(fs.readFileSync(projectPath)),other=structuredClone(p.changes.teamVisuals.teams['55']);for(let player=1;player<20;player++){if(player===11)continue;p.changes.players['54:'+player].appearance={hair:deluxeAppearance(base,p,54,player).hair,palette:0};}const original=deluxePlayerPalette(deluxeVisualRow(base,p,54),0),choice=original.slice();choice[1]^=31;const next=changeDeluxePlayerColors(base,p,54,1,choice),a=deluxeAppearance(base,next,54,1),b=deluxeAppearance(base,next,54,2);assert.deepEqual(deluxePlayerPalette(deluxeVisualRow(base,next,54),a.palette).slice(1,7),choice.slice(1,7));assert.deepEqual(deluxePlayerPalette(deluxeVisualRow(base,next,54),b.palette).slice(1,7),original.slice(1,7));assert.deepEqual(next.changes.teamVisuals.teams['55'],other);assert.equal(next.changes.players['54:1'].name,p.changes.players['54:1'].name);await buildDeluxeProject(file,next);});
+
+test('skin color ramp covers all five outfield colors while preserving four keeper shades',async()=>{
+ const {appearanceSkinRamp}=await import('../src/core/player-appearance.mjs');
+ assert.equal(appearanceSkinRamp('#ffffff').length,4);
+ const ramp=appearanceSkinRamp('#ffffff',5);assert.equal(ramp.length,5);assert.equal(ramp[4],32767);assert.ok(ramp.every((v,i)=>i===0||v>ramp[i-1]));
+});
+test('primary outfield palette updates skin and hair on both kits without changing uniform colors',{skip:!fixture||!process.env.ISSSD_DELUXE_MODULE_PROJECT},async()=>{
+ const base=splitRom(new Uint8Array(fs.readFileSync(fixture))).rom,p=JSON.parse(fs.readFileSync(process.env.ISSSD_DELUXE_MODULE_PROJECT)),team=0;
+ const {deluxeAppearanceCapacity}=await import('../src/core/deluxe-player-colors.mjs');
+ for(let i=1;i<20;i++)if(i!==11){const key=team+':'+i;p.changes.players[key]={...p.changes.players[key],appearance:{hair:deluxeAppearance(base,p,team,i).hair,palette:0}};}
+ assert.equal(deluxeAppearanceCapacity(base,p,team).used,1);
+ const row=deluxeVisualRow(base,p,team),oldAway=deluxePlayerPalette(row,0,false,1),colors=deluxePlayerPalette(row,0);colors[1]^=31;
+ const next=changeDeluxePlayerColors(base,p,team,1,colors),newRow=deluxeVisualRow(base,next,team),newAway=deluxePlayerPalette(newRow,0,false,1);
+ assert.deepEqual(newAway.slice(1,7),colors.slice(1,7));assert.deepEqual(newAway.slice(7),oldAway.slice(7));
+ assert.equal(deluxeAppearanceCapacity(base,next,team).used,2);
+ const third=colors.slice();third[1]^=0x3e0;
+ assert.throws(()=>changeDeluxePlayerColors(base,next,team,2,third),/duas/);
+});

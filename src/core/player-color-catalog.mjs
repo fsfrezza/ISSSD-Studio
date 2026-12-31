@@ -20,6 +20,6 @@ export function makeAppearanceCatalog(entries){
 export function allocateAppearanceChoices(players){
  const combinations=[],assignments={};
  for(const p of players){const key=JSON.stringify([p.choice.hairColor,...p.choice.skin]);let index=combinations.findIndex(v=>JSON.stringify([v.hairColor,...v.skin])===key);if(index<0){index=combinations.length;combinations.push(structuredClone(p.choice));}assignments[p.slot]=index;}
- if(combinations.length>2)throw Error('Este elenco usa '+combinations.length+' combinações de pele/cabelo. O motor atual suporta duas por equipe; as escolhas foram preservadas no projeto, mas esta ROM não pode ser gerada até reduzir as combinações.');
+ if(combinations.length>2)throw Error('Este elenco usa '+combinations.length+' combinações de pele/cabelo. O motor atual suporta duas por equipe; a alteração não foi aplicada. As escolhas anteriores permanecem intactas.');
  return{combinations,assignments};
 }

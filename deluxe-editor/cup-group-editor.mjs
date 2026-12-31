@@ -1,3 +1,4 @@
+import {mountNativePreview} from './native-preview.mjs';
 import {cupGroupVisual,cupGroupColors,cupGroupPalette,cupRgbHex,CUP_GROUP_STYLES,CUP_GROUP_COLOR_NAMES,validateCupGroupVisual,cupTableLabels,competitionNamePalette,cupHeadings,CUP_HEADING_LIMITS,normalizeCompetitionHeading} from '../src/core/deluxe-cup-group-visual.mjs';
 import {championshipTeams} from '../src/core/deluxe-competitions.mjs';
 import {splitRom} from '../src/core/deluxe-project.mjs';
@@ -88,6 +89,7 @@ export function renderCupGroupEditor(root,project,file,onChange){
  view.value='standings';
  const wrap=make('div');wrap.className='preview-wrap';const canvas=make('canvas');canvas.width=256;canvas.height=224;canvas.setAttribute('aria-label','Prévia de composição da tabela da Copa do Mundo');wrap.append(canvas);preview.append(wrap);
  const caption=make('p','Prévia de composição em 256 × 224, com paleta quantizada do SNES e equipes do projeto. A simulação não altera o sorteio nem reproduz todos os sprites e texturas nativos.');caption.className='hint';preview.append(caption);
+ const invalidateNative=mountNativePreview({host:preview,canvas,project,file,scene:'group'});
  function refresh(){
   const v=cupGroupVisual(changes),p=cupGroupColors(changes);style.value=v.style;theme.value=v.theme;inherit.checked=v.inherit;
   const native=v.style==='original';theme.disabled=native||v.inherit;inherit.disabled=native;restore.disabled=false;
@@ -97,10 +99,10 @@ export function renderCupGroupEditor(root,project,file,onChange){
   info.textContent=changes.championshipPots?(native?'Preserva a disposição nativa, com grupo e confrontos corrigidos.':'Aplica a faixa de título e as cores nas duas visualizações da Copa. Preserva a fonte e as bandeiras nativas.'):'Configure os quatro potes na aba Copa do Mundo para aplicar a composição na ROM.';
  }
  function draw(){try{renderCupGroupPreview(canvas.getContext('2d'),base,project,{group:Number(group.value),completed:Number(stage.value),view:view.value});}catch(e){caption.textContent='Prévia indisponível: '+e.message;}}
- function update(patch){const v={...cupGroupVisual(changes),...patch};validateCupGroupVisual(v);changes.cupGroupVisual=v;refresh();draw();onChange();}
+ function update(patch){const v={...cupGroupVisual(changes),...patch};validateCupGroupVisual(v);changes.cupGroupVisual=v;refresh();draw();invalidateNative();onChange();}
  style.onchange=()=>update({style:style.value});const nameColor=()=>{const v=cupGroupVisual(changes).colors.teamName;return v?{teamName:v}:{};};theme.onchange=()=>update({theme:theme.value,colors:nameColor()});inherit.onchange=()=>update({inherit:inherit.checked,colors:nameColor()});restore.onclick=()=>update({colors:{}});
  for(const[k,e]of Object.entries(inputs))e.oninput=()=>update({colors:{...cupGroupVisual(changes).colors,[k]:e.value}});
  for(const[k,e]of Object.entries(labels))e.onchange=()=>{const val=e.value.toUpperCase().trim();if(/^[A-Z]$/.test(val))update({labels:{...cupTableLabels(changes),[k]:val}});else refresh();};
  for(const[k,e]of Object.entries(headingInputs))e.onchange=()=>{const value=normalizeCompetitionHeading(e.value);if(/^[A-Z0-9 ]+$/.test(value)&&value.length<=CUP_HEADING_LIMITS[k])update({headings:{...cupHeadings(changes),[k]:value}});else refresh();};
- group.onchange=stage.onchange=view.onchange=draw;refresh();draw();
+ group.onchange=stage.onchange=view.onchange=()=>{draw();invalidateNative();};refresh();draw();
 }

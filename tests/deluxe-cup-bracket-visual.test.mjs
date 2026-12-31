@@ -52,3 +52,9 @@ test('new bracket geometry changes panel tiles independently of palette, preserv
  const target=structuredClone(project);delete target.changes.cupBracketVisual;
  assert.deepEqual(importDeluxeModule(target,'cup-bracket-screen',exportDeluxeModule(project,'cup-bracket-screen')),project);
 });
+
+test('copy theme colors from another screen without changing native bracket geometry or source',async()=>{
+ const {copyCupBracketStyle}=await import('../src/core/deluxe-cup-bracket-visual.mjs');
+ const c={cupBracketVisual:{...config,geometry:'original'},screenDesigns:{'01':{theme:'jornal',colors:{background:'#123456'}},'04':{inherit:true,colors:{panel:'#abcabc'}}}};
+ const before=structuredClone(c),v=copyCupBracketStyle(c,'04');validateCupBracketVisual(v);assert.equal(v.geometry,'original');assert.equal(v.theme,'jornal');assert.equal(v.colors.background,'#123456');assert.equal(v.colors.panel,'#abcabc');assert.equal(v.inherit,false);assert.deepEqual(c,before);
+});

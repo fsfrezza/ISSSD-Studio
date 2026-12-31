@@ -95,6 +95,8 @@ test('Menu principal e Jogatina compartilham a mesma tela de prévia, seletor e 
  const {isExperimentalScreenLayout}=await import('../src/core/deluxe-screen-designs.mjs');
  class Element{
   constructor(tag){this.tag=tag;this.children=[];this.value='';this.style={};}
+  get ownerDocument(){return globalThis.document;}
+  removeAttribute(k){delete this[k];}
   append(...items){for(const i of items){i.parentElement=this;this.children.push(i);if(this.tag==='select'&&this.children.length===1)this.value=i.value;}}
   replaceChildren(...items){this.children=[];this.value='';this.append(...items);}
   querySelectorAll(){return this.children.flatMap(e=>[e,...e.querySelectorAll()]).filter(e=>['input','select','button'].includes(e.tag));}

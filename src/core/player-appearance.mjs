@@ -122,8 +122,9 @@ export function appearanceColorLabel(colors){
  const hair=l<.12?'preto':l>.75&&Math.max(r,g,b)-Math.min(r,g,b)<5?'branco/grisalho':r>b*1.4&&g>b*1.2&&l>.4?'loiro':r>g*1.5?'ruivo':'castanho';
  return 'Pele '+(skin>.78?'clara':skin>.5?'morena':'escura')+' · cabelo '+hair;
 }
-export function appearanceSkinRamp(hex){
+export function appearanceSkinRamp(hex,count=4){
  if(!/^#[0-9a-f]{6}$/i.test(hex))throw Error('Cor de pele inválida.');
  const c=[1,3,5].map(p=>parseInt(hex.slice(p,p+2),16));
- return [.45,.65,.85,1].map(k=>c.reduce((v,n,i)=>v|(Math.round(n/255*31*k)<<(i*5)),0));
+ if(![4,5].includes(count))throw Error('Quantidade de tons inválida.');
+ return (count===5?[.25,.45,.65,.85,1]:[.45,.65,.85,1]).map(k=>c.reduce((v,n,i)=>v|(Math.round(n/255*31*k)<<(i*5)),0));
 }

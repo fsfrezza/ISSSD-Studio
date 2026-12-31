@@ -9,11 +9,15 @@ import sys
 from championship_probe import begin, finish_match, snapshot
 from competition_screen_probe import SCREENS, png_rgb
 from megacup_probe import Emulator, PREMATCH_SCREEN
+from game_modes_probe import SCREENS as MODE_SCREENS, ROUTES
 import ctypes as C
 
 TARGETS = {'password': (0x8a, 0xf275), 'defeat': (0x8b, 0xc201),
            'victory': (0x8b, 0xc4e4), 'menu': (0x8b, 0xc8c0),
            'bracket': (0x85, 0xd337), 'group': (0x85, 0xc37c)}
+
+MODE_TARGETS = {name: state for state, name in MODE_SCREENS.items()}
+TARGETS.update(MODE_TARGETS)
 
 def preview(core, rom, target, phase):
     video = None
@@ -73,6 +77,24 @@ def preview(core, rom, target, phase):
             raise RuntimeError('Native state changed before frame capture')
         return {'scene': target, 'frames': frames, 'referenceState': list(TARGETS[target]), 'sampleInterval': 15 if target=='victory' else 0}
     try:
+        if target in MODE_TARGETS:
+            # Use native input only. A route must actually reach the requested
+            # state; a wrong screen is never returned as a valid preview.
+            e.frames(100);e.press('start',160);e.press('start',380)
+            if e.state()!=MODE_TARGETS['main-menu']:
+                raise RuntimeError('Menu principal não alcançado pelo roteiro de captura')
+            if target=='main-menu':
+                return collect()
+            route=next((steps for steps in ROUTES.values() if any(name==target for _,name in steps)),None)
+            if route is None:
+                raise RuntimeError('Roteiro da tela não disponível')
+            for button,expected in route:
+                e.press(button,180 if button in ('a','b') else 24)
+                if e.state()==MODE_TARGETS[target]:
+                    return collect()
+                if expected is not None and e.state()!=MODE_TARGETS[expected]:
+                    raise RuntimeError('Roteiro incompatível com esta configuração: '+str(snapshot(e)))
+            raise RuntimeError('Tela não alcançada: '+str(snapshot(e)))
         begin(e)
         for r in range(3):
             finish_match(e)
@@ -101,8 +123,10 @@ def main():
     p.add_argument('--phase',type=int,choices=range(4),default=0)
     args=p.parse_args()
     rom=sys.stdin.buffer.read()
-    if len(rom)!=0x400000:
-        p.error('Expected 4 MiB compiled ROM')
+    if len(rom) not in (0x200000,0x400000):
+        p.error('Expected 2 or 4 MiB compiled ROM')
+    if args.scene not in MODE_TARGETS and len(rom)!=0x400000:
+        p.error('Competition capture requires 4 MiB')
     with contextlib.redirect_stdout(sys.stderr):
         result=preview(args.core,rom,args.scene,args.phase)
     # Native library logging may be buffered on stdout; use a marker for the
