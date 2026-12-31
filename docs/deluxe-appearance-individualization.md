@@ -214,3 +214,112 @@ Para reproduzir a leitura de pixels, acrescentar
 CGDATA, dos campos OBJNameBase, OBJNameSelect e OBJSizeSelect de SPPU
 (2052, 2054 e 2056 no build local; não usar cegamente com outro build).
 A leitura de VRAM é feita apenas nos quadros de OAM coincidente.
+
+## Remapeamento por ator e geometria de cabelo compactada
+
+### Remapeamento anterior à montagem do OAM
+
+A auditoria contínua recuperou a origem de entradas que não apareciam
+no trace de quadros isolados. O renderer tem oito pontos de emissão de
+atributos (quatro no caminho 88 e quatro no caminho 7E), e duas entradas
+(80:9563/961A). Parte do OAM é montada na pilha, portanto não é seguro
+executar JSL/PHA/PHX adicionais na emissão individual de cada tile.
+A prova anterior também ignorava a possibilidade de o menu reutilizar
+os endereços 1538/153A durante a partida. A nova auditoria usa o teste
+`native_menu_state`, não a igualdade desses endereços com zero.
+
+O novo script `scripts/diagnostics/appearance-actor-entry-prototype.py`
+troca o atributo de paleta em $0F antes da montagem, com JML nos dois
+caminhos e sem novos pushes no renderer. Usa temporariamente $FC para
+recuperar X (o contrato de vida de $FC precisa ser validado antes da
+integração). Conserva as paletas nativas 0, 1, 2; substitui somente a
+3 para obter três perfis do lado 1 e um do lado 2, no confronto
+diagnóstico Argentina x Inglaterra. Em especial, preserva o perfil
+secundário usado pelos subobjetos 0AA0/0AD0 sem tentar atribuí-los
+ao atleta da página 0A00. O perfil novo é fixo, não escolhido no
+projeto; a segunda cor do cabelo não faz parte desta etapa.
+
+Execução de 900 quadros consecutivos por combinação de uniformes:
+- 1.800 quadros; 1.768 OAM coincidentes com o buffer anterior.
+- 28.740 atributos de jogadores verificados nesses quadros,
+  sem atribuição de paleta divergente.
+- 358 quadros com os três perfis do lado 1 e um do lado 2.
+- 428 atributos dos subobjetos 0AA0/0AD0 permaneceram no slot 2
+  nativo. Nenhuma entrada do slot 3 ficou sem identificação nos
+  quadros OAM coincidentes.
+- O controle nativo teve 12 divergências OAM/buffer anterior,
+  contra 32 do protótipo. Isso indica que a comparação também
+  depende da temporização; a diferença de frequência permanece
+  por explicar. O relógio do jogo progrediu de 1280 a 1097 no
+  controle e de 1280 a 1109 no protótipo. Os controles e o
+  andamento da partida divergem entre execuções, portanto esses
+  valores não constituem uma medição isolada de custo CPU.
+- 237/240 words fora do slot 3 eram idênticos na primeira
+  captura após o início da partida; as três diferenças (253,
+  254 e 255) pertencem à paleta de efeitos, cuja fase pode
+  variar com o andamento. Não afirmar paridade desses índices
+  antes de verificar no mesmo instante do carregador.
+- A primeira execução de cada candidato não injeta alterações
+  na WRAM; a segunda combinação alterna o uniforme antes do jogo.
+
+O script retorna condição de diagnóstico não aprovado se houver
+divergência na comparação das 240 cores iniciais, mesmo que as
+atribuições por jogador estejam corretas. Não é a implementação
+definitiva nem uma garantia de estabilidade. Reproduzir com
+
+```sh
+python scripts/diagnostics/appearance-actor-entry-prototype.py \
+  --catalog CATALOGO --core CORE --oam-offset OFFSET_VERIFICADO \
+  --frames 900 < ROM_COMPILADA
+```
+
+O planejador `planVisibleAppearance` agora aceita reservas explícitas
+de slots físicos (terceiro argumento), inclusive quando dois slots
+nativos têm cores idênticas. Assim é possível manter subobjetos
+sem relocá-los e recusar saturação de maneira explícita. Ainda não
+é chamado dinamicamente pelo motor.
+
+### Cabelos: plano compartilhado de 40.159 bytes
+
+`src/core/deluxe-hair-overlay-plan.mjs` calcula mapas de posicionamento
+dos 64 pixels da cabeça diretamente nos endereços planares do corpo.
+Conserva ordem de desenho, orientação, transparência, cabeçalhos de
+tamanho e prioridade de sobreposição da composição existente.
+Os mapas independem do tipo de cabelo e podem ser reaproveitados.
+O teste calcula os mapas a partir da ROM local fornecida (não há
+exportação de gráficos) e compara os bytes completos do corpo com a
+composição de referência, usando dois padrões sintéticos por pose.
+
+- 929 poses validadas byte a byte; 444 mapas distintos.
+- 56.832 bytes de mapas brutos; compactação por trechos contíguos
+  e diretório de offsets reduz a 23.226 bytes.
+- 4.645 bytes estimados para descritores (5 bytes por pose).
+- 12.288 bytes para 16 estilos adicionais × 24 frames × 32 bytes.
+- Total estimado de dados: **40.159 bytes**, contra mais de 5 MiB
+  caso fossem replicados 16 atlas de corpos completos.
+
+É um orçamento de dados, não uma alocação definitiva na ROM. A sobra
+aparente após o atlas existente está parcialmente ocupada por outros
+recursos. A ROM do projeto possui intervalos em branco suficientes
+para investigar a distribuição dos blocos, mas ainda é necessário
+reservar bancos sem conflitos e respeitar os bancos F0–F3 não
+acessíveis de forma confiável em alguns emuladores antigos.
+Falta implementar o decodificador/compositor nativo no cache/upload
+de gráficos, medir seu custo e testar os IDs 16–31 no jogo,
+incluindo replays e cinematics. Não habilitar o campo de novos tipos
+no Editor antes disso.
+
+### Próximo ponto do compositor nativo
+
+A inspeção do código compilado identifica os hooks de ponteiro de
+corpo em PC 0x266FB e 0x26706, já encadeados com o wrapper da melhoria
+do goleiro. A rotina que os consome monta dois registros consecutivos
+de 10 bytes na fila de upload gráfico: fonte/banco, destino VRAM e
+tamanho lido de cada bloco superior/inferior. Portanto o compositor
+deve preparar os dados **antes** de enfileirar as duas metades e
+manter o buffer de cada corpo válido até o DMA correspondente.
+Um único buffer temporário imediatamente reutilizado pelo próximo
+jogador não é suficiente. Esse ponto precisa de trace de consumo e
+medição do máximo de blocos pendentes, plano de WRAM sem conflito e
+teste com a melhoria do goleiro ativada. Ainda não foi alocada WRAM
+para isso.
