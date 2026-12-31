@@ -20,7 +20,7 @@ export const DELUXE_MODULES=Object.freeze({
  overview:def('Dados da ROM','romdata',['internalTitle']),
  groups:def('Grupos','groups',['groups','groupLabels','structure.groups','structure.labels','structure.secret','hiddenGroups'],true),
  teams:def('Equipes','teams',['structure.teams','teamAbbreviations','teamVisuals','teamPhotos','teamPhotoDrafts','identityAssets.teams','identityAssets.enabled','shirtNumberColors'],true,['independent-shirt-number-color']),
- players:def('Jogadores','players',['players'],true),
+ players:def('Jogadores','players',['players','hairSpriteEdits'],true),
  tactics:def('Táticas e formações','tactics',['tactics'],true),
  'opening-konami':def('Abertura Konami','opening1',opening('konami')),
  'opening-international':def('Abertura International','opening2',opening('international')),

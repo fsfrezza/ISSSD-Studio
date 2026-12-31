@@ -236,3 +236,5 @@
 .championship-pool{display:flex;flex-wrap:wrap;gap:6px}.championship-pool span{padding:5px 9px;border:1px solid #cbd5e1;border-radius:4px}
 @media(max-width:1000px){.championship-pots{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.championship-pots{grid-template-columns:1fr}}
+
+.hair-pixel-editor{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:14px}.hair-pixel-editor summary{cursor:pointer;font-weight:600}.hair-pixel-canvas{width:100%;max-width:200px;aspect-ratio:1;image-rendering:pixelated;touch-action:none;border:1px solid var(--line);background-color:#e6ebf2;background-image:conic-gradient(#e6ebf2 25%,#fff 0 50%,#e6ebf2 0 75%,#fff 0);background-size:24px 24px}.hair-pixel-colors{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:8px 0}.hair-pixel-colors button{padding:4px;min-width:0;border:1px solid #8491a4}.hair-pixel-colors button[aria-pressed=true]{outline:2px solid var(--shell-gold);outline-offset:1px}.hair-pixel-actions{display:flex;gap:5px;flex-wrap:wrap}.hair-pixel-actions button{font-size:12px;padding:7px}

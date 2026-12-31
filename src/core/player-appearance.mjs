@@ -128,3 +128,21 @@ export function appearanceSkinRamp(hex,count=4){
  if(![4,5].includes(count))throw Error('Quantidade de tons inválida.');
  return (count===5?[.25,.45,.65,.85,1]:[.45,.65,.85,1]).map(k=>c.reduce((v,n,i)=>v|(Math.round(n/255*31*k)<<(i*5)),0));
 }
+
+
+// Seven manually chosen RGB skin references, independent of nationality.
+// Each base color is converted into the native 4/5-step shaded ramp.
+export const DELUXE_SKIN_TONES=Object.freeze([
+ {id:'very-light',label:'Muito clara',hex:'#f5d3bf'},
+ {id:'light-rosy',label:'Clara rosada',hex:'#eab39e'},
+ {id:'light-golden',label:'Clara dourada',hex:'#e5bc86'},
+ {id:'medium',label:'Parda clara',hex:'#c99465'},
+ {id:'medium-deep',label:'Parda escura',hex:'#ab744d'},
+ {id:'dark',label:'Escura',hex:'#805139'},
+ {id:'very-dark',label:'Muito escura',hex:'#593828'}
+].map(Object.freeze));
+export function deluxeSkinToneRamp(id,keeper=false){
+ const tone=DELUXE_SKIN_TONES.find(t=>t.id===id);
+ if(!tone)throw Error('Tom de pele desconhecido.');
+ return appearanceSkinRamp(tone.hex,keeper?4:5);
+}
