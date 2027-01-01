@@ -33,15 +33,21 @@ export function installProjectFileActions({saveButton,exportButton,downloadLink,
  exportButton.onclick=async()=>{
   if(busy)return;
   const file=getFile(),project=getProject();if(!file||!project){report('Abra uma ROM original e um projeto antes de gerar a ROM.','error');return;}
-  busy=true;ready();clearDownload();report('Gerando ROM e verificando todas as alterações…');
+  busy=true;ready();clearDownload();
+  const started=Date.now(),label=exportButton.textContent;
+  const elapsed=()=>Math.floor((Date.now()-started)/1000);
+  const progress=()=>{exportButton.textContent='Gerando ROM… '+elapsed()+' s';};
+  progress();
+  const timer=setInterval(progress,1000);
+  report('Gerando ROM com as alterações atuais. Você pode continuar usando o editor.');
   try{
    const snapshot=structuredClone(project);prepareProject(snapshot);
    const result=await build(file,snapshot);
    if(getFile()!==file||getProject()!==project){report('O projeto foi trocado durante a geração. Gere novamente.','error');return;}
    offer(result.rom,'Deluxe-editado.'+(snapshot.base.headerSize?'smc':'sfc'),'application/octet-stream');
-   report(describeResult(result,snapshot)+' Se não baixar automaticamente, use o link.','success');
+   report('Arquivo pronto em '+elapsed()+' s · '+result.rom.byteLength.toLocaleString('pt-BR')+' bytes. '+describeResult(result,snapshot)+' Alterações feitas durante a geração ficam para a próxima ROM. Se não baixar automaticamente, use o link.','success');
   }catch(error){report('Não foi possível gerar a ROM: '+error.message+' Seu projeto pode ser salvo normalmente.','error');}
-  finally{busy=false;ready();}
+  finally{clearInterval(timer);exportButton.textContent=label;busy=false;ready();}
  };
  doc?.defaultView?.addEventListener('pagehide',event=>{if(!event.persisted)clearDownload();});
  return {ready,clearDownload,report};

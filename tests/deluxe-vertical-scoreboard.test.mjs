@@ -35,11 +35,12 @@ test('native blank subroutine remains intact; digital atlas fits the original ti
  assert.notDeepEqual(out.slice(0x121206,0x12120a),new Uint8Array(base.slice(0x121206,0x12120a)));
 });
 
-test('explicit original introduction preserves the native scene and the saved optimized option',async()=>{
+test('original introduction applies only confirmed flags and rejects an empty team list',async()=>{
  const {applyDeluxeIntroFlags}=await import('../src/core/deluxe-intro-flags.mjs');
  const out=new Uint8Array(16).fill(0x5a),changes={structure:{teams:[]},screenDesigns:{'match-intro':{layout:'original'}},screenAdjustments:{introFlags:{enabled:true,draft:true}}};
  const before=structuredClone(changes);
- applyDeluxeIntroFlags(out,out,{changes});
+ assert.throws(()=>applyDeluxeIntroFlags(out,out,{changes}),/equipes cadastradas/);
+ applyDeluxeIntroFlags(out,out,{changes:{...changes,screenAdjustments:{introFlags:{draft:true,enabled:false}}}});
  assert.ok(out.every(v=>v===0x5a));assert.deepEqual(changes,before);
 });
 
@@ -66,4 +67,14 @@ test('private HUD refreshes its atlas on native pause return',{skip:!fixture},()
  const pc=a=>((a>>16)&127)*32768+(a&32767);
  const resume=pc(cpu(0x336d)),entry=cpu(0x121206);
  assert.deepEqual([...out.slice(resume,resume+8)],[0x22,0x4a,0xa6,0xa4,0x5c,(entry+4)&255,(entry+4)>>8&255,(entry+4)>>16&255]);
+});
+
+test('confirmed flags patch the original match presentation',{skip:!fixture},async()=>{
+ const {applyDeluxeIntroFlags}=await import('../src/core/deluxe-intro-flags.mjs');
+ const raw=new Uint8Array(fs.readFileSync(fixture)),base=raw.slice(raw.length%32768);
+ const out=new Uint8Array(0x400000).fill(255);out.set(base);
+ const changes={structure:{teams:[{sourceTeam:0,plusId:0}]},screenAdjustments:{introFlags:{enabled:true,draft:true}},screenDesigns:{'match-intro':{layout:'original'}}};
+ applyDeluxeIntroFlags(out,base,{changes});
+ assert.deepEqual([...out.slice(0x1bac0,0x1bac4)],[0x22,0x40,0xfe,0xae]);
+ assert.notEqual(out[0x2a0202],255);
 });

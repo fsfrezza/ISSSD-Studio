@@ -54,7 +54,25 @@ import {readDeluxeGroups,DELUXE_GROUP_LABELS,moveDeluxeGroupTeam} from '../src/c
 import {DELUXE_TEAMS,PLAYER_SKILLS,PLAYER_POSITIONS,readDeluxePlayer,planDeluxeJerseySwap,applyDeluxePlayers} from '../src/core/deluxe-players.mjs';
 import {TITLE_LAYERS,titleBackgroundPixels,importTitleBackground,titleCompositePixels,transformTitleLayer} from '../src/core/deluxe-title-background.mjs';
 import {createDeluxeProject,buildDeluxeProject as buildProjectCore,DELUXE_SCHEMA,splitRom} from '../src/core/deluxe-project.mjs';
-const buildDeluxeProject=(file,project)=>buildProjectCore(file,project,{canvasFactory:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;}});
+function buildDeluxeProject(file,project){
+ if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined'){
+  return buildProjectCore(file,project,{canvasFactory:(w,h)=>{
+   const c=document.createElement('canvas');c.width=w;c.height=h;return c;
+  }});
+ }
+ return new Promise((resolve,reject)=>{
+  const worker=new Worker(new URL('./rom-worker.mjs',import.meta.url),{type:'module'});
+  const fail=message=>{worker.terminate();reject(Error(message));};
+  worker.onerror=event=>fail(event.message||'Não foi possível iniciar a geração em segundo plano.');
+  worker.onmessageerror=()=>fail('Não foi possível receber o resultado da geração.');
+  worker.onmessage=({data})=>{
+   worker.terminate();
+   if(data.error)reject(Error(data.error));
+   else resolve(data.result);
+  };
+  try{worker.postMessage({file,project});}catch(error){fail(error.message);}
+ });
+}
 import {PLUS_STRATEGY_TEXTS,readPlusStrategyText,encodePlusStrategyText} from '../src/core/plus-strategy-text.mjs';
 import {NATIVE_SCREEN_TEXT_FIELDS,CURSOR_HELP_FIELDS,readStadiums,readNativeField,readCursorHelp,encodeNativeField} from '../src/core/deluxe-native-fields.mjs';
 import {readDeluxeStadiumData} from '../src/core/deluxe-stadium-data.mjs';
@@ -623,7 +641,7 @@ function renderTextActions(){for(const scope of ['allTexts','texts','nativeTexts
 const tacticsEditor=installTacticsEditor({getProject:()=>project,setProject:next=>project=next,getFile:()=>file,onStatus:status});
 const openingEditors=installOpeningEditors({getProject:()=>project,getFile:()=>file,onStatus:status});
 const scenarioEditor=installScenarioEditor({getProject:()=>project,getFile:()=>file,onStatus:status});
-const screenAdjustments=installScreenAdjustments({getProject:()=>project,getFile:()=>file,build:buildDeluxeProject,onStatus:status,onPreviewChange:id=>screenDesigns.draw(Object.keys(MATCH_DESIGN_SCREENS).find(k=>MATCH_DESIGN_SCREENS[k]===id)??id)});
+const screenAdjustments=installScreenAdjustments({getProject:()=>project,getFile:()=>file,onCommit:()=>fileActions.clearDownload(),onStatus:status,onPreviewChange:id=>screenDesigns.draw(Object.keys(MATCH_DESIGN_SCREENS).find(k=>MATCH_DESIGN_SCREENS[k]===id)??id)});
 document.addEventListener('deluxe:rules-layout-change',()=>{for(const row of $('rulesTextFields').querySelectorAll('.text-workspace-row'))row.revalidateText?.();});
 const screenDesigns=installScreenDesigns({getProject:()=>project,getFile:()=>file,onStatus:status,drawNative:(id,mode)=>id==='01'?drawNativeMenu(mode):screenEditors.drawNative(MATCH_DESIGN_SCREENS[id]??'open-game',mode)});
 const refreshMatchHuds=installMatchHuds(()=>project,()=>screenDesigns.draw('scoreboard'),status,()=>requestPanel('players',renderPlayers));
