@@ -108,7 +108,7 @@ export function applyDeluxeTeamVisuals(input,base,structure,value,useAbbreviatio
  const bankFix=allocate(Uint8Array.from([0xc9,0x42,0xf0,4,0xc9,0x44,0xd0,4,0x09,0x80,0x80,2,0x29,0xbf,0x85,0x0c,0x6b])),planeFix=allocate(Uint8Array.from([0xc9,0x42,0xf0,4,0xc9,0x44,0xd0,4,0xa9,0,0x80,2,0x29,0x40,0x04,0x05,0x6b]));
  hook(0x3775,[0x29,0xbf,0x85,0x0c],[0x22,...l(cpu(bankFix))]);hook(0x3783,[0x29,0x40,0x04,0x05],[0x22,...l(cpu(planeFix))]);
  // Private native palette records preserve skin/hair and the nine kit colors together.
- const homes=table(0x82827a),palSpecs={keeper:0x828326,skin:0x8283d2,hair:0x82837c,flag:0x81e7d8};
+ const homes=table(0x82827a),palSpecs={keeper:0x828326,skin:0x82837c,hair:0x8283d2,flag:0x81e7d8};
  for(let id=0;id<n;id++){out.set(w(palette(entries[id].home)),homes+id*2);out.set(w(palette(entries[id].away)),homes+(total+id)*2);}
  for(const[key,old]of Object.entries(palSpecs)){const dest=table(old);for(let id=0;id<n;id++)out.set(w(entries[id][key]===null?0:palette(entries[id][key])),dest+id*2);}
  const palCode=new Code();palCode.put(0xc0,0,0x60).branch(0x90,'native').put(0xc0,0,0x80).branch(0xb0,'native');
