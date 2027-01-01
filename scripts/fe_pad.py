@@ -108,7 +108,7 @@ def snap():
         raw.append(0)
         for v, in struct.iter_unpack('<H',data[y*s:y*s+w*2]):
             raw.extend((v>>11<<3,(v>>5&63)*4,(v&31)*8))
-    Path('../'+sys.argv[1]+'.png').write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>2I5B',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
+    Path('../'+sys.argv[1]+('-black' if 'checkblack' in sys.argv else '-switch' if 'checkplayers' in sys.argv else '')+'.png').write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>2I5B',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
 last=None
 tick=0
 shots=[]
@@ -152,6 +152,40 @@ if case in ('edit12','load12','game12'):
 if case in cases and case not in ('pad','edit12','load12','game12') and not jp:
     raise SystemExit('Roteiro exclusivo da vers?o japonesa')
 for token in cases.get(case,' '.join(sys.argv[3:] if case=='hudprobe' else sys.argv[2:])).split():
+    if case=='hudprobe' and token=='moods':
+        for base in (0x3e08,0x3ed0):
+            for i in range(20): ram[base+10*i]=i%5
+        continue
+    if case=='hudprobe' and token in ('checkcolors','checkplayers','checkblack'):
+        # Alter the active roster after kickoff. Vary the sides independently.
+        colors=[0x8310be,0x103ddd,0xe8ac00,0xe75000,0xe00078]
+        def bgr(rgb):return (rgb>>19)|((rgb>>11&31)<<5)|((rgb>>3&31)<<10)
+        if token=='checkplayers':
+            visited=[set(),set()]
+            for frame in range(240):
+                dll.retro_run()
+                for team in range(2):
+                    player=ram[0x16da+team*2]//2
+                    if player>=20: continue
+                    side=ram[0xda5+team*256]>>7
+                    pair=struct.unpack_from('<HH',ram,0x2c12+8*side)
+                    assert pair==(bgr(colors[player%5]),32767),(team,frame,player,pair)
+                    visited[team].add(player)
+            print('HUD players',visited)
+            assert max(map(len,visited))>1
+            continue
+        for index in range(5):
+            for team,base in enumerate((0x3e08,0x3ed0)):
+                for player in range(20):ram[base+10*player]=(index+team)%5
+            for _ in range(6):dll.retro_run()
+            for team in range(2):
+                side=ram[0xda5+team*256]>>7
+                pair=struct.unpack_from('<HH',ram,0x2c12+8*side)
+                expected=bgr(colors[(index+team)%5])
+                assert pair==(expected,0 if token=='checkblack' else 32767),(team,index,side,pair,expected)
+            if index!=4:capture()
+        print('10 palette checks passed')
+        continue
     if token=='_':
         capture()
         continue

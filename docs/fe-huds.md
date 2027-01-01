@@ -30,3 +30,11 @@ O teste python -B scripts/fe_pad.py jp savecall cobre 128 combinações na entra
 ## Listas com 12 caracteres
 
 Na [escalação](fe-escalacao.png) e nos [pênaltis](fe-penaltis.png), os nomes longos usam os oito blocos da coluna. São 60 pixels de texto e dois de margem de cada lado. Os nomes curtos mantêm a fonte original. O teste de um jogador percorreu titulares e reservas com todo o elenco de 12 caracteres. Para evitar sobreposição dos gráficos, a transferência do primeiro elenco usa temporariamente as lacunas 22C0–23BF e 3A80–3FFF da SRAM. A exibição simultânea de dois elencos longos ainda precisa de validação.
+
+## Condição atual no HUD
+
+Na aba HUDs, marque Personalizar fonte e escolha 12 px. A fonte Estádio ocupa oito pixels por letra em nomes de até oito caracteres e cinco nos demais, com até 60 dos 64 pixels da área. A altura é mantida. A sombra pode ser fixa, dinâmica ou desativada. Para reproduzir [a comparação](fe-hud-preta.png), escolha Dinâmica, marque Inverter preenchimento e sombra e selecione branco ou preto como cor da sombra.
+
+As comparações nativas em 80:CAA4 e 80:CB17 fornecem o índice do jogador exibido por equipe antes da saída por nome inalterado. A leitura do byte de condição em 7E:3E08 e 7E:3ED0, com passo de dez bytes, ocorre a cada chamada. A orientação em 0DA4 e 0EA4 determina a paleta. Isso acompanha os jogadores indicados pelo jogo, inclusive o defensor. Não se exige posse para exibir a cor.
+
+Com FE_TEST_ROM apontando para a exportação de teste dinâmica invertida, use hudprobe e a sequência game12 seguida de checkcolors (branco), checkblack (preto) ou moods 12 checkplayers (branco). Os testes alteram a memória após o início, verificam as cinco cores dos dois lados e acompanham a troca de jogador em 240 quadros. Não demonstram que a condição mude naturalmente por cansaço. As imagens fe-hud-5-cores.png e fe-hud-5-preta.png são as capturas sem ampliação.

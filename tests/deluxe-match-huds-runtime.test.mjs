@@ -77,3 +77,17 @@ test('12 letras via projeto: registros separados, limites e proteção das área
  const occupied=source.slice();occupied[0x184400]=0;
  assert.throws(()=>applyNameRuntime(occupied,{internalNames:true}),/ocupada/);
 });
+import {hudColors,conditionColors,stretch} from '../src/core/deluxe-lower-hud.mjs';
+
+test('HUD de 12 px separa as cinco condições e inverte as duas cores',()=>{
+ const opts={size:12,compact:true,shadowMode:'dynamic'};
+ const v=lowerOptions({lowerHud:opts});
+ assert.equal(new Set(conditionColors).size,5);
+ conditionColors.forEach((c,i)=>{
+  assert.deepEqual(hudColors(v,i),['#ffffff',c]);
+  assert.deepEqual(hudColors({...v,invert:true},i),[c,'#ffffff']);
+ });
+ assert.deepEqual(hudColors({...v,shadowMode:'none',invert:true},0),[v.color,v.shadow]);
+ assert.equal(stretch(0xf0),0xfc);
+ assert.throws(()=>lowerOptions({lowerHud:{shadowMode:'other'}}));
+});
