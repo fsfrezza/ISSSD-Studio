@@ -17,7 +17,7 @@ const pages={
  scenarios:['Cenários','Edite as equipes, placares, tempo e descrição dos 12 desafios.'],
  'match-announcement':['Anúncio da partida','Edite os rótulos; Brasil, Inglaterra e U.S.A. permanecem como exemplos.'],
  'match-intro':['Apresentação da partida','Configure os elementos exibidos na apresentação das equipes.'],
- scoreboard:['HUDs','Personalize o placar, o relógio, os jogadores e o minimapa durante a partida.'],
+ scoreboard:["HUD's na Partida",'Personalize o placar, o relógio, os jogadores e o minimapa durante a partida.'],
  'match-statistics':['Estatísticas','Configure as colunas, siglas e o histórico de gols.'],
  'match-notices':['Avisos na partida','Personalize os 17 avisos gráficos exibidos durante o jogo.'],
  'opening-konami':['Tela 1 · Konami','Substitua a primeira tela por imagem ou vídeo convertido para o SNES.'],
@@ -47,6 +47,7 @@ function selectPage(id){
  if(!Object.hasOwn(pages,id)||(!ready&&id!=='overview'))return;
  active=id;
  for(const panel of panels)panel.hidden=panel.dataset.panel!==id;
+ document.dispatchEvent?.(new CustomEvent('deluxe:panel-open',{detail:id}));
  if(id==='overview')document.dispatchEvent?.(new CustomEvent('deluxe:overview-open'));
  if(id==='title-screen')document.dispatchEvent?.(new CustomEvent('deluxe:title-screen-open'));
  if(id==='team-selection')document.dispatchEvent?.(new CustomEvent('deluxe:team-selection-open'));

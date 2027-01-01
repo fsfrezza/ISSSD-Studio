@@ -111,10 +111,23 @@ export function encodeGradeFrame({rgba,sources,mainSource,design,extraColors=[]}
  const nearest=palettes.map(p=>{const memo=new Map();return v=>{if(!memo.has(v)){let best=0,err=Infinity;p.forEach((c,i)=>{const e=dist(c,v);if(e<err){best=i;err=e;}});memo.set(v,[best+1,err]);}return memo.get(v);};});
  const pixels=new Uint16Array(W*H);for(let i=0;i<pixels.length;i++)pixels[i]=rgb555(rgba[i*4],rgba[i*4+1],rgba[i*4+2]);
  const tilemap=Array(1024).fill(0),tileData=[],tiles=new Map();
+ // Repeated tiles in one frame have the same palettes and the same mapping.
+ const mapped=new Map(),src=new Uint16Array(64);
  for(let ty=0;ty<28;ty++)for(let tx=0;tx<32;tx++){
-  const src=Array.from({length:64},(_,i)=>pixels[(ty*8+(i>>3))*W+tx*8+(i&7)]);
-  let pal=0,err=Infinity,vals;
-  nearest.forEach((fn,i)=>{const v=src.map(fn),e=v.reduce((n,a)=>n+a[1],0);if(e<err){err=e;pal=i;vals=v.map(a=>a[0]);}});
+  for(let y=0;y<8;y++){
+   const offset=(ty*8+y)*W+tx*8;
+   src.set(pixels.subarray(offset,offset+8),y*8);
+  }
+  const sourceKey=String.fromCharCode(...src);
+  const cached=mapped.get(sourceKey);
+  if(cached!==undefined){tilemap[ty*32+tx]=cached;continue;}
+  let pal=0,err=Infinity;
+  for(let i=0;i<nearest.length&&err>0;i++){
+   let cost=0;
+   for(let j=0;j<64&&cost<err;j++)cost+=nearest[i](src[j])[1];
+   if(cost<err){err=cost;pal=i;}
+  }
+  const vals=Array.from(src,color=>nearest[pal](color)[0]);
   let key=vals.join(','),entry=tiles.get(key);
   if(!entry){if(tileData.length>=GRADE_TILE_SLOTS.length)throw Error('Grade: limite de '+GRADE_TILE_SLOTS.length+' tiles excedido.');
    const bytes=new Uint8Array(32);vals.forEach((v,i)=>{for(let p=0;p<4;p++)bytes[(p>>1)*16+(i>>3)*2+(p&1)]|=((v>>p)&1)<<(7-(i&7));});
@@ -122,6 +135,7 @@ export function encodeGradeFrame({rgba,sources,mainSource,design,extraColors=[]}
    for(const [fx,fy] of [[1,0],[0,1],[1,1]]){const k=Array.from({length:64},(_,i)=>vals[(fy?7-(i>>3):i>>3)*8+(fx?7-(i&7):i&7)]).join(',');if(!tiles.has(k))tiles.set(k,{id:entry.id,flip:fx*0x4000|fy*0x8000});}
   }
   tilemap[ty*32+tx]=entry.id|(pal<<10)|entry.flip;
+  mapped.set(sourceKey,tilemap[ty*32+tx]);
  }
  const blocks=Array.from({length:6},(_,i)=>{const a=new Uint8Array(2048);tileData.slice(i*64,(i+1)*64).forEach((t,j)=>a.set(t,j*32));return a;});
  return {blocks,tilemap:words(tilemap),palette:words(paletteWords),count:tileData.length};

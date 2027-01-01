@@ -34,9 +34,19 @@ test('os seis ajustes aparecem apenas nos cinco painéis de destino e podem ser 
  const find=(root,tag)=>root.children.flatMap(c=>typeof c==='string'?[]:[...(c.tag===tag?[c]:[]),...find(c,tag)]);
  const total=Object.values(hosts).flatMap(h=>find(h,'input'));
  assert.equal(total.length,6);
+ const intro=hosts.screenAdjustmentIntro;
+ const flag=find(intro,'input')[0],apply=find(intro,'button')[0];
+ for(const checked of [true,false]){
+  flag.checked=checked;flag.onchange();
+  assert.equal(apply.disabled,false);
+  apply.onclick();
+  assert.equal(screenAdjustmentEnabled(project.changes,'introFlags'),checked);
+  assert.equal(apply.disabled,true);
+  assert.equal(builds.length,0);
+ }
  const host=hosts.screenAdjustmentPrematch;const box=find(host,'input')[0],button=find(host,'button')[0];
  assert.equal(box.checked,false);box.checked=true;box.onchange();assert.equal(screenAdjustmentEnabled(project.changes,'prematchCursors'),false);
- await button.onclick();assert.equal(builds.length,1);assert.equal(screenAdjustmentEnabled(project.changes,'prematchCursors'),true);
+ await button.onclick();assert.equal(builds.length,0);assert.equal(screenAdjustmentEnabled(project.changes,'prematchCursors'),true);
  assert.ok(Object.keys(SCREEN_ADJUSTMENTS).filter(k=>k!=='prematchCursors').every(k=>!screenAdjustmentEnabled(project.changes,k)));
 });
 

@@ -183,12 +183,14 @@ export async function buildDeluxeProject(file,project,options){
   const verticalScoreboardApplied=applyDeluxeVerticalScoreboard(out,changes,options);
   const digitalHudApplied=applyDeluxeSevenSegmentHud(out,rom,changes,options);
   const expandedChampionshipEntryApplied=!championshipApplied&&applyExpandedChampionshipEntry(out,rom,changes.structure);
+  if(changes.structure?.teams.length===60)applyNameRuntime(out,changes);
   if(gradeActive||competitionIntroMask(changes)||activeMenuScenes(changes).length||stadiumSceneActive(changes)||preMatchSceneActive(changes)||announcementSceneActive(changes)||handicapSceneActive(changes))out=await applyDeluxeGradeScene(out,rom,playerBase,project,options,gradeActive);
   let megaHooks;
   if(megaCupApplied){const stage=stageMegaCupPrototype(out,rom,changes);out=stage.rom;megaHooks=stage.hooks;}
   if(championshipApplied)out=applyChampionshipDiagnostic(out,rom,changes,{megaHooks,battery:true}).rom;
   const competitionPresentationsApplied=applyCompetitionPresentations(out,rom,changes,{championshipApplied,megaCupApplied});
-  applyNameRuntime(out,changes);
+  if(changes.structure?.teams.length!==60)applyNameRuntime(out,changes);
+  else if(changes.internalNames)out[0x7fd8]=6;
   applyLongMenu(out,changes);
   applyLowerHud(out,changes);
   applyConditionFaces(out,changes);

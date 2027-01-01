@@ -34,7 +34,7 @@ export function applyConditionFaces(out,changes){
  if(!changes.conditionFaces)return;
  // Never use the team expansion tables at 176500. Pick a free bank
  // tail only after all other optional patches have been installed.
- const start=[0xdea80,0x365c0].find(pc=>!out.subarray(pc,pc+0x1300).some(x=>x!==255));
+ const start=[0xdea80,0x365c0,...(changes.structure?.teams.length===60?[0x185000]:[])].find(pc=>pc+0x1300<=out.length&&!out.subarray(pc,pc+0x1300).some(x=>x!==255));
  if(start===undefined)throw Error('Área das carinhas do HUD ocupada.');
  const bank=0x80+(start>>15),base=(bank<<16)|0x8000|(start&0x7fff);
  const {emit:e,label:L,ref:r,finish,bytes}=makeCode(base);

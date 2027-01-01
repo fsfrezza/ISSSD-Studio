@@ -43,21 +43,30 @@ export function applyDeluxeFormationPhotos(input,base,project,drafts=project.cha
  const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
  // Allocate after every other subsystem, with each DMA entirely in one LoROM bank.
  // Allocate within each bank, retaining free spans for smaller records.
- const occupied=[];
+ // Index free spans once in descending bank/address order. Consuming the
+ // highest aligned address preserves the original first-fit placement.
+ const spans=[];
+ for(let bank=0x3f0000;bank>=(splitArtwork?0x2b0000:0x2e0000);bank-=0x8000){
+  // ZSNES 1.42 maps CPU banks F0-F3 to SRAM, including ROM reads and DMA.
+  if(bank>=0x380000&&bank<0x3a0000)continue;
+  let cursor=bank+0x8000;
+  while(cursor>bank){
+   while(cursor>bank&&out[cursor-1]!==255)cursor--;
+   const end=cursor;
+   while(cursor>bank&&out[cursor-1]===255)cursor--;
+   const start=(cursor+1)&~1;
+   if(start<end)spans.push({start,end});
+  }
+ }
  function alloc(bytes){
-  for(let bank=0x3f0000;bank>=(splitArtwork?0x2b0000:0x2e0000);bank-=0x8000){
-   // ZSNES 1.42 maps CPU banks F0-F3 to SRAM, including ROM reads and DMA.
-   if(bank>=0x380000&&bank<0x3a0000)continue;
-   for(let at=(bank+0x8000-bytes.length)&~1;at>=bank;){
-    const overlap=occupied.find(([start,end])=>at<end&&start<at+bytes.length);
-    if(overlap){at=(overlap[0]-bytes.length)&~1;continue;}
-    let last=at+bytes.length-1;
-    while(last>=at&&out[last]===255)last--;
-    if(last>=at){at=(last-bytes.length)&~1;continue;}
-    out.set(bytes,at);
-    occupied.push([at,at+bytes.length]);
-    return at;
-   }
+  for(const span of spans){
+   const at=(span.end-bytes.length)&~1;
+   if(at<span.start)continue;
+   out.set(bytes,at);
+   // Reserve the whole record, including any 0xff bytes inside it.
+   // At most one unaligned byte remains above it and cannot start a record.
+   span.end=at;
+   return at;
   }
   throw Error('Fotos de formação: espaço de ROM insuficiente.');
  }

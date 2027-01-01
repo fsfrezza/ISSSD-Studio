@@ -118,3 +118,23 @@ test('Carinhas são opcionais e não sobrescrevem tabelas ocupadas',{skip:!fixtu
  assert.throws(()=>applyConditionFaces(used,p.changes),/ocupada/);
  assert.equal(used[0x4aa4],rom[0x4aa4]);
 });
+
+test('60 equipes mantêm nomes na SRAM separada e carinhas fora das tabelas',{skip:!fixture},()=>{
+ const raw=new Uint8Array(fs.readFileSync(fixture)),out=new Uint8Array(0x400000).fill(255);
+ out.set(raw.slice(raw.length%32768));
+ const teams=Array.from({length:60},(_,i)=>({name:'TEAM '+i}));
+ const changes={structure:{teams},internalNames:true,conditionFaces:true,improvements:['password-save'],players:{'59:19':{name:'TEST'}}};
+ for(let i=0;i<60;i++)out.set([i*160&255,(0x8000+i*160)>>8],0x176500+i*2);
+ out.set([0,0xe5,0xae],0x121cc8);
+ for(const at of [0x4f3c,0x4f5f])out[at+14]=0xc0;
+ out[0x7fd6]=2;out[0x7fd8]=3;out[0x7828]=8;
+ out[0xdea80]=0;out[0x365c0]=0;
+ applyNameRuntime(out,changes);
+ applyConditionFaces(out,changes);
+ assert.equal(out[0x7fd8],6);
+ assert.equal(out[0x7828],8);
+ assert.equal(out[0x4f4a],0x71);
+ assert.equal(out[0x4f6d],0x71);
+ assert.equal(out[0x4aa7],0xb0);
+ assert.ok(out.slice(0x228000+1199*12,0x228000+1200*12).some(v=>v&&v!==255));
+});
