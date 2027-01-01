@@ -7,7 +7,7 @@ import {applyIndependentSecretCodes} from './deluxe-secret-codes.mjs';
 import {applyDeluxeStadiumLayout,applyDeluxeHourCursor,STADIUM_LAYOUT_ID} from './deluxe-stadium-layout.mjs';
 import {ANNOUNCEMENT_LAYOUT_ID,announcementTallTiles} from './deluxe-match-announcement-layout.mjs';
 import {SHIRT_NUMBER_COLOR_ID} from './deluxe-shirt-number-color.mjs';
-export const DELUXE_GAMEPLAY_IDS=Object.freeze(['low-goal-kick','backpass','penalty-interference','controller-one-codes','one-minute','final-attack','goalkeeper-corner','goalkeeper-free-kick','match-hour','password-save','dog-skill-code','secret-team-skill-codes','golden-ball-code',STADIUM_LAYOUT_ID,ANNOUNCEMENT_LAYOUT_ID,SHIRT_NUMBER_COLOR_ID]);
+export const DELUXE_GAMEPLAY_IDS=Object.freeze(['modern-kickoff','low-goal-kick','backpass','penalty-interference','controller-one-codes','one-minute','final-attack','goalkeeper-corner','goalkeeper-free-kick','match-hour','password-save','dog-skill-code','secret-team-skill-codes','golden-ball-code',STADIUM_LAYOUT_ID,ANNOUNCEMENT_LAYOUT_ID,SHIRT_NUMBER_COLOR_ID]);
 // Exact 44-byte helper from the clean Plus ROM at 85:FEC0. PHD/PLD preserve
 // the player's direct page; only keepers 0500/1000 consult their own controller.
 export const LOW_GOAL_KICK_HELPER=Uint8Array.from('0ba900005be00005f007e00010f0078011a2a01a8003a2d01ab58e748ec90080f005a20b002b60a20a002b60'.match(/../g).map(v=>parseInt(v,16)));
@@ -30,6 +30,15 @@ export function applyDeluxeGameplay(input,base,ids){
  const write=(at,bytes)=>{for(let i=0;i<bytes.length;i++){const original=base[at+i]??255;if(out[at+i]!==original&&out[at+i]!==bytes[i])throw Error('Melhorias: conflito em 0x'+(at+i).toString(16));}out.set(bytes,at);};
  const hook=(at,expected,bytes)=>{if(expected.some((v,i)=>base[at+i]!==v))throw Error('Melhorias: rotina Deluxe incompatível em 0x'+at.toString(16));write(at,Uint8Array.from(bytes));};
  const helper=(at,bytes)=>{if(base.slice(at,at+bytes.length).some(v=>v!==255))throw Error('Melhorias: reserva nativa ocupada');write(at,bytes);};
+ if(ids.includes('modern-kickoff')){
+  // 65C816. Ver scripts/kickoff_moderno.py para a rotina comentada.
+  const bytes=hex=>hex.match(/../g).map(pair=>parseInt(pair,16));
+  hook(0x1ef49,bytes('a9f8ff9003a90800'),bytes('a908009003a9f8ff'));
+  hook(0x1ef5c,bytes('a56e2901000a0a852e'),bytes('2a2a2a490404852eea'));
+  hook(0x1ef70,bytes('a9e0ff9003a92000'),bytes('a960ff9003a9a000'));
+  hook(0x22a16,bytes('c670f0034c41e69cb800af54d87ed009a0150022d3d5808000204885a90c008570a06ed1a932d04c00e6c670d00a22d9ee859cc0199cc41920d1e5d0034c'),bytes('9cd416ae8800bd10000aa8b92000a4728572c670f0034c41e6a56d10189849ffff257229c080d00ba902008dac17e6704c41e69d28009cb8009cb6008025'));
+  hook(0x22a6e,bytes('20b0e8b00ca900801cf0009cb6004cf7b94c41e6'),bytes('adb600f0034c41e64c8a87a900801cf0004cf7b9'));
+ }
  if(ids.includes('match-hour')){
   hook(0x121f1a,[0xa9,0,0],[0x20,0xc0,0xe7]);
   // Native input dispatcher distinguishes Up (6) and Down (7).
