@@ -26,7 +26,13 @@ test('HUDs altera somente as opções da partida e restaura sem perder o placar'
  try{
   const project={changes:{screenDesigns:{scoreboard:{layout:'original'}}}};
   const refresh=installMatchHuds(()=>project,()=>{},()=>{});
-  refresh();box.checked=true;listeners.compactinput();
+  refresh();
+  assert.equal(node('conditionFaces').checked,false);
+  node('conditionFaces').checked=true;listeners.conditionFaceschange();
+  assert.deepEqual(project.changes.conditionFaces,true);
+  node('conditionFaces').checked=false;listeners.conditionFaceschange();
+  assert.ok(!('conditionFaces' in project.changes));
+  box.checked=true;listeners.compactinput();
   assert.equal(project.changes.lowerHud.compact,true);
   node('internalNames').checked=true;listeners.internalNameschange();
   node('[data-reset]').onclick();
@@ -90,4 +96,25 @@ test('HUD de 12 px separa as cinco condições e inverte as duas cores',()=>{
  assert.deepEqual(hudColors({...v,shadowMode:'none',invert:true},0),[v.color,v.shadow]);
  assert.equal(stretch(0xf0),0xfc);
  assert.throws(()=>lowerOptions({lowerHud:{shadowMode:'other'}}));
+});
+import {faceFrame,applyConditionFaces} from '../src/core/deluxe-hud-faces.mjs';
+test('As cinco condições animam independentemente em quatro blocos de 2 bpp',()=>{
+ for(let i=0;i<5;i++){
+  const frames=Array.from({length:12},(_,f)=>faceFrame(i,f));
+  assert.ok(frames.every(frame=>frame.length===64&&frame.some(Boolean)));
+  assert.ok(new Set(frames.map(String)).size>=2);
+ }
+});
+test('Carinhas são opcionais e não sobrescrevem tabelas ocupadas',{skip:!fixture},async()=>{
+ const rom=new Uint8Array(fs.readFileSync(fixture));
+ const p=await createDeluxeProject(rom);
+ p.changes.conditionFaces=false;
+ assert.deepEqual((await buildDeluxeProject(rom,p)).rom,rom);
+ p.changes.conditionFaces=true;
+ const out=(await buildDeluxeProject(rom,JSON.parse(JSON.stringify(p)))).rom;
+ for(const pc of [0x4aa4,0x4b17])assert.equal(out[pc],0x22);
+ assert.equal(out[0x4b80],rom[0x4b80]);
+ const used=rom.slice();used[0xdea80]=0;used[0x365c0]=0;
+ assert.throws(()=>applyConditionFaces(used,p.changes),/ocupada/);
+ assert.equal(used[0x4aa4],rom[0x4aa4]);
 });

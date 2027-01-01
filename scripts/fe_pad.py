@@ -151,7 +151,51 @@ if case in ('edit12','load12','game12'):
     cases['game12']='220 S 60 S 60 S 60 S 75 A 60 A 60 A 60 A 60 A 60 A 60 A 60 A 60 A 60 S 75 A 100 S 80 S 90 S 90 S 150 120 A 60 A 60 A 60 S 90 180'
 if case in cases and case not in ('pad','edit12','load12','game12') and not jp:
     raise SystemExit('Roteiro exclusivo da vers?o japonesa')
+def face_color(index):
+    rgb=(0x9051cd,0x247bec,0xffaf00,0xff5814,0xff246d)[index]
+    return (rgb>>19)|((rgb>>11&31)<<5)|((rgb>>3&31)<<10)
+def check_face(team,index):
+    side=ram[0xda5+team*256]>>7
+    v=struct.unpack_from('<H',ram,0x2c24+side*8)[0]
+    assert v==face_color(index),(team,side,index,v)
+    return side
 for token in cases.get(case,' '.join(sys.argv[3:] if case=='hudprobe' else sys.argv[2:])).split():
+    if case=='hudprobe' and token=='recordfaces':
+        import subprocess
+        with subprocess.Popen(['ffmpeg','-loglevel','error','-f','rawvideo','-pix_fmt','rgb565le',
+              '-s','256x224','-r','20','-i','-','-vf','scale=1024:896:flags=neighbor',
+              '-c:v','libx264','-threads','2','-crf','15','-pix_fmt','yuv420p','-movflags','+faststart',
+              '-y','docs/fe-carinhas.mp4'],stdin=subprocess.PIPE) as video_out:
+            for frame in range(420):
+                dll.retro_run()
+                if frame%3:continue
+                data,width,height,pitch=screen
+                assert (width,height)==(256,224)
+                for y in range(height):video_out.stdin.write(data[y*pitch:y*pitch+512])
+        assert video_out.returncode==0
+        continue
+    if case=='hudprobe' and token=='checkfaces':
+        for i in range(5):
+            frames=[set(),set()]
+            for team,base in enumerate((0x3e08,0x3ed0)):
+                for player in range(20):ram[base+10*player]=(i+team)%5
+            for f in range(72):
+                dll.retro_run()
+                if f<4:continue
+                data,width,height,pitch=screen
+                for team in range(2):
+                    index=(i+team)%5
+                    side=check_face(team,index)
+                    color=face_color(index)
+                    pixel=(color&31)<<11|((color>>5)&31)<<6|(color>>10)
+                    crop=b''.join(data[y*pitch+side*480:y*pitch+side*480+32] for y in range(191,207))
+                    mask=tuple(j for j,(value,) in enumerate(struct.iter_unpack('<H',crop)) if value&0xffdf==pixel)
+                    if mask:frames[side].add(mask)
+                if f==30 and i<4:capture()
+            print('condition',i,'distinct face masks',list(map(len,frames)))
+            if min(map(len,frames))<2: print('missing',hex(pixel),sorted(set(v for v, in struct.iter_unpack('<H',crop))))
+            assert min(map(len,frames))>=2
+        continue
     if case=='hudprobe' and token=='moods':
         for base in (0x3e08,0x3ed0):
             for i in range(20): ram[base+10*i]=i%5
@@ -162,6 +206,7 @@ for token in cases.get(case,' '.join(sys.argv[3:] if case=='hudprobe' else sys.a
         def bgr(rgb):return (rgb>>19)|((rgb>>11&31)<<5)|((rgb>>3&31)<<10)
         if token=='checkplayers':
             visited=[set(),set()]
+            pending=[None,None]
             for frame in range(240):
                 dll.retro_run()
                 for team in range(2):
@@ -169,6 +214,20 @@ for token in cases.get(case,' '.join(sys.argv[3:] if case=='hudprobe' else sys.a
                     if player>=20: continue
                     side=ram[0xda5+team*256]>>7
                     pair=struct.unpack_from('<HH',ram,0x2c12+8*side)
+                    if 'checkfaces' in sys.argv:
+                        # The hook runs before the native name DMA builder updates
+                        # 16DA/DC. A VBlank may split this one transition.
+                        current=struct.unpack_from('<H',ram,0x2c24+side*8)[0]
+                        if pending[team] is not None:
+                            assert player==pending[team],(frame,team,player,pending)
+                            pending[team]=None
+                        if current!=face_color(player%5):
+                            target=ram[0x16e4]//2
+                            print('transition',frame,team,player,target,current,pair)
+                            check_face(team,target%5)
+                            pending[team]=target
+                            player=target
+                        check_face(team,player%5)
                     assert pair==(bgr(colors[player%5]),32767),(team,frame,player,pair)
                     visited[team].add(player)
             print('HUD players',visited)

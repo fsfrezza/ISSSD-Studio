@@ -1,3 +1,4 @@
+import {applyConditionFaces} from './deluxe-hud-faces.mjs';
 import {competitionIntroMask} from './deluxe-competition-intro.mjs';
 import {applyCompetitionPresentations} from './deluxe-competition-presentation.mjs';
 import {applyChampionshipDiagnostic} from './deluxe-championship-compact.mjs';
@@ -94,10 +95,11 @@ export async function buildDeluxeProject(file,project,options){
   const base=await identifyDeluxe(file);
   keys(project,['schema','version','base','changes'],'projeto');
   if(project.schema!==DELUXE_SCHEMA||project.version!==1||project.base?.sha256!==base.sha256||project.base?.id!==base.id)throw new Error('Projeto não pertence à base Deluxe original');
-  keys(project.changes,['lowerHud','internalNames','strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','hairSpriteEdits','groups','structure','titleComposer','titlePresentation','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns','teamAbbreviations','screenAdjustments','screenOptions','screenOptionsApplied','championshipPots','megaCup','cupGroupVisual','cupBracketVisual','leagueVisual','competitionVisuals','competitionIntro'],'alterações');
+  keys(project.changes,['conditionFaces','lowerHud','internalNames','strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','hairSpriteEdits','groups','structure','titleComposer','titlePresentation','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns','teamAbbreviations','screenAdjustments','screenOptions','screenOptionsApplied','championshipPots','megaCup','cupGroupVisual','cupBracketVisual','leagueVisual','competitionVisuals','competitionIntro'],'alterações');
   project=ensureDeluxeTeamAbbreviations(ensureDeluxeTeamPhotos(structuredClone(project)));
   const changes=project.changes;
   if(changes.internalNames!==undefined&&typeof changes.internalNames!=='boolean')throw Error('Editor de nomes inválido');
+  if(changes.conditionFaces!==undefined&&typeof changes.conditionFaces!=='boolean')throw Error('Opção de carinhas inválida.');
   if(changes.lowerHud!==undefined)lowerOptions(changes);
   validateCompetitionSettings(changes);
   validateScreenDesigns(changes.screenDesigns);
@@ -188,6 +190,7 @@ export async function buildDeluxeProject(file,project,options){
   applyNameRuntime(out,changes);
   applyLongMenu(out,changes);
   applyLowerHud(out,changes);
+  applyConditionFaces(out,changes);
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){
     // For the supported 2 MB power-of-two ROM the checksum quartet contributes

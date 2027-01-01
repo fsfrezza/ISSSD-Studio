@@ -42,3 +42,11 @@ Com FE_TEST_ROM apontando para a exportação de teste dinâmica invertida, use 
 ## Prévia de melhoria opcional · Carinha de condição no HUD
 
 [Comparar as cinco condições](hud-carinha.html) ou [ver a imagem](hud-carinha.png). Proposta para Correções e Melhorias, desativada por padrão. A carinha fica à direita do número e deve seguir a condição atual de cada jogador exibido. A página usa uma captura de partida e os gráficos do editor. A opção ainda não altera o jogo.
+
+## Carinhas animadas nas laterais
+
+Em Correções e Melhorias, marque **Exibir carinhas animadas ao lado dos nomes**. Na aba HUDs, a condição de exemplo permite conferir as cinco animações. O jogo lê cada jogador separadamente. A opção é independente da fonte, da sombra e do editor de nomes. Um projeto sem a opção não instala a rotina.
+
+[Vídeo de sete segundos](fe-carinhas.mp4) com nomes de teste e [capturas das cinco condições](fe-carinhas.png). A ROM usa os 12 quadros do editor por condição convertidos para quatro blocos de 2 bpp, com três cores e transparência. A rotina usa o contador 003A, as paletas 4 e 5 do BG3 e os blocos 1A0 a 1A7. Ela reserva espaço livre no fim de um banco após aplicar as demais melhorias. A ausência de espaço interrompe a exportação.
+
+No Snes9x com FE_TEST_ROM, execute o roteiro hudprobe com a sequência de partida de game12 e o token checkfaces. Ele varia os valores dos dois elencos após a saída de bola e compara os pixels das duas animações. Para verificar trocas de jogador, exporte com fonte de 12 px, sombra dinâmica invertida branca e acrescente moods 12 checkplayers checkfaces após a sequência. O teste verifica o jogador em 16E4 durante uma troca e exige que o índice em 16DA ou 16DC seja atualizado no quadro seguinte. O token recordfaces grava uma demonstração sem áudio via FFmpeg.

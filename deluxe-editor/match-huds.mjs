@@ -1,9 +1,17 @@
+import {drawHudFace} from '../src/core/deluxe-hud-faces.mjs';
 import {hudColors,stretch,lowerOptions,miniGlyph,wideGlyph,positionTiles} from '../src/core/deluxe-lower-hud.mjs';
 
 export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{}){
  const root=document.getElementById('matchHuds');
  if(!root)return ()=>{};
  const names=document.getElementById('internalNames');
+ const faces=document.getElementById('conditionFaces');
+ faces?.addEventListener('change',()=>{
+  const p=getProject();if(!p)return;
+  if(faces.checked)p.changes.conditionFaces=true;
+  else delete p.changes.conditionFaces;
+  commit();
+ });
  const fields=[...root.querySelectorAll('[data-lower]')];
  const sample=root.querySelector('[data-sample]');
  if(!sample||!names)return ()=>{};
@@ -19,12 +27,13 @@ export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{})
  function render(){
   const p=getProject();if(!p)return;
   const v=lowerOptions(p.changes);
+  if(faces)faces.checked=!!p.changes.conditionFaces;
   names.checked=!!p.changes.internalNames;
   position.value=!p.changes.lowerHud||v.position==='native'?'native':v.position?'on':'off';
   const inverted=v.invert&&v.shadowMode!=='none';
   root.querySelector('[data-ink-label]').textContent=inverted?'Cor da sombra':'Cor da letra';
   root.querySelector('[data-shadow-label]').textContent=inverted?'Cor da letra':'Cor da sombra';
-  mood.disabled=v.shadowMode!=='dynamic';
+  mood.disabled=!faces?.checked&&v.shadowMode!=='dynamic';
   for(const el of fields){
    const value=v[el.dataset.lower];
    if(el.dataset.lower==='shadow')el.disabled=v.shadowMode!=='fixed';
@@ -76,7 +85,14 @@ export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{})
  root.querySelector('[data-reset]').onclick=()=>{const p=getProject();if(p){delete p.changes.lowerHud;commit();}};
  root.querySelector('[data-enable]').onclick=()=>document.querySelector('[data-page="improvements"]').click();
  root.drawBottom=(ctx,changes)=>{
-  if(!changes.lowerHud||!picture.naturalWidth)return;
+  if(!picture.naturalWidth)return;
+  function drawFaces(){
+   if(!changes.conditionFaces)return;
+   const phase=Math.floor(performance.now()/90)%12;
+   drawHudFace(ctx,Number(mood.value),phase,0);
+   drawHudFace(ctx,Number(mood.value),phase,1);
+  }
+  if(!changes.lowerHud){drawFaces();return;}
   const v=lowerOptions(changes);
   ctx.save();ctx.imageSmoothingEnabled=false;
   // The lower area comes from a live match with the two HUD windows disabled.
@@ -124,7 +140,13 @@ export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{})
     }
    });
   }
+  drawFaces();
   ctx.restore();
  };
+ if(typeof window!=='undefined'&&faces){
+  window.setInterval(()=>{
+   if(faces.checked&&root.getClientRects().length&&!document.hidden&&getProject())redraw();
+  },90);
+ }
  return render;
 }
