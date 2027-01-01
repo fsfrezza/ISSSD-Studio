@@ -90,7 +90,20 @@ function refreshChampionship(){renderChampionship($('championshipFields'),projec
 document.addEventListener('deluxe:championship-open',refreshChampionship);
 function refreshMegaCup(){renderMegaCup($('megaCupFields'),project,()=>{fileActions.clearDownload();status('Liga Mundial atualizada no projeto; salve o projeto para gravar.');});}
 document.addEventListener('deluxe:megacup-open',refreshMegaCup);
+// Um único trabalho pendente por aba, sempre com o projeto mais recente.
+const pendingPanels=new Map();
+function requestPanel(id,renderPanel){
+ const panel=document.querySelector?.('[data-panel="'+id+'"]');
+ if(panel?.hidden){pendingPanels.set(id,renderPanel);return;}
+ pendingPanels.delete(id);
+ renderPanel();
+}
+document.addEventListener('deluxe:panel-open',({detail:id})=>{
+ const task=pendingPanels.get(id);
+ if(task&&project)requestPanel(id,task);
+});
 function render(){
+  pendingPanels.clear();
   document.dispatchEvent?.(new CustomEvent('deluxe:editor-ready',{detail:!!(file&&project)}));
   if(project){ensureDeluxeTeamPhotos(project);ensureDeluxeTeamAbbreviations(project);migrateScreenAdjustments(project.changes);}
   renderOverview(document,project);
@@ -120,10 +133,10 @@ function render(){
   $('title').value='';$('title').disabled=!project;$('resetTitle').disabled=!project;
   if(!project){renderSelectionScreen();titleComposer.render();renderSounds();return;}
   const {rom}=splitRom(file);
-  renderSounds();
-  renderPlayers();
-  renderGroups();
-  renderTeams();
+  requestPanel('sounds',renderSounds);
+  requestPanel('players',renderPlayers);
+  requestPanel('groups',renderGroups);
+  requestPanel('teams',renderTeams);
   if($('screenSelectionPanel').hidden===false)renderSelectionScreen();
   renderTitleScreen(rom);
   renderNative(rom);
@@ -134,22 +147,64 @@ function render(){
   renderTextActions();
   return tacticsWarning;
 }
-let improvementBusy=false;
-async function updateImprovements(ids,checked){
- if(!file||!project||improvementBusy)return;
- const current=project,rom=file,signature=JSON.stringify(current.changes),next=structuredClone(current),selected=new Set(next.changes.improvements);
- for(const id of ids){if(checked)selected.add(id);else selected.delete(id);}
- next.changes.improvements=[...selected];improvementBusy=true;renderImprovements();
- try{await buildDeluxeProject(rom,next);if(project!==current||file!==rom||JSON.stringify(current.changes)!==signature)throw Error('O projeto mudou durante a aplicação. Repita a ação.');project=next;status('Melhoria atualizada no projeto. Salve o projeto ou gere a ROM para aplicar.');}catch(error){status(error.message);}finally{improvementBusy=false;renderImprovements();screenEditors.render();if(ids.includes(SHIRT_NUMBER_COLOR_ID))renderTeams();}
+// A escolha é local. A montagem da ROM fica para a verificação explícita e a exportação.
+const improvementControls=new Map();
+const improvementGroups=[];
+function updateImprovements(ids,checked){
+ if(!file||!project)return;
+ const selected=new Set(project.changes.improvements);
+ for(const id of ids){
+  if(checked)selected.add(id);else selected.delete(id);
+ }
+ project.changes.improvements=[...selected];
+ for(const id of ids){
+  const control=improvementControls.get(id);
+  if(!control)continue;
+  const {box,badge,item}=control,state=deluxeImprovementState(item,project);
+  box.checked=checked;
+  badge.className='improvement-status status-'+state.kind;
+  badge.textContent=state.label;
+ }
+ for(const group of improvementGroups){
+  group.button.disabled=group.ids.every(id=>selected.has(id)===group.checked);
+ }
+ if(ids.includes(SHIRT_NUMBER_COLOR_ID))requestPanel('teams',renderTeams);
+ fileActions.clearDownload();
+ status('Escolha salva no projeto. Use Verificar compatibilidade ou gere a ROM para validar.');
+}
+function validationButton(){
+ const button=document.createElement('button');
+ button.type='button';
+ button.textContent='Verificar compatibilidade';
+ button.disabled=!project;
+ button.onclick=async()=>{
+  const current=project,rom=file;
+  if(!current||!rom)return;
+  button.disabled=true;
+  status('Verificando uma cópia do projeto…');
+  try{
+   await new Promise(resolve=>setTimeout(resolve,0));
+   const snapshot=structuredClone(current);
+   const signature=JSON.stringify(snapshot.changes);
+   await buildDeluxeProject(rom,snapshot);
+   if(project===current&&file===rom)status(signature===JSON.stringify(current.changes)?
+    'Verificação concluída. A ROM pode ser gerada com as escolhas atuais.':
+    'As escolhas mudaram durante a verificação. Verifique novamente.');
+  }catch(error){if(project===current&&file===rom)status(error.message);}
+  finally{button.disabled=false;}
+ };
+ return button;
 }
 function renderImprovements(){
  const root=$('improvements');root.replaceChildren();
+ improvementControls.clear();improvementGroups.length=0;
  const summary=document.createElement('p');summary.className='improvements-project';summary.textContent=deluxeStructureSummary(project);root.append(summary);
+ summary.append(document.createTextNode(" "),validationButton());
  for(const section of IMPROVEMENT_SECTIONS){
   const card=document.createElement('details'),heading=document.createElement('summary'),body=document.createElement('div'),description=document.createElement('p');card.className='card';card.open=true;heading.textContent=section.title;body.className='card-body improvements-list';description.className='help';description.textContent=section.description;body.append(description);card.append(heading,body);
   const ids=section.items.filter(item=>item.capability==='gameplay'&&item.status==='available').map(item=>item.id),actions=document.createElement('div');actions.className='preset-toolbar improvement-actions';
-  for(const [checked,label] of [[true,'Marcar todos'],[false,'Desmarcar todos']]){const button=document.createElement('button');button.type='button';button.textContent=label;button.disabled=!project||improvementBusy||!ids.length||ids.every(id=>project.changes.improvements.includes(id)===checked);button.onclick=()=>updateImprovements(ids,checked);actions.append(button);}if(!ids.length){const hint=document.createElement('small');hint.textContent='Este cartão não possui opções selecionáveis.';actions.append(hint);}body.append(actions);
-  for(const item of section.items){const row=document.createElement('div'),title=document.createElement('strong'),badge=document.createElement('span'),detail=document.createElement('span'),state=deluxeImprovementState(item,project);row.className='improvement-row';row.setAttribute('data-improvement',item.id);title.textContent=item.label;badge.className='improvement-status status-'+state.kind;badge.textContent=state.label;detail.textContent=item.description;detail.className='improvement-description';const copy=document.createElement(item.capability==='gameplay'?'label':'div'),text=document.createElement('span');copy.className='improvement-copy';text.append(title,document.createTextNode(' - '),detail);if(item.capability==='gameplay'){const box=document.createElement('input');box.type='checkbox';box.checked=project?.changes?.improvements?.includes(item.id)??false;box.disabled=!project||improvementBusy;box.setAttribute('aria-label',item.label);box.onchange=()=>updateImprovements([item.id],box.checked);copy.append(box);}copy.append(text);row.append(copy,badge);body.append(row);}
+  for(const [checked,label] of [[true,'Marcar todos'],[false,'Desmarcar todos']]){const button=document.createElement('button');button.type='button';button.textContent=label;button.disabled=!project||!ids.length||ids.every(id=>project.changes.improvements.includes(id)===checked);if(ids.length)improvementGroups.push({button,checked,ids});button.onclick=()=>updateImprovements(ids,checked);actions.append(button);}if(!ids.length){const hint=document.createElement('small');hint.textContent='Este cartão não possui opções selecionáveis.';actions.append(hint);}body.append(actions);
+  for(const item of section.items){const row=document.createElement('div'),title=document.createElement('strong'),badge=document.createElement('span'),detail=document.createElement('span'),state=deluxeImprovementState(item,project);row.className='improvement-row';row.setAttribute('data-improvement',item.id);title.textContent=item.label;badge.className='improvement-status status-'+state.kind;badge.textContent=state.label;detail.textContent=item.description;detail.className='improvement-description';const copy=document.createElement(item.capability==='gameplay'?'label':'div'),text=document.createElement('span');copy.className='improvement-copy';text.append(title,document.createTextNode(' - '),detail);if(item.capability==='gameplay'){const box=document.createElement('input');box.type='checkbox';box.checked=project?.changes?.improvements?.includes(item.id)??false;box.disabled=!project;box.setAttribute('aria-label',item.label);improvementControls.set(item.id,{box,badge,item});box.onchange=()=>updateImprovements([item.id],box.checked);copy.append(box);}copy.append(text);row.append(copy,badge);body.append(row);}
   root.append(card);
  }
 }
