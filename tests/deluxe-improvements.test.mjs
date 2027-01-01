@@ -32,3 +32,10 @@ test('user GG project keeps sixty teams and a secret GG group while viewing impr
  for(const s of IMPROVEMENT_SECTIONS)for(const i of s.items)deluxeImprovementState(i,p);
  assert.equal(JSON.stringify(p),snapshot);
 });
+
+test('modern kickoff is an opt-in gameplay improvement',()=>{
+ const kickoff=item('modern-kickoff');
+ assert.equal(kickoff.capability,'gameplay');
+ assert.equal(deluxeImprovementState(kickoff,{changes:{}}).kind,'inactive');
+ assert.equal(deluxeImprovementState(kickoff,{changes:{improvements:[kickoff.id]}}).kind,'active');
+});

@@ -85,3 +85,18 @@ test('Plus final-attack hook postpones the whistle during protected ball states 
  for(const ball of [3,4,5,6,0x16,0x18,0xe]){const m=new Uint8Array(0x1000000);m.set(out.slice(0x34c00,0x34c66),0x86cc00);m[0x430]=ball;m[0x6c]=1;m[0x6b]=1;const result=executeHook(m,0x86cc00,{},new Set([0x86dc03]));assert.equal(m[0xba],0);assert.equal(result.calls.length,0);}
  const m=new Uint8Array(0x1000000);m.set(out.slice(0x34c00,0x34c66),0x86cc00);m[0x430]=1;executeHook(m,0x86cc00,{},new Set([0x86dc03]));assert.equal(m[0x6c],1);assert.equal(m[0xba],0);m[0x6b]=1;const end=executeHook(m,0x86cc00,{},new Set([0x86dc03]));assert.equal(m[0xba],6);assert.equal(m[0x14e6],1);assert.equal(end.calls[0].target,0x86dc03);
 });
+
+test('modern kickoff survives project reload and matches the emulator-tested USA ROM',{skip:!fixture},async()=>{
+ const file=new Uint8Array(fs.readFileSync(fixture)),base=splitRom(file).rom;
+ const project=await createDeluxeProject(file);
+ project.changes.improvements=['modern-kickoff'];
+ const built=await buildDeluxeProject(file,JSON.parse(JSON.stringify(project)));
+ const {createHash}=await import('node:crypto');
+ assert.equal(createHash('sha256').update(splitRom(built.rom).rom).digest('hex'),'3a995ff9c5971fcf82b1d6906d1f419bffffb4a2afa50b3fbbc3e418ba3df7ce');
+ project.changes.improvements=[];
+ assert.deepEqual((await buildDeluxeProject(file,project)).rom,file);
+ const occupied=base.slice();
+ occupied[0x22a16]^=1;
+ assert.throws(()=>applyDeluxeGameplay(occupied,base,['modern-kickoff']),/conflito/);
+ assert.throws(()=>applyDeluxeGameplay(occupied,occupied,['modern-kickoff']),/incompatível/);
+});

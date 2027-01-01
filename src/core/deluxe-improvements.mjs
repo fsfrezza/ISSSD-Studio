@@ -16,6 +16,9 @@ export const IMPROVEMENT_SECTIONS=Object.freeze([
   item('goalkeeper-free-kick','Goleiro como batedor de faltas (experimental)','Permite escolher o goleiro como batedor oficial na tela de Substituições. Portado do Plus; a estabilidade durante a partida ainda requer teste.',{plusKey:'goalkeeperFreeKickTaker',status:'available',capability:'gameplay'}),
   item('goalkeeper-corner','Goleiro como batedor de escanteios','Permite escolher o goleiro como batedor oficial de escanteios, independentemente das faltas.',{plusKey:'goalkeeperCornerKickTaker',status:'available',capability:'gameplay'}),
  ]},
+ {id:'deluxe-gameplay',title:'Jogabilidade do Deluxe',description:'Opções para alterar as regras da partida.',items:[
+  item('modern-kickoff','Saída de bola moderna (kickoff)','Um jogador fica no círculo central, virado para o próprio campo. Pressione B, A ou X para iniciar a jogada com o comando escolhido. O relógio aguarda o primeiro toque.',{status:'available',capability:'gameplay'}),
+ ]},
  {id:'secret-codes',title:'Códigos secretos',description:'Recompensas adicionais para os códigos originais.',items:[
   item('dog-skill-code','Transformar juiz em cachorro','Nos controles 1 e 2: ↑ ↑ ↓ ↓ ← → ← → B A transforma o juiz em cachorro, sem liberar equipes. B A X Y libera 999 pontos para Skills após o desbloqueio, sem exigir sequência imediata.',{status:'available',capability:'gameplay'}),
   item('secret-team-skill-codes','Liberar equipes secretas e 999 pontos de Skills','Nos controles 1 e 2: R ↑ ↓ L X B ← A → Y libera equipes secretas e árbitro cachorro. B A X Y funciona a qualquer momento após um dos dois desbloqueios.',{status:'available',capability:'gameplay'}),
