@@ -222,6 +222,18 @@ function installClock(out,pc,pack){
  out.set(data,pc);
  out.set([0x20,0xc0,0xdb,0x20,0xab,0xd7,0x22,...long(base),0x6b],0x35180);
 }
+export const narrationIds=[...new Set([...japanCalls.slice(1),...timeIds,467,468,469])];
+export const commentIds=extras.filter(id=>!narrationIds.includes(id));
+export function selectedJapan(clips,narration,comments,choices={}){
+ if(!narration&&!comments)return undefined;
+ const ids=[...(narration?narrationIds:[]),...(comments?commentIds:[])];
+ const selected={};
+ for(const id of ids){
+  if(!clips[id])throw Error('Carregue Fighting Eleven para usar esta voz.');
+  selected[id]=clips[id];
+ }
+ return {narration,comments,clips:selected,choices:narration?choices:{}};
+}
 export function installJapan(input,pack){
  if(pack===undefined)return input;
  if(!pack||typeof pack.comments!=='boolean'||typeof pack.narration!=='boolean')throw Error('Opções de áudio japonês inválidas.');
@@ -263,17 +275,23 @@ export function installJapan(input,pack){
   out.set(long(data.get(jp)),index+3*id);
  }
  if(pack.narration){
-  for(let id=1;id<japanCalls.length;id++)install(id,japanCalls[id]);
+  const calls=japanCalls.map((jp,id)=>pack.choices?.[id]??jp);
+  for(let id=1;id<calls.length;id++){
+   if(!narrationIds.includes(calls[id]))throw Error('Fala de narração inválida.');
+   install(id,calls[id]);
+  }
   for(let k=0;k<0xe7;k+=3){
    const id=read(input,0x92a2+k)&1023;
-   if(japanCalls[id])out[table+k+2]=out[0x92a4+k]=pack.clips[japanCalls[id]].frames;
+   if(id&&calls[id])out[table+k+2]=out[0x92a4+k]=pack.clips[calls[id]].frames;
   }
  }
  const pointerBank=address(bank)>>16;
  patch(0x3fe0,[0xbf,0,0,0x82],[0xbf,0,0,pointerBank]);
  patch(0x3fe6,[0xbf,1,0,0x82],[0xbf,1,0,pointerBank]);
  {
-  for(const id of pack.comments?extras:timeIds){
+  for(const id of extras){
+   if(!pack.comments&&!timeIds.includes(id))continue;
+   if(!pack.narration&&!commentIds.includes(id))continue;
    install(extraId(id),id);
    out.set([...word(extraId(id)),pack.clips[id].frames],table+record(id));
   }

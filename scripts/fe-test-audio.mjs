@@ -4,7 +4,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createDeluxeProject,buildDeluxeProject} from '../src/core/deluxe-project.mjs';
-import {importJapan,installJapan,extras,sampleJapan} from '../src/core/deluxe-japan-audio.mjs';
+import {installJapan,extras,sampleJapan} from '../src/core/deluxe-japan-audio.mjs';
 import {installJapanAudio} from '../deluxe-editor/japan-audio.mjs';
 
 const dir=process.env.FE_ROMS??'C:/EMULADORES/Super Nintendo/JOGOS';
@@ -23,13 +23,11 @@ globalThis.document={
 const get=k=>fields['[data-'+k+']'];
 let heard=0;
 installJapanAudio(()=>project,()=>heard++,()=>{})();
-assert.ok(get('comments').disabled);
+assert.equal(get('comments').value,'off');
+assert.equal(get('preview').disabled,true);
 get('import').files=[{arrayBuffer:async()=>jp.buffer}];
 await get('import').onchange();
-const pack=project.changes.japaneseAudio;
-assert.equal(pack.comments,false);
-assert.equal(pack.narration,false);
-for(const id of Object.keys(pack.clips))sampleJapan(pack,id);
+assert.equal(project.changes.japaneseAudio,undefined);
 await get('hear').onclick();
 await get('preview').onclick();
 assert.equal(heard,2);
@@ -37,8 +35,12 @@ for(const [n,c] of [[false,false],[true,false],[false,true],[true,true]]){
  for(const [k,b] of [['narration',n],['comments',c]]){
   get(k).value=b?'on':'off';
   get(k).onchange();
-  assert.equal(pack[k],b);
+  assert.equal(project.changes.japaneseAudio?.[k]??false,b);
  }
+ const active=project.changes.japaneseAudio;
+ assert.equal(!!active?.clips[570],c);
+ assert.equal(!!active?.clips[315],n);
+ for(const id of Object.keys(active?.clips??{}))sampleJapan(active,id);
  const rom=await build();
  if(!n&&!c){assert.deepEqual(rom,original);continue;}
  assert.equal(rom.length,0x400000);
@@ -54,6 +56,15 @@ for(const [n,c] of [[false,false],[true,false],[false,true],[true,true]]){
   });
  }finally{fs.rmSync(file,{force:true});fs.rmdirSync(temp);}
 }
+const pack=project.changes.japaneseAudio;
+get('slot').value='1';
+get('call').value='312';
+get('assign').onclick();
+const customized=await build();
+const at=(customized[0x3fe3]&127)*32768+0x1d98;
+assert.deepEqual(customized.slice(at+3,at+6),customized.slice(at+6,at+9));
+get('default').onclick();
+assert.equal(get('call').value,'315');
 const conflict=original.slice();
 conflict[0x3549f]^=1;
 assert.throws(()=>installJapan(conflict,pack),/Conflito/);

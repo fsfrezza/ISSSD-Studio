@@ -116,6 +116,7 @@ def snap():
         for v, in struct.iter_unpack('<H',data[y*s:y*s+w*2]):
             raw.extend((v>>11<<3,(v>>5&63)*4,(v&31)*8))
     Path('../'+sys.argv[1]+('-black' if 'checkblack' in sys.argv else '-switch' if 'checkplayers' in sys.argv else '')+'.png').write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>2I5B',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
+match_trace=case=='hudprobe' and os.getenv('FE_MATCH_TRACE')
 last=None
 tick=0
 shots=[]
@@ -263,6 +264,14 @@ for token in cases.get(case,' '.join(sys.argv[3:] if case=='hudprobe' else sys.a
         if frame==n:key=0
         dll.retro_run()
         tick+=1
+        if match_trace and tick>1500:
+            size=struct.unpack_from('<H',ram,0x17a2)[0]
+            if size<=48 and size%2==0:
+                q=struct.unpack_from('<%dH'%(size//2),ram,0x14a0)
+                if q and q!=qprev:
+                    ids=[struct.unpack_from('<H',rom,0x92a2+k)[0]&1023 if k<231 else k for k in q]
+                    print('QUEUE',tick,ids,*[hex(struct.unpack_from('<H',ram,k)[0]) for k in (0x16e8,0xda2,0xea2,0x19d0,0x19d2,0x1e4c)])
+                qprev=q
         state=tuple(struct.unpack_from('<H',ram,k)[0] for k in (0x1d08,0x1d2e,0x14a0,0x1900))
         if state!=last and 0<state[0]<=574 and (not last or state[0]!=last[0]):
             print(tick,token,state)
@@ -326,6 +335,7 @@ if case in ('edit12','load12'):
 if case=='game12':
     assert bytes(ram[0xd478:0xd480])==bytes(ord(ch)+39 for ch in 'ALBUQUER')
     assert bytes(ram[0xd518:0xd520])==bytes(ord(ch)+39 for ch in 'ALBUQUER')
+if match_trace:sys.exit()
 capture()
 if len(shots)>1:
     _,w,h,s=shots[-1]

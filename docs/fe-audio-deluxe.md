@@ -1,6 +1,6 @@
 # Vozes japonesas no Deluxe americano
 
-Em Áudios, importe Fighting Eleven original (CRC32 E7559D73). Salve o projeto para reter as amostras. Cada seletor começa desligado. A narração substitui os IDs 1 a 70 por equivalentes temáticos aproximados, mantendo 71 a 74. Os comentários usam a voz adicional e também podem incluir perguntas em japonês. Com ambas as opções desligadas a exportação segue o caminho anterior. Com qualquer uma ligada, o resultado ocupa 4 MiB.
+Em Áudios, importe Fighting Eleven original (CRC32 E7559D73). Importar a ROM disponibiliza as prévias durante a sessão. O projeto guarda apenas as seções ativadas. Desligar ambas remove o pacote do projeto. Na seção Narração, escolha uma das 70 chamadas do Deluxe e uma fala para trocar a associação japonesa. O botão de aplicação ativa a narração japonesa inteira com essa troca. Desativar a narração remove as associações personalizadas. A seção Comentários pode ser ativada separadamente. Cada seletor começa desligado. A narração substitui os IDs 1 a 70 por equivalentes temáticos aproximados, mantendo 71 a 74. Os comentários usam a voz adicional e também podem incluir perguntas em japonês. Com ambas as opções desligadas a exportação segue o caminho anterior. Com qualquer uma ligada, o resultado ocupa 4 MiB.
 
 ## Eventos da versão americana
 
@@ -54,3 +54,23 @@ A apresentação usa 468 à noite no lugar de 467. Com narrador americano a apre
 ## Evidência e limites
 
 A [lista em português](comentarios-japoneses.md) explica os trechos por contexto. As [chamadas japonesas candidatas](fe-chamadas.csv) incluem referências estáticas. Falta confirmar a ocorrência natural de todas as combinações de flags no Deluxe. As 726 verificações de fila no Snes9x injetam estados controlados. A escuta em partida cobriu a saída de bola nas três combinações ativas antes da inclusão do clima. Execute `node scripts/fe-test-audio.mjs` na raiz com FE_ROMS e FE_CORE configurados.
+
+## Partidas no Snes9x
+
+Execute `node scripts/fe-match-audio.mjs` para gerar ROMs temporárias nas oito combinações de voz original, japonesa, Galvão ou FB96 com comentários ligados ou desligados. O teste usa entradas de controle na partida Inglaterra × Brasil. Não injeta o estado dos lances. O registro mostra o quadro e o ID entregue ao reprodutor em $1D08. Os IDs com prefixo JP identificam as falas adicionais. Um ID americano identifica a chamada mesmo quando o áudio foi substituído.
+
+A matriz verificou a saída de bola e a presença ou ausência da apresentação do comentarista. Nos ensaios adicionais, FE_ACTIONS substituiu a sequência depois da abertura. Estes são exemplos observados em partidas distintas.
+
+|Evento|Chamada americana|Sequência japonesa observada|
+|---|---|---|
+|Abertura diurna com as duas vozes japonesas|39|467 → 469 → 570 → 559|
+|Abertura com voz atual e comentários|39|570 → 559 → 49|
+|Cruzamento|13|535|
+|Escanteio|1 ou 66|48|
+|Falha do goleiro|24|55 ou 52|
+|Defesa|56|13 → 99 ou 13 → 115|
+|Gol contra|50|103|
+|Gol|70|373 → 259 → 65|
+|Dois minutos com as duas vozes japonesas|Relógio|449 → 323 → 565 → 556|
+
+Para repetir o ensaio de gol contra, use `rB 60 rA 55 rY 70 A 80 B 80` repetido 45 vezes com a voz americana e comentários. Os mesmos comandos podem resultar em lances diferentes quando se altera a duração das falas. Uma intervenção pode ser interrompida por um lance prioritário. Observar um ID no reprodutor não comprova que o trecho foi ouvido até o fim. Os testes são trechos de partidas, não partidas completas.
