@@ -38,3 +38,7 @@ Na aba HUDs, marque Personalizar fonte e escolha 12 px. A fonte Estádio ocupa o
 As comparações nativas em 80:CAA4 e 80:CB17 fornecem o índice do jogador exibido por equipe antes da saída por nome inalterado. A leitura do byte de condição em 7E:3E08 e 7E:3ED0, com passo de dez bytes, ocorre a cada chamada. A orientação em 0DA4 e 0EA4 determina a paleta. Isso acompanha os jogadores indicados pelo jogo, inclusive o defensor. Não se exige posse para exibir a cor.
 
 Com FE_TEST_ROM apontando para a exportação de teste dinâmica invertida, use hudprobe e a sequência game12 seguida de checkcolors (branco), checkblack (preto) ou moods 12 checkplayers (branco). Os testes alteram a memória após o início, verificam as cinco cores dos dois lados e acompanham a troca de jogador em 240 quadros. Não demonstram que a condição mude naturalmente por cansaço. As imagens fe-hud-5-cores.png e fe-hud-5-preta.png são as capturas sem ampliação.
+
+## Prévia de melhoria opcional · Carinha de condição no HUD
+
+[Comparar as cinco condições](hud-carinha.html) ou [ver a imagem](hud-carinha.png). Proposta para Correções e Melhorias, desativada por padrão. A carinha fica à direita do número e deve seguir a condição atual de cada jogador exibido. A página usa uma captura de partida e os gráficos do editor. A opção ainda não altera o jogo.
