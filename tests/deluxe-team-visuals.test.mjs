@@ -36,3 +36,28 @@ test('all sixty visual records survive project roundtrip and export without chan
  const bad=structuredClone(project);bad.changes.teamVisuals.teams[59].pattern.pop();await assert.rejects(buildDeluxeProject(base,bad),/Identidade visual inválida/);
  assert.deepEqual(splitRom(base).rom,new Uint8Array(fs.readFileSync(basePath)).slice(result.base.headerSize));
 });
+
+test('Deluxe skin and hair records read correct native tables and write secondary colors to their respective loaders',{skip:!basePath||!process.env.ISSSD_DELUXE_MODULE_PROJECT},async()=>{
+ const {deluxeVisualRow,deluxePlayerPalette}=await import('../src/core/deluxe-visual-preview.mjs');
+ const file=new Uint8Array(fs.readFileSync(basePath)),base=splitRom(file).rom;
+ for(let t=0;t<36;t++){
+  const row=deluxeVisualRow(base,{changes:{}},t);
+  if(row.skin)assert.equal(word(row.skin,0),9);
+  if(row.hair)assert.equal(word(row.hair,0),1);
+ }
+ const p=JSON.parse(fs.readFileSync(process.env.ISSSD_DELUXE_MODULE_PROJECT)),built=await buildDeluxeProject(file,p),out=built.rom.slice(built.base.headerSize);
+ const table=site=>((out[site+3]&127)*32768)+(word(out,site+1)&32767);
+ const skin=table(0x5cfea),hair=table(0x5cffb);
+ assert.notEqual(skin,hair);
+ const data=(ptr,n)=>Array.from(out.slice(0x228000+(ptr&32767),0x228000+(ptr&32767)+n));
+ // Private palette records live in CPU C5:E000..FFFF, PC 22E000..22FFFF.
+ for(let t=0;t<p.changes.structure.teams.length;t++){
+  const row=deluxeVisualRow(base,p,t);
+  for(const [k,at,n] of [['skin',skin,12],['hair',hair,4]]){
+   const ptr=word(out,at+t*2);
+   if(!row[k])assert.equal(ptr,0);
+   else {assert.ok(ptr>=0x6000&&ptr<0x8000);assert.deepEqual(data(ptr,n),row[k]);}
+  }
+  assert.equal(deluxePlayerPalette(row,1).length,16);
+ }
+});
