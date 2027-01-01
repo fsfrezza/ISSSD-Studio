@@ -57,6 +57,10 @@ if case in ('hudprobe','edit12','load12','game12'):
     assert not jp
     if os.environ.get('FE_TEST_ROM'):
         rom=Path(os.environ['FE_TEST_ROM']).read_bytes()
+if case=='jpvoices':
+    import fe_usa_voices
+    assert not jp
+    rom=fe_usa_voices.fixture(Path(os.environ['FE_TEST_ROM']).read_bytes())
 dll=c.CDLL(str(os.environ.get('FE_CORE',Path.home()/'AppData/Local/Temp'/'fe-core/snes9x_libretro.dll')))
 P,U=c.c_void_p,c.c_uint
 refs=[]
@@ -99,6 +103,9 @@ if case in ('store','verify'):
     sys.exit()
 if case in ('goals','clocktest','savecall'):
     (fe_goal_test.save_tests if case=="savecall" else fe_goal_test.clock_tests if case=="clocktest" else fe_goal_test.exercise)(dll,c,rom)
+    sys.exit()
+if case=='jpvoices':
+    fe_usa_voices.exercise(dll,c,rom)
     sys.exit()
 def snap():
     data,w,h,s=screen

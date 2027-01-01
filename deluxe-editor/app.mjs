@@ -289,7 +289,12 @@ $('resetMenu').onclick=()=>{delete project.changes.mainMenu;render();};
 let audioRequest=0,visibleSounds=[];
 const soundWorkspace=installSoundWorkspace($('soundSelection'),()=>{renderSounds();$('soundStatus').textContent='';},direction=>{const index=visibleSounds.findIndex(s=>s.id===$('soundSelection').value);const next=visibleSounds[index+direction];if(!next)return;$('soundSelection').value=next.id;$('soundSelection').onchange();});
 function stopAudio(){audioRequest++;if(audioSource){const source=audioSource;audioSource=null;source.stop();}$('soundStatus').textContent='';}
+import {installJapanAudio} from './japan-audio.mjs';
+const renderJapanAudio=installJapanAudio(()=>project,async samples=>{
+ stopAudio();await startAudio(samples,audioRequest,'Prévia da voz japonesa.');
+},stopAudio);
 function renderSounds(){
+ renderJapanAudio();
  stopAudio();
  for(const id of ['soundSelection','soundRate','soundFile','playOriginal','playSound','stopSound','downloadSound','downloadWav','resetSound','resetAllSounds','playGalvao','useGalvao','allGalvao','playFb96','useFb96','allFb96'])$(id).disabled=!project;
  if(!project){visibleSounds=[];soundWorkspace.update([],SOUND_SLOTS,{},'',false);$('soundSelection').replaceChildren();$('soundInfo').textContent='';$('soundStatus').textContent='';return;}

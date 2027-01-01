@@ -53,6 +53,7 @@ import {encodeInternalRomTitle, readInternalRomTitle} from './plus-rom-meta.mjs'
 import {applyDeluxeTitleScreen} from './deluxe-title-screen.mjs';
 import {applyDeluxeMatchAnnouncements} from './deluxe-match-announcements.mjs';
 import {applyDeluxeMatchTexts} from './deluxe-match-texts.mjs';
+import {installJapan} from './deluxe-japan-audio.mjs';
 import {applyDeluxeSounds} from './deluxe-sounds.mjs';
 import {applyDeluxeMainMenu} from './deluxe-main-menu.mjs';
 import {applyDeluxeMenuTexts} from './deluxe-menu-text.mjs';
@@ -95,7 +96,7 @@ export async function buildDeluxeProject(file,project,options){
   const base=await identifyDeluxe(file);
   keys(project,['schema','version','base','changes'],'projeto');
   if(project.schema!==DELUXE_SCHEMA||project.version!==1||project.base?.sha256!==base.sha256||project.base?.id!==base.id)throw new Error('Projeto não pertence à base Deluxe original');
-  keys(project.changes,['conditionFaces','lowerHud','internalNames','strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','hairSpriteEdits','groups','structure','titleComposer','titlePresentation','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns','teamAbbreviations','screenAdjustments','screenOptions','screenOptionsApplied','championshipPots','megaCup','cupGroupVisual','cupBracketVisual','leagueVisual','competitionVisuals','competitionIntro'],'alterações');
+  keys(project.changes,['conditionFaces','lowerHud','internalNames','strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','japaneseAudio','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','hairSpriteEdits','groups','structure','titleComposer','titlePresentation','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns','teamAbbreviations','screenAdjustments','screenOptions','screenOptionsApplied','championshipPots','megaCup','cupGroupVisual','cupBracketVisual','leagueVisual','competitionVisuals','competitionIntro'],'alterações');
   project=ensureDeluxeTeamAbbreviations(ensureDeluxeTeamPhotos(structuredClone(project)));
   const changes=project.changes;
   if(changes.internalNames!==undefined&&typeof changes.internalNames!=='boolean')throw Error('Editor de nomes inválido');
@@ -191,6 +192,7 @@ export async function buildDeluxeProject(file,project,options){
   applyLongMenu(out,changes);
   applyLowerHud(out,changes);
   applyConditionFaces(out,changes);
+  out=installJapan(out,changes.japaneseAudio);
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){
     // For the supported 2 MB power-of-two ROM the checksum quartet contributes
