@@ -53,7 +53,7 @@ if case=='tracegoals':
     image[0x37f98:0x37f98+len(hook)]=hook
     image[0x36b1e:0x36b21]=bytes.fromhex('2098ff')
     rom=bytes(image)
-if case in ('hudprobe','edit12','load12','game12'):
+if case in ('hudprobe','edit12','load12','game12','optnames'):
     assert not jp
     if os.environ.get('FE_TEST_ROM'):
         rom=Path(os.environ['FE_TEST_ROM']).read_bytes()
@@ -146,7 +146,7 @@ if case in ('nameprobe','reload'):
     old=bytes(save)
 qprev=None
 last_trace=None
-if case in ('edit12','load12','game12'):
+if case in ('edit12','load12','game12','optnames'):
     assert dll.retro_get_memory_size(0)==16384
     save=(c.c_ubyte*16384).from_address(dll.retro_get_memory_data(0))
     if case=='load12':
@@ -154,10 +154,11 @@ if case in ('edit12','load12','game12'):
     if case=='game12':
         save[:2]=b'N1'
         save[256:256+8640]=bytes(ord(ch)+39 for ch in 'ALBUQUERQUES')*720
-    cases['edit12']='hold '+'r '.join(['Y A ']*12)+'S 300'
+    cases['edit12']='hold A '+'A '*12+'S 300'
+    cases['optnames']='220 S 60 S 60 S 60 S 75 A 60 A 100 d 20 d 20 d 20 r 20 A 100 d A 30 A '+'A '*12+'B L u '+'X '*1+'A r '+'A '*12+'S 100 A 120 d 30'
     cases['load12']='hold 30'
     cases['game12']='220 S 60 S 60 S 60 S 75 A 60 A 60 A 60 A 60 A 60 A 60 A 60 A 60 A 60 S 75 A 100 S 80 S 90 S 90 S 150 120 A 60 A 60 A 60 S 90 180'
-if case in cases and case not in ('pad','edit12','load12','game12') and not jp:
+if case in cases and case not in ('pad','edit12','load12','game12','optnames') and not jp:
     raise SystemExit('Roteiro exclusivo da vers?o japonesa')
 def face_color(index):
     rgb=(0x9051cd,0x247bec,0xffaf00,0xff5814,0xff246d)[index]
@@ -323,6 +324,16 @@ if case in ('reload','nameprobe'):
     assert names[0]==bytes.fromhex('0303032a19000000')
     assert b''.join(names[1:])==rom[0x387bb:0x38853]
     assert read_names(rom,save,1)[:2]==('ROM',0x38853)
+if case=='optnames':
+    assert bytes(ram[0x1538:0x153b])==bytes.fromhex('749b8a')
+    assert ram[0x1574]==2
+    expected=bytearray(rom[0x184400:0x184400+8640])
+    expected[:12]=bytes([0x68])*12
+    expected[-12:]=bytes([0x69])*12
+    assert bytes(save[256:256+8640])==expected
+    assert bytes(save[0x2400:0x2400+5760])==b''.join(expected[i:i+8] for i in range(0,8640,12))
+    print('Options, keyboard, 720 records and return OK')
+    sys.exit()
 if case in ('edit12','load12'):
     assert bytes(save[256:268])==bytes([0x68])*12, bytes(save[256:268]).hex()
     assert bytes(save[268:276])==rom[0x38196:0x3819e]
@@ -335,7 +346,7 @@ if case in ('edit12','load12'):
 if case=='game12':
     assert bytes(ram[0xd478:0xd480])==bytes(ord(ch)+39 for ch in 'ALBUQUER')
     assert bytes(ram[0xd518:0xd520])==bytes(ord(ch)+39 for ch in 'ALBUQUER')
-if match_trace:sys.exit()
+if match_trace or case=='load12':sys.exit()
 capture()
 if len(shots)>1:
     _,w,h,s=shots[-1]
