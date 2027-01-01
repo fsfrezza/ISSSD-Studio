@@ -139,9 +139,11 @@ const LOWER_TAIL_FLOORS=new Map([
  [0x230000,0x234000], // 60 x 256-byte uniform patterns
  [0x238000,0x23a000], // team visual helpers (variable end)
  [0x240000,0x245000], // opening media and tactical directories
- [0x2a0000,0x2a7800], // goalkeeper/statistics helpers (small tail only)
+ [0x2a0000,0x2a5000], // goalkeeper/statistics helpers (small tail only)
  [0x2c0000,0x2c4000], // close-up palettes, second bank
  [0x2c8000,0x2cc000], // close-up code and palette records
+ [0x2d0000,0x2d5000], // after photo data
+ [0x248000,0x24f000], // after shirt numbers
  [0x2d8000,0x2d8000], // relocated crest directory and other dynamic assets
 ]);
 export function gradeFreeSpans(out,tailPadding=0x1000){
@@ -153,10 +155,17 @@ export function gradeFreeSpans(out,tailPadding=0x1000){
   if(last===bank){free.push({start:bank,end});continue;}
   // The original high-bank policy remains; reclaim documented safe lower
   // tails too. Leave 4 KiB past the last occupied byte for padding/sentinels.
-  const floor=LOWER_TAIL_FLOORS.get(bank)??(bank>=0x2f0000?bank:null);
+  const floor=(bank>=0x250000&&bank<0x2a0000?bank:null)??LOWER_TAIL_FLOORS.get(bank)??(bank>=0x2f0000?bank:null);
   if(floor===null)continue;
   const start=Math.max(floor,(last+tailPadding+1)&~1);
   if(end-start>=2048)free.push({start,end});
+ }
+ // Reuse only untouched gaps between fixed tables on the compact retry.
+ if(tailPadding===0x400){
+  for(const [start,end] of [[0x211800,0x214000],[0x22bc00,0x22e000],[0x248800,0x249000],[0x249000,0x24c000],[0x228000,0x22bc00]]){
+   if(end<=out.length&&!out.subarray(start,end).some(x=>x!==255)&&
+      !free.some(s=>s.start<end&&s.end>start))free.push({start,end});
+  }
  }
  return free;
 }

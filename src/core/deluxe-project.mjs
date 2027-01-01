@@ -1,9 +1,13 @@
+import {applyConditionFaces} from './deluxe-hud-faces.mjs';
 import {competitionIntroMask} from './deluxe-competition-intro.mjs';
 import {applyCompetitionPresentations} from './deluxe-competition-presentation.mjs';
 import {applyChampionshipDiagnostic} from './deluxe-championship-compact.mjs';
 import {stageMegaCupPrototype} from './deluxe-megacup-prototype.mjs';
 import {applyExpandedChampionshipEntry} from './deluxe-competition-runtime.mjs';
 import {validateCompetitionSettings,pendingCompetitionSettings} from './deluxe-competitions.mjs';
+import {applyLongMenu} from './deluxe-long-menu.mjs';
+import {applyNameRuntime} from './deluxe-name-runtime.mjs';
+import {applyLowerHud,lowerOptions} from './deluxe-lower-hud.mjs';
 import {hudSkinEnabled} from './deluxe-hud-skin.mjs';
 import {applyDeluxeVerticalScoreboard,applyDeluxeSevenSegmentHud} from './deluxe-vertical-scoreboard.mjs';
 import {applyDeluxeStatisticsTable,statisticsCustomHeader} from './deluxe-statistics-table.mjs';
@@ -91,9 +95,12 @@ export async function buildDeluxeProject(file,project,options){
   const base=await identifyDeluxe(file);
   keys(project,['schema','version','base','changes'],'projeto');
   if(project.schema!==DELUXE_SCHEMA||project.version!==1||project.base?.sha256!==base.sha256||project.base?.id!==base.id)throw new Error('Projeto não pertence à base Deluxe original');
-  keys(project.changes,['strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','hairSpriteEdits','groups','structure','titleComposer','titlePresentation','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns','teamAbbreviations','screenAdjustments','screenOptions','screenOptionsApplied','championshipPots','megaCup','cupGroupVisual','cupBracketVisual','leagueVisual','competitionVisuals','competitionIntro'],'alterações');
+  keys(project.changes,['conditionFaces','lowerHud','internalNames','strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','hairSpriteEdits','groups','structure','titleComposer','titlePresentation','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns','teamAbbreviations','screenAdjustments','screenOptions','screenOptionsApplied','championshipPots','megaCup','cupGroupVisual','cupBracketVisual','leagueVisual','competitionVisuals','competitionIntro'],'alterações');
   project=ensureDeluxeTeamAbbreviations(ensureDeluxeTeamPhotos(structuredClone(project)));
   const changes=project.changes;
+  if(changes.internalNames!==undefined&&typeof changes.internalNames!=='boolean')throw Error('Editor de nomes inválido');
+  if(changes.conditionFaces!==undefined&&typeof changes.conditionFaces!=='boolean')throw Error('Opção de carinhas inválida.');
+  if(changes.lowerHud!==undefined)lowerOptions(changes);
   validateCompetitionSettings(changes);
   validateScreenDesigns(changes.screenDesigns);
   validateIdentityAssets(changes.identityAssets);
@@ -121,7 +128,7 @@ export async function buildDeluxeProject(file,project,options){
       out.set(encodePlusStrategyText(texts[item.id]).bytes,item.pc);
   }
   applyDeluxeGroups(out,rom,changes.groups);
-  applyDeluxePlayers(out,playerBase,changes.players);
+  applyDeluxePlayers(out,playerBase,changes.players,changes.internalNames);
   applyDeluxeNativeChanges(out,rom,changes);
   applyDeluxeMenuTexts(out,rom,applyDeluxeScenarios(out,rom,changes),changes);
   applyDeluxeMainMenu(out,rom,changes.mainMenu);
@@ -175,11 +182,17 @@ export async function buildDeluxeProject(file,project,options){
   const verticalScoreboardApplied=applyDeluxeVerticalScoreboard(out,changes,options);
   const digitalHudApplied=applyDeluxeSevenSegmentHud(out,rom,changes,options);
   const expandedChampionshipEntryApplied=!championshipApplied&&applyExpandedChampionshipEntry(out,rom,changes.structure);
+  if(changes.structure?.teams.length===60)applyNameRuntime(out,changes);
   if(gradeActive||competitionIntroMask(changes)||activeMenuScenes(changes).length||stadiumSceneActive(changes)||preMatchSceneActive(changes)||announcementSceneActive(changes)||handicapSceneActive(changes))out=await applyDeluxeGradeScene(out,rom,playerBase,project,options,gradeActive);
   let megaHooks;
   if(megaCupApplied){const stage=stageMegaCupPrototype(out,rom,changes);out=stage.rom;megaHooks=stage.hooks;}
   if(championshipApplied)out=applyChampionshipDiagnostic(out,rom,changes,{megaHooks,battery:true}).rom;
   const competitionPresentationsApplied=applyCompetitionPresentations(out,rom,changes,{championshipApplied,megaCupApplied});
+  if(changes.structure?.teams.length!==60)applyNameRuntime(out,changes);
+  else if(changes.internalNames)out[0x7fd8]=6;
+  applyLongMenu(out,changes);
+  applyLowerHud(out,changes);
+  applyConditionFaces(out,changes);
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){
     // For the supported 2 MB power-of-two ROM the checksum quartet contributes

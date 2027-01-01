@@ -2,8 +2,10 @@ import {deluxeTeamFlag} from './deluxe-team-preview.mjs';
 import {screenAdjustmentEnabled} from './deluxe-screen-adjustments.mjs';
 
 const words=value=>[value&255,(value>>8)&255];
-const width=80,height=54,bytes=0xf40;
+const width=80,height=54,bytes=88*32;
 
+// Pack 20 sprites into rows of eight. Each 16x16 sprite uses two tile rows.
+const spriteTile=i=>Math.floor(i/8)*32+(i%8)*2;
 export function applyDeluxeIntroFlags(out,base,project){
  const {changes}=project;
  // The confirmed flag adjustment is independent of the presentation layout.
@@ -17,7 +19,7 @@ export function applyDeluxeIntroFlags(out,base,project){
  const atlas=flag=>{
   const data=new Uint8Array(bytes);
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-   const tile=(y>>3)*16+(x>>3),row=tile*32+(y&7)*2,bit=7-(x&7);
+   const tile=spriteTile((y>>4)*5+(x>>4))+((y&8)<<1)+((x&8)>>3),row=tile*32+(y&7)*2,bit=7-(x&7);
    const pixel=flag.pixels[Math.floor(y*flag.height/height)*flag.width+Math.floor(x*flag.width/width)];
    for(let plane=0;plane<4;plane++)data[row+(plane>>1)*16+(plane&1)]|=((pixel>>plane)&1)<<bit;
   }
@@ -48,7 +50,7 @@ export function applyDeluxeIntroFlags(out,base,project){
  function descriptor(first,attribute){
   const data=[20];
   for(let y=0;y<4;y++)for(let x=0;x<5;x++)
-   data.push(y*16+8,x*16+8,first+y*32+x*2,attribute);
+   data.push(y*16+8,x*16+8,first+spriteTile(y*5+x),attribute);
   return data;
  }
  reserve(0x47900,descriptor(0,0x19));

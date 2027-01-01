@@ -1,0 +1,496 @@
+id,tema
+1,?avaliação do chute
+2,América
+3,sofreu gol
+4,!queda de rendimento
+5,fim 1T prorrogação
+6,fim 2T prorrogação
+7,falta desta posição
+8,?o que houve
+10,morte súbita
+11,semifinal
+13,!por pouco
+15,um gol de diferença
+16,classificação
+17,?previsão
+18,?opinião
+19,abatimento
+20,hat-trick
+21,tempo bom
+22,disputa de pênaltis
+23,substituição
+24,lado esquerdo
+25,?possível falta
+27,fim
+28,sem movimento
+29,desnível
+30,passes curtos
+32,comemoração
+33,neve
+34,vantagem
+35,reinício
+36,jogo violento
+37,0 a 0
+38,segunda fase
+39,chuva
+40,título
+41,subtítulo
+42,sem apito
+47,!ousadia
+48,!suspense
+49,!expectativa
+51,!boa defesa
+52,!crítica
+55,!erro grave
+58,!avaliação
+59,!desmarcado
+60,!concordância
+61,!dor
+62,!piso escorregadio
+63,!driblado
+64,!por trás
+65,!ataque básico
+66,!mirou demais
+67,!saída do goleiro
+69,!goleiro
+70,!eficiência
+71,!direção
+72,!jogada individual
+73,!cruzamento
+76,!vantagem
+77,!ainda há tempo
+78,!diferença defensiva
+79,!equilíbrio
+80,!técnica
+81,!ritmo
+82,!passe
+83,!domínio unilateral
+84,!defesa
+86,!dificuldade
+87,!ataque
+88,!má fase
+89,!lentidão
+90,!jogada favorita
+91,!decisão
+92,!bom confronto
+94,!objetivo
+95,!pressa no ataque
+97,!condições difíceis
+99,!chute frontal
+100,!indefinição
+101,!defesa sólida
+102,!elogio
+103,!erro decisivo
+104,!qualidade
+105,!perfeito
+106,!reação
+111,!condução
+112,!tensão
+113,!jogo apertado
+114,!descontar
+115,!precipitação
+118,!boa fase
+120,impacto
+121,latido
+123,camisa 1
+124,camisa 2
+125,camisa 3
+126,camisa 4
+127,camisa 5
+128,camisa 6
+129,camisa 7
+130,camisa 8
+131,camisa 9
+132,camisa 10
+133,camisa 11
+134,camisa 12
+135,camisa 13
+136,camisa 14
+137,camisa 15
+138,camisa 16
+139,camisa 17
+140,camisa 18
+141,camisa 19
+142,camisa 20
+143,troca
+144,entrada
+145,gol prolongado
+146,gol repetido
+149,Alemanha
+150,Itália
+151,Holanda
+152,Espanha
+153,Bélgica
+154,Romênia
+155,Suécia
+156,Inglaterra
+157,França
+158,Irlanda
+159,Colômbia
+160,Brasil
+161,Argentina
+162,Bulgária
+163,México
+164,Nigéria
+165,Camarões
+166,Japão
+167,Coreia
+169,Arábia Saudita
+172,All Star
+173,Canadá
+174,Bolívia
+175,Uruguai
+176,Paraguai
+177,Noruega
+178,Dinamarca
+179,Grécia
+180,Croácia
+181,Portugal
+182,EAU
+183,China
+184,Uzbequistão
+185,Marrocos
+186,Rússia
+187,Suíça
+188,Euro A
+189,Euro B
+190,África
+191,Américas
+192,Ásia
+193,EUA
+194,Alemanha
+195,Itália
+196,Holanda
+197,Espanha
+198,Bélgica
+199,Romênia
+200,Suécia
+201,Inglaterra
+202,França
+203,Irlanda
+204,Colômbia
+205,Brasil
+206,Argentina
+207,Bulgária
+208,México
+209,Nigéria
+210,Camarões
+211,Japão
+212,Coreia
+214,Arábia Saudita
+215,Tailândia ou versus
+217,All Star
+218,Canadá
+219,Bolívia
+220,Uruguai
+221,Paraguai
+222,Noruega
+223,Dinamarca
+224,Grécia
+225,Croácia
+226,Portugal
+227,EAU
+228,China
+229,Uzbequistão
+230,Marrocos
+231,Rússia
+232,Suíça
+233,Euro A
+234,Euro B
+235,África
+236,Américas
+237,Ásia
+238,domínio
+239,surpresa
+240,chute surpresa
+241,levantou
+242,reação
+243,fora
+244,vitória fácil
+245,não desistir
+246,perigo
+247,sim
+248,reação
+249,apito
+251,recuo
+252,comemoração
+253,bom movimento
+255,reação
+257,interceptação
+258,amarelo
+259,sobre o lance
+260,gol fácil
+261,potência
+263,reação
+264,tomada de bola
+265,recuperação
+266,prorrogação
+267,derrubado
+268,1T prorrogação
+269,2T prorrogação
+270,olé
+273,gol contra
+274,longo
+275,impedimento
+276,bicicleta
+277,ultrapassagem
+278,bicicleta
+279,elegante
+280,corte
+281,surpresa
+282,incentivo
+283,expectativa
+285,saída do goleiro
+286,posse
+287,saída de bola
+289,expectativa
+290,corte de direção
+291,marcou
+292,marcou
+293,virada
+294,marcou
+295,sem agilidade
+296,vai marcar
+297,bloqueio
+298,cruzamento
+299,afastou
+300,travessão
+301,travessão direto
+302,classificação à final
+303,final
+304,cobrador
+305,disputa de pênaltis
+306,chance
+307,gol
+308,resultado
+309,ritmo
+310,à esquerda
+311,à direita
+312,tiro de meta
+313,linha de fundo
+314,chance única
+315,escanteio
+316,2T
+317,fim 2T
+318,protesto
+319,levantamento
+320,se marcar
+321,se errar
+322,se defender
+323,?balanço parcial
+324,revisar
+326,lamento
+327,frontal
+329,semifinal
+330,vitória
+331,vitória
+332,chute
+334,lateral
+335,elogio
+336,passe em profundidade
+337,troca
+338,fim 1T
+339,1T
+340,cruzamento
+341,abriu placar
+342,defesa
+343,impacto vocal
+345,entendo
+346,grande vantagem
+347,expulsão
+348,gol decisivo
+349,peixinho
+350,peixinho
+351,lateral
+352,dinamite
+353,concordância
+354,direto
+356,próximo
+357,próxima chance
+358,conectar
+359,ampliou
+360,quer ampliar
+361,saiu
+362,bloqueado
+363,reação
+364,saltou
+365,surpresa
+366,pegou
+367,pegou
+368,?avaliação
+369,chute com efeito
+370,defendeu
+371,empate
+372,empate
+373,?opinião
+374,torneio
+375,?projeção
+376,impacto vocal
+377,vantagem
+378,boa defesa
+379,entendo
+380,boa tentativa
+381,primeira trave
+382,driblou
+383,último minuto
+384,replay
+386,entrou
+387,soco
+389,perfeito
+390,sim
+391,infiltração
+392,fora
+393,errou
+394,início
+395,espalmou
+396,disputa
+397,viva
+398,primeiro cobrador
+399,individual
+400,empate
+401,segunda trave
+402,falta
+403,finta
+404,tiro livre
+405,excelente
+406,sem apoio
+407,bravo
+408,novo escanteio
+409,cabeçada
+410,cabeçada
+411,penalidade
+412,isolou
+413,pênalti
+415,voleio
+416,trave
+417,voleio
+418,apito
+419,pré-início
+420,levantou de novo
+421,ainda caído
+422,despedida
+423,perderá
+424,derrota
+425,média distância
+426,lado direito
+427,excelente
+428,milagre
+429,de novo
+430,pressão
+431,sem tempo
+432,comemoração
+433,campeão
+434,boa troca
+435,boa tomada
+436,liderança
+437,ambas equipes
+438,regulamento
+440,cobertura
+441,vermelho
+442,acréscimos
+444,lateral longo
+445,chute longo
+446,tabela
+447,entendi
+448,1 minuto
+449,2 minutos
+450,3 minutos
+451,4 minutos
+452,5 minutos
+453,equilíbrio
+454,descontou
+455,diferença mínima
+456,um gol
+457,dois gols
+458,três gols
+459,atrás
+460,gol de ouro
+461,V
+462,barreira 4
+463,barreira 5
+464,barreira 6
+465,primeira fase
+466,segunda fase
+467,saudação diurna
+468,saudação noturna
+469,apresentação do narrador
+471,lançamento frontal
+472,direita
+473,esquerda
+474,inversão esquerda
+475,inversão direita
+476,placar
+477,1x0
+478,2x0
+479,3x0
+480,4x0
+482,1x1
+483,2x1
+484,3x1
+485,4x1
+487,2x2
+488,3x2
+489,4x2
+491,3x3
+492,4x3
+494,4x4
+497,camisa 1
+498,camisa 2
+499,camisa 3
+500,camisa 4
+501,camisa 5
+502,camisa 6
+503,camisa 7
+504,camisa 8
+505,camisa 9
+506,camisa 10
+507,camisa 11
+508,camisa 12
+509,camisa 13
+510,camisa 14
+511,camisa 15
+513,camisa 16
+514,camisa 17
+515,camisa 18
+516,camisa 19
+517,camisa 20
+518,Japão
+519,EUA
+520,Espanha
+521,Inglaterra
+522,Alemanha
+526,estádio
+527,aqui
+535,!aprovação
+536,!reação
+537,!discordância
+538,!interjeição
+539,!previsão
+540,!sim
+541,!surpresa
+542,!expectativa
+543,!bom jogador
+544,!este jogador
+545,!lamento
+546,!despedida
+547,!iniciativa
+548,!velocidade
+550,!ênfase
+551,!ataque
+552,!qualquer vencedor
+553,!troca de gols
+554,!defensor
+555,!duelo ganho
+556,!condição ideal
+558,!boa intenção
+559,!sim
+563,!previsão
+565,!ambas equipes
+566,interjeição
+567,interjeição
+568,incentivo
+570,!apresentação do comentarista
+571,comemoração
+572,!elogio
+573,!concordância
+574,!resistência

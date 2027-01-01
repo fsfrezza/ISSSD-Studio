@@ -1,0 +1,99 @@
+pc_candidato,indice_dec,id,tema,instrucao_seguinte
+0x359e2,1410,570,apresentação do comentarista,8027ad
+0x359fd,1569,559,sim,209bd8
+0x35a0b,1356,49,expectativa,20c2d8
+0x35a12,1509,556,condição ideal,80f7a9
+0x35a17,1638,565,ambas equipes,209bd8
+0x35a2d,1512,86,dificuldade,80dcad
+0x35a3a,1398,540,sim,209bd8
+0x35a40,1581,98,condições difíceis,80c9af
+0x35aba,711,17,previsão,20c2d8
+0x35b03,1638,565,ambas equipes,209bd8
+0x35b09,1593,101,defesa sólida,8024a9
+0x35b0e,1647,113,jogo apertado,209bd8
+0x35b14,1557,539,previsão,8019a9
+0x35b19,1494,81,ritmo,8003a9
+0x35b1e,1533,553,troca de gols,209bd8
+0x35b24,1617,563,previsão,8009a9
+0x35b29,1554,92,bom confronto,209bd8
+0x35b2f,1440,542,expectativa,20c2d8
+0x35f8e,714,18,opinião,20c2d8
+0x35fe1,1545,552,qualquer vencedor,209bd8
+0x35fe7,1401,58,avaliação,60b96b
+0x35fef,1680,47,ousadia,60a93f
+0x35ff3,1599,103,erro decisivo,60a9ba
+0x3600f,717,368,avaliação,20c2d8
+0x36015,1596,102,elogio,209bd8
+0x3604d,1473,546,despedida,800820
+0x3612b,1392,538,interjeição,8038a9
+0x36165,1362,535,aprovação,20c2d8
+0x3616c,1536,554,defensor,209bd8
+0x3626b,1386,537,discordância,209bd8
+0x36271,1506,84,defesa,8012a9
+0x36276,1362,535,aprovação,800da9
+0x362d6,735,375,projeção,8019ad
+0x3638a,855,25,possível falta,20c2d8
+0x36390,1476,76,vantagem,80eba9
+0x36395,1404,541,surpresa,80f3ad
+0x363f8,1413,61,dor,8083ad
+0x36434,1590,100,indefinição,80f2a9
+0x36439,1650,114,descontar,80eda9
+0x3643e,1569,559,sim,209bd8
+0x36444,1350,83,domínio unilateral,80e2a9
+0x36449,1398,540,sim,209bd8
+0x3644f,1572,95,pressa no ataque,80d720
+0x36485,534,323,balanço parcial,20c2d8
+0x3648c,1569,559,sim,209bd8
+0x36492,1683,48,suspense,20c2d8
+0x3649c,1641,565,ambas equipes,209bd8
+0x364a2,1524,551,ataque,80d4a0
+0x364ba,1638,565,ambas equipes,209bd8
+0x364c0,1497,548,velocidade,80d0a9
+0x364c5,1638,565,ambas equipes,209bd8
+0x364cb,1503,574,resistência,80c5a9
+0x364d0,1638,565,ambas equipes,209bd8
+0x364d6,1506,84,defesa,80baa9
+0x364db,1638,565,ambas equipes,209bd8
+0x364e1,1488,572,elogio,80afa9
+0x3654a,1521,60,concordância,80f1a9
+0x36651,1572,95,pressa no ataque,20c2d8
+0x366bb,1365,51,boa defesa,8008ad
+0x367b4,1371,91,decisão,4c6ee8
+0x367cc,1638,565,ambas equipes,209bd8
+0x367d2,1443,69,goleiro,20c2d8
+0x36822,342,4,queda de rendimento,20c2d8
+0x36828,1569,559,sim,209bd8
+0x3682e,1539,89,lentidão,20c2d8
+0x3683b,1626,52,crítica,80f1a9
+0x3686b,1611,545,lamento,20c2d8
+0x368dd,1440,542,expectativa,20c2d8
+0x3690e,1458,544,este jogador,209bd8
+0x36b3e,279,1,avaliação do chute,8014a9
+0x36b43,1677,373,opinião,20c2d8
+0x36d7e,1491,80,técnica,8003a9
+0x36d83,1596,102,elogio,20c2d8
+0x36d8a,1632,111,condução,80f7a9
+0x36d8f,1461,73,cruzamento,80f2a9
+0x36d94,1431,65,ataque básico,20c2d8
+0x36d9b,1500,82,passe,80f7a9
+0x36da0,1452,71,direção,80f2a9
+0x36da5,1407,59,desmarcado,80eda9
+0x36daa,1455,72,jogada individual,80e8a9
+0x36daf,1515,555,duelo ganho,80e3a9
+0x36db4,1566,94,objetivo,802da9
+0x36db9,1596,102,elogio,209bd8
+0x36dbf,1605,105,perfeito,8022a9
+0x36dc4,1386,537,discordância,80f3a9
+0x36dc9,1602,104,qualidade,8018a9
+0x36dce,1530,118,boa fase,8013a9
+0x36dd3,1542,90,jogada favorita,800ea9
+0x36dd8,1584,550,ênfase,8003a9
+0x36ddd,1353,87,ataque,209bd8
+0x36de3,1488,572,elogio,20c2d8
+0x36e32,372,13,por pouco,20c2d8
+0x36ee0,1398,540,sim,209bd8
+0x36ee6,1422,64,por trás,20c2d8
+0x37007,1404,541,surpresa,209bd8
+0x3700d,1479,547,iniciativa,803ca9
+0x373d4,1536,554,defensor,209bd8
+0x373da,1419,63,driblado,80e620
