@@ -6,9 +6,9 @@ const width=80,height=54,bytes=0xf40;
 
 export function applyDeluxeIntroFlags(out,base,project){
  const {changes}=project;
- // Explicit Original must match the native preview, regardless of the
- // saved optimized adjustment. Keep the setting for later layout switches.
- if(changes.screenDesigns?.['match-intro']?.layout==='original'||!changes.structure||!screenAdjustmentEnabled(changes,'introFlags'))return;
+ // The confirmed flag adjustment is independent of the presentation layout.
+ if(!changes.structure||!screenAdjustmentEnabled(changes,'introFlags'))return;
+ if(!changes.structure.teams?.length)throw Error('Bandeiras da apresentação exigem equipes cadastradas.');
  const reserve=(at,data)=>{
   if(at+data.length>out.length||out.subarray(at,at+data.length).some(value=>value!==255))
    throw Error('Bandeiras da apresentação: reserva ocupada em '+at.toString(16));

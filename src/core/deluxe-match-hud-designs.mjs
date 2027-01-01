@@ -14,7 +14,7 @@ export function matchHudModel(id,project,selected=0,sim={}){
  const tags=team.ids.map((slot,i)=>deluxeTeamAbbreviation({name:team.names[i],abbreviation:explicitTeamAbbreviation(changes,slot)}));
  const adjustment=k=>screenAdjustmentState(changes,k).draft;
  const nativeTags=team.names.map(name=>String(name).toUpperCase());
- const m={nativeHudSkin:hudSkinEnabled(changes),nativeStatistics:!!changes.structure?.teams?.length&&adjustment('statisticsLayout'),id,home,away,teamIds:team.ids,tags,nativeTags,selected,items:[],layers:[],sim,largeFlags:!original&&adjustment('introFlags'),shortNames:!original&&adjustment(id==='scoreboard'?'teamAbbreviations':'statisticsLayout'),extraTime:!original&&adjustment('extraTimeLabels'),labels};
+ const m={nativeHudSkin:hudSkinEnabled(changes),nativeStatistics:!!changes.structure?.teams?.length&&adjustment('statisticsLayout'),id,home,away,teamIds:team.ids,tags,nativeTags,selected,items:[],layers:[],sim,largeFlags:adjustment('introFlags'),shortNames:!original&&adjustment(id==='scoreboard'?'teamAbbreviations':'statisticsLayout'),extraTime:!original&&adjustment('extraTimeLabels'),labels};
  const add=(id,text,x,y,size=11,extra={})=>m.layers.push({id,text:String(text),x,y,size,align:'center',...extra});
  if(id==='match-intro'){
   m.items=['Apresentação'];add('team1',home,64,124,15);add('versus','×',128,78,20);add('team2',away,192,124,15);
@@ -50,7 +50,7 @@ export function drawMatchHud(ctx,id,m,d,box,label){
  const card=(x,y,w,h,fill=p.panel)=>box(x,y,w,h,fill,p.border);
  const flag=(i,x,y,w,h)=>drawHudIdentity(ctx,m,i,x,y,w,h);
  if(id==='match-intro'){
-  const large=l==='optimized'?m.largeFlags:l!=='original';
+  const large=['optimized','original'].includes(l)?m.largeFlags:true;
   if(l==='vertical'){card(37,12,182,89);flag(0,128,44,72,48);put('team1',128,82,170,24,15);put('versus',128,112,42,18,16);card(37,123,182,89);flag(1,128,155,72,48);put('team2',128,193,170,24,15);}
   else if(l==='faixa'){card(8,64,240,96);flag(0,54,103,82,54);flag(1,202,103,82,54);put('team1',64,143,112,24,13);put('versus',128,103,30,26,18);put('team2',192,143,112,24,13);}
   else{const y=large?67:82,w=large?80:56,h=large?54:38;if(l==='confronto'){card(8,38,110,132);card(138,38,110,132);}flag(0,64,y,w,h);flag(1,192,y,w,h);put('team1',64,large?118:116,108,30,14);put('versus',128,y,26,28,18);put('team2',192,large?118:116,108,30,14);}

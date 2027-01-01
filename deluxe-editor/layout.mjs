@@ -17,7 +17,7 @@ const pages={
  scenarios:['Cenários','Edite as equipes, placares, tempo e descrição dos 12 desafios.'],
  'match-announcement':['Anúncio da partida','Edite os rótulos; Brasil, Inglaterra e U.S.A. permanecem como exemplos.'],
  'match-intro':['Apresentação da partida','Configure os elementos exibidos na apresentação das equipes.'],
- scoreboard:['Placar','Configure a identificação compacta das equipes no placar.'],
+ scoreboard:["HUD's na Partida",'Configure a identificação compacta das equipes no placar.'],
  'match-statistics':['Estatísticas','Configure as colunas, siglas e o histórico de gols.'],
  'match-notices':['Avisos na partida','Personalize os 17 avisos gráficos exibidos durante o jogo.'],
  'opening-konami':['Tela 1 · Konami','Substitua a primeira tela por imagem ou vídeo convertido para o SNES.'],

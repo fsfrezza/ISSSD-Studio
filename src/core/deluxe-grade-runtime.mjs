@@ -30,6 +30,7 @@ const startRecord=SCENE_RECORD_HEADER,owner=0x7e1f24,pending=0x7e1f26,shownPlaye
 export function prepareGradePages(frames,families=[],gradeCount=0,stableFamilies=new Set()){
  const reverse=Uint8Array.from({length:256},(_,v)=>{let n=0;for(let i=0;i<8;i++)n=(n<<1)|(v>>i&1);return n;});
  const keys=new Map(),frequency=new Map(),familyFrequency=new Map(),slotMap=new Map(GRADE_TILE_SLOTS.map((slot,i)=>[slot,i]));
+ const canonical=new Map();
  const all=frames.map((f,frameIndex)=>{
   if(!f)return null;
   const tiles=[],family=families[frameIndex]??0;
@@ -37,7 +38,20 @@ export function prepareGradePages(frames,families=[],gradeCount=0,stableFamilies
   const local=familyFrequency.get(family);
   for(let i=0;i<f.count;i++){
    const src=f.blocks[i>>6].slice((i&63)*32,(i&63)*32+32);let best=null;
-   for(let flip=0;flip<4;flip++){const bytes=Uint8Array.from({length:32},(_,j)=>{const v=src[(j&17)|((j&14)^((flip&2)?14:0))];return (flip&1)?reverse[v]:v;});const key=Array.from(bytes).join(',');if(!best||key<best.key)best={key,bytes,flip:flip<<14};}
+   const sourceKey=String.fromCharCode(...src);
+   best=canonical.get(sourceKey);
+   if(!best){
+    for(let flip=0;flip<4;flip++){
+     const bytes=new Uint8Array(32);
+     for(let j=0;j<32;j++){
+      const v=src[j^((flip&2)?14:0)];
+      bytes[j]=(flip&1)?reverse[v]:v;
+     }
+     const key=bytes.join(',');
+     if(!best||key<best.key)best={key,bytes,flip:flip<<14};
+    }
+    canonical.set(sourceKey,best);
+   }
    if(!keys.has(best.key))keys.set(best.key,best.bytes);
    frequency.set(best.key,(frequency.get(best.key)??0)+1);local.set(best.key,(local.get(best.key)??0)+1);tiles.push(best);
   }
