@@ -47,6 +47,7 @@ function selectPage(id){
  if(!Object.hasOwn(pages,id)||(!ready&&id!=='overview'))return;
  active=id;
  for(const panel of panels)panel.hidden=panel.dataset.panel!==id;
+ document.dispatchEvent?.(new CustomEvent('deluxe:panel-open',{detail:id}));
  if(id==='overview')document.dispatchEvent?.(new CustomEvent('deluxe:overview-open'));
  if(id==='title-screen')document.dispatchEvent?.(new CustomEvent('deluxe:title-screen-open'));
  if(id==='team-selection')document.dispatchEvent?.(new CustomEvent('deluxe:team-selection-open'));

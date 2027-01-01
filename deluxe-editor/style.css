@@ -245,3 +245,50 @@
 .match-hud-controls :is(select,input:not([type=checkbox])){margin-left:auto;max-width:120px}
 .match-hud-controls fieldset:disabled{opacity:.6}
 .match-hud-controls p{grid-column:1/-1;margin:0}
+
+/* Correções e Melhorias */
+[data-panel="improvements"] {
+  container: melhorias / inline-size;
+  overflow-wrap: anywhere;
+}
+[data-panel="improvements"] .card-body > label,
+[data-panel="improvements"] label.improvement-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  line-height: 20px;
+}
+[data-panel="improvements"] label > input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0;
+  padding: 0;
+  align-self: flex-start;
+  accent-color: var(--blue);
+}
+[data-panel="improvements"] .card-body > label + .help {
+  margin: 6px 0 0 26px;
+}
+.improvements-list > .help { margin: 0; }
+.improvements-list .improvement-actions { padding: 12px 0 16px; }
+.improvements-list .improvement-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 18px;
+}
+.improvements-list .improvement-row:last-child { padding-bottom: 0; }
+.improvements-list .improvement-status {
+  justify-self: end;
+  max-width: 100%;
+  line-height: 16px;
+  padding: 3px 8px;
+}
+@container melhorias (max-width: 650px) {
+  .improvements-list .improvement-row { grid-template-columns: minmax(0, 1fr); }
+  .improvements-list .improvement-status { justify-self: start; }
+  .improvements-list label.improvement-copy + .improvement-status { margin-left: 26px; }
+  .module-transfer-actions { width: 100%; }
+  .module-transfer-actions button { flex: 1 1 190px; white-space: normal; }
+}
