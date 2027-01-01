@@ -47,3 +47,19 @@ class GenericHairTest(unittest.TestCase):
         with self.assertRaises(ValueError):probe.build(b,f,4)
         b[probe.DESC]=0
         with self.assertRaises(ValueError):probe.build(b,f)
+
+    def test_row_composition_and_fast_copy(self):
+        b,f=fixture()
+        # All 16 source colors including transparent pixels, across all flips.
+        f['frames']=[((i*7)&15)|(((i*3+1)&15)<<4) for i in range(16*24*32)]
+        for flip in (0,64,128,192):
+            f['descriptors'][0]['flip']=flip
+            # Descending and ascending runs, both positive and negative shifts.
+            f['maps']=[[3,0,130,23,0,3,1,17,0,10,2,32,0]]
+            self.assertEqual(probe.verify_row_catalog(b,f),16)
+            out,budget=probe.build(b,f,copy_mode='mvn',queue_end=probe.QSTART+120,compose_mode='rows')
+            self.assertEqual(out[probe.isolated.SITE],0x22)
+            self.assertEqual(budget['frames'],16*24*48*2)
+            self.assertEqual(budget['lookup_tables'],0)
+        with self.assertRaises(ValueError):probe.build(b,f,copy_mode='bad')
+        with self.assertRaises(ValueError):probe.build(b,f,queue_end=probe.QSTART+81)

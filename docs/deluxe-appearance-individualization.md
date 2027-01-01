@@ -545,3 +545,91 @@ auditar as transições e substituições, medir custo real de CPU e VBlank,
 reduzir o custo das operações por pixel, integrar as paletas individuais
 e os desenhos finais, e só então liberar os IDs no Editor. O projeto e
 o compilador de produção não foram alterados.
+
+### Otimização de CPU: transferência MVN e composição por trechos de linha
+
+A instrumentação adicional em uma cópia do core
+(`instrument-hair-timing-core.py`) mede o intervalo entre a entrada
+CB:8000 e o retorno 84:E70E, somando os clocks de referência do SNES
+através das mudanças de scanline. A medida inclui interrupções/DMA
+ocorridos durante a chamada e não é uma contagem isolada de instruções
+ou certificação em hardware. O relatório registra mediana por
+ator/descritor para comparar as mesmas geometrias e os mesmos estilos
+em trajetórias de jogo diferentes.
+
+1. A cópia de corpo pode usar MVN via tabela de pequenas rotinas por
+   banco de ROM, em vez de copiar uma word por iteração. Não modifica
+   código durante a execução e preserva a fonte nativa até a fila
+   receber o ponteiro composto.
+2. A opção experimental `--compose-mode rows` divide mapas em trechos
+   contíguos que não cruzam uma linha da cabeça nem um byte planar
+   de destino. Os frames são preparados em duas orientações
+   horizontais, com máscara de transparência e dois words de planos
+   por linha. A CPU alinha as três words por deslocamento, aplica
+   a máscara efetiva e modifica apenas os bits opacos do corpo.
+   Mantém ordem de desenho, espelhamentos e os quatro planos.
+3. O intervalo de fila pode examinar até 12 registros no roteiro de
+   testes, em vez de oito, sem ampliar o número de buffers. O guard
+   conserva a rota nativa caso um intervalo não auditado ou pool
+   saturado seja atingido. A solicitação antiga além de 3250 não
+   reapareceu nestes testes; o máximo efetivo foi 3246, portanto
+   não há demonstração de que o caso anterior esteja definitivamente
+   resolvido. Não habilitar a opção ao usuário até isso ser verificado.
+
+Comparação de 1.200 quadros por implementação, uniformes iniciais e
+tabela de estilos sintéticos idêntica:
+
+| Cópia/compositor | Chamadas medidas | Mediana clocks de referência |
+| --- | ---: | ---: |
+| Words/pixels | 809 | 170.612 |
+| MVN/pixels | 674 | 145.229 |
+| MVN/linhas | 1.037 | 68.738 |
+
+Comparação de medianas por ator/pose encontrado nas duas amostras:
+232 pares em words/pixels vs MVN/pixels (redução mediana de 15,23%);
+204 pares em words/pixels vs MVN/linhas (redução mediana de 58,98%);
+211 pares em MVN/pixels vs MVN/linhas (redução mediana de 52,48%).
+Uma chamada ainda pode custar dezenas de milhares de clocks; três
+corpos no mesmo quadro podem ocupar parte substancial do orçamento.
+Não afirmar fluidez integral ou ganho equivalente de FPS.
+
+O modelo de referência por linhas coincidiu com a referência por
+pixels nas **14.752** combinações (922 poses × 16 estilos),
+com os gráficos locais do usuário e padrões de cabelo sintéticos.
+Testes nativos da versão MVN/linhas:
+
+| Roteiro | Quadros | Metades exatas | Bytes exatos |
+| --- | ---: | ---: | ---: |
+| Uniformes iniciais | 1.200 | 2.050 | 421.120 |
+| Uniformes alternados | 1.800 | 2.680 | 557.760 |
+| Controles direcionais sustentados | 2.400 | 4.144 | 863.744 |
+| Total | 5.400 | 8.874 | 1.842.624 |
+
+Nenhum erro de VRAM, vida de buffer ou acesso CPU estranho em partida;
+nenhum retorno à rota nativa nos registros elegíveis observados.
+146 metades sobrescritas no mesmo quadro foram excluídas; seis
+pendentes no fim do roteiro direcional. Cobertura conjunta de 18
+dos 20 jogadores de linha; páginas 1300/1400 não observadas na
+versão otimizada. Goleiros, outros confrontos, casos de substituição
+e todas as transições continuam não validados.
+
+Custo de ROM da versão rápida: 1.570 bytes de código, 29.614
+de descritores, 27.809 de mapas por trechos, 36.864 de frames
+planares (duas orientações), 1.200 de elenco; total **97.057 bytes**.
+É um compromisso tempo/espaço na prova; os dois bancos de frames
+e os demais intervalos continuam reservas apenas de diagnóstico.
+WRAM de staging e trabalho permanece inalterada. O projeto e
+o compilador de produção permanecem intactos.
+
+Reprodução, após preparar o fixture genérico:
+```sh
+python scripts/diagnostics/instrument-hair-timing-core.py DIRETORIO_CORE
+# Recompilar o core já instrumentado para ler a fila e o scratch.
+python scripts/diagnostics/hair-generic-probe.py --fixture /tmp/hair-generic.json \
+  --core CORE --verify-row-catalog < ROM_COMPILADA
+python scripts/diagnostics/hair-generic-probe.py --fixture /tmp/hair-generic.json \
+  --core CORE --frames 1200 --copy-mode mvn --compose-mode rows \
+  --queue-records 12 --require-timing --require-scratch-audit < ROM_COMPILADA
+# Repetir com --frames 1800 --alternate-kits --rotate-pool 3
+# e --frames 2400 --movement.
+```
