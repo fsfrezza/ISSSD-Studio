@@ -9,7 +9,9 @@ O projeto oficial permanece separado. Na pasta research, execute npm run serve:d
 
 ## Implementação
 
-A origem dos nomes passa a ser a SRAM após a primeira inicialização. Os registros de 12 bytes começam em 0100. Ao iniciar a partida, o código produz uma cópia curta em 2400 para leitores antigos. Os dois elencos em WRAM preservam 160 bytes cada. As equipes especiais continuam lendo a ROM. Os nomes longos são editados no console, sem migrar os campos de oito caracteres do editor pré-ROM.
+A origem dos nomes passa a ser a SRAM após a primeira inicialização. Os registros de 12 bytes começam em 0100. Ao iniciar a partida, o código produz uma cópia curta em 2400 para leitores antigos. Os dois elencos em WRAM preservam 160 bytes cada. As equipes especiais continuam lendo a ROM. Com o editor interno habilitado, o editor pré-ROM aceita até 12 caracteres e grava os 720 nomes em 184400. Uma SRAM já inicializada tem prioridade. Para verificar uma nova exportação sem perder edições do console, use outro arquivo de save.
+
+A fonte Estádio usa cinco pixels por caractere. O padrão do HUD é branco com sombra azul, centralizado acima do número. Veja [a partida](fe-hud-comparacao.png). A rotina de menus em 85:9A44 trata os nomes longos dos dois elencos em D478 e D518. Leitores que não passam por essa rotina podem continuar exibindo oito caracteres.
 
 O runtime usa espaço verificado na ROM de 2 MiB. Não combine o editor interno com estrutura ampliada, rotinas de boot incompatíveis ou outras opções que reservem SRAM. O código não sobrescreve áreas de expansão já ocupadas. A captura fe-partida.png usa nomes sintéticos iguais nos dois lados para testar a largura máxima.
 
@@ -20,3 +22,11 @@ Defina ISSSD_DELUXE_ROM para o arquivo americano e execute node --test tests/del
 ## Falas de tempo no Fighting Eleven
 
 python -B scripts/fe_pad.py jp clocktest executa as rotinas E556 e E5B7 do banco 86 com entradas controladas. Os 17 casos estão em fe-tempo.csv. Os IDs 448 a 452 anunciam de um a cinco minutos. O ID 383 corresponde ao último minuto. Nos casos com 00A8 igual a zero, 16D2 até 0100 prioriza o trecho final. Para 16D2 acima disso, 16E8 seleciona o minuto. Os bits de 17C0 evitam repetição e 17C2 mantém a pendência. Com 0086 em zero, o intervalo de 13C0 que libera a fala foi 0360 a 065F. O temporizador 1CB6 e o bloqueio 00C0 também interferem. Esses gatilhos são da narração temporal, separados das respostas de gol. Não há transplante de áudio nesta versão.
+
+## Diálogo após defesas
+
+O teste python -B scripts/fe_pad.py jp savecall cobre 128 combinações na entrada 86:E767 após a preparação da defesa. Veja [os resultados](fe-defesas.csv). Com 19D2 sem bits em 7000 ou com 003A ímpar, não houve pergunta e os bits permaneceram. Nos outros casos, 003A módulo 4 igual a 0 escolheu a pergunta 1 e igual a 2 escolheu 13. O bit 2000 priorizou a resposta 67. Nos demais casos, 0078 módulo 4 escolheu 99, 558, 115 ou 99, respectivamente. O jogo limpa os três bits após a escolha. A resposta fica pendente. O teste não determina todas as condições da partida que armam esses bits.
+
+## Listas com 12 caracteres
+
+Na [escalação](fe-escalacao.png) e nos [pênaltis](fe-penaltis.png), os nomes longos usam os oito blocos da coluna. São 60 pixels de texto e dois de margem de cada lado. Os nomes curtos mantêm a fonte original. O teste de um jogador percorreu titulares e reservas com todo o elenco de 12 caracteres. Para evitar sobreposição dos gráficos, a transferência do primeiro elenco usa temporariamente as lacunas 22C0–23BF e 3A80–3FFF da SRAM. A exibição simultânea de dois elencos longos ainda precisa de validação.

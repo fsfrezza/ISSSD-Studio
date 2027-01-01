@@ -4,6 +4,7 @@ import {applyChampionshipDiagnostic} from './deluxe-championship-compact.mjs';
 import {stageMegaCupPrototype} from './deluxe-megacup-prototype.mjs';
 import {applyExpandedChampionshipEntry} from './deluxe-competition-runtime.mjs';
 import {validateCompetitionSettings,pendingCompetitionSettings} from './deluxe-competitions.mjs';
+import {applyLongMenu} from './deluxe-long-menu.mjs';
 import {applyNameRuntime} from './deluxe-name-runtime.mjs';
 import {applyLowerHud,lowerOptions} from './deluxe-lower-hud.mjs';
 import {hudSkinEnabled} from './deluxe-hud-skin.mjs';
@@ -125,7 +126,7 @@ export async function buildDeluxeProject(file,project,options){
       out.set(encodePlusStrategyText(texts[item.id]).bytes,item.pc);
   }
   applyDeluxeGroups(out,rom,changes.groups);
-  applyDeluxePlayers(out,playerBase,changes.players);
+  applyDeluxePlayers(out,playerBase,changes.players,changes.internalNames);
   applyDeluxeNativeChanges(out,rom,changes);
   applyDeluxeMenuTexts(out,rom,applyDeluxeScenarios(out,rom,changes),changes);
   applyDeluxeMainMenu(out,rom,changes.mainMenu);
@@ -185,6 +186,7 @@ export async function buildDeluxeProject(file,project,options){
   if(championshipApplied)out=applyChampionshipDiagnostic(out,rom,changes,{megaHooks,battery:true}).rom;
   const competitionPresentationsApplied=applyCompetitionPresentations(out,rom,changes,{championshipApplied,megaCupApplied});
   applyNameRuntime(out,changes);
+  applyLongMenu(out,changes);
   applyLowerHud(out,changes);
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){

@@ -55,3 +55,25 @@ test('Deluxe USA com HUD e SRAM passa pelo ciclo de projeto sem modificar a base
  const other=source.slice();applyLowerHud(other,{lowerHud:{back:false}});
  assert.equal(other[0x7fd8],0);assert.equal(other[0x4b80],source[0x4b80]);
 });
+
+test('12 letras via projeto: registros separados, limites e proteção das áreas compartilhadas',{skip:!fixture},async()=>{
+ const source=new Uint8Array(fs.readFileSync(fixture));
+ const project=await createDeluxeProject(source);
+ project.changes.players={'0:0':{name:'ALBUQUERQUES'},'35:19':{name:'ROBERTO LIMA'}};
+ await assert.rejects(()=>buildDeluxeProject(source,project),/oito/);
+ project.changes.internalNames=true;
+ project.changes.lowerHud={compact:true};
+ const {rom}=await buildDeluxeProject(source,JSON.parse(JSON.stringify(project)));
+ const {encodeTallMenuChar}=await import('../src/core/plus-player-name.mjs');
+ for(const [i,name] of [[0,'ALBUQUERQUES'],[719,'ROBERTO LIMA']]){
+  const at=0x184400+i*12;
+  assert.deepEqual([...rom.slice(at,at+12)],Array.from(name,encodeTallMenuChar));
+  assert.deepEqual([...rom.slice(0x3818e+i*8,0x38196+i*8)],Array.from(name.slice(0,8),encodeTallMenuChar));
+ }
+ assert.equal(rom[0x29a44],0x22);
+ assert.deepEqual(rom.slice(0x38196,0x3819e),source.slice(0x38196,0x3819e));
+ project.changes.players['35:19'].name='ABCDEFGHIJKLM';
+ await assert.rejects(()=>buildDeluxeProject(source,project),/12/);
+ const occupied=source.slice();occupied[0x184400]=0;
+ assert.throws(()=>applyNameRuntime(occupied,{internalNames:true}),/ocupada/);
+});

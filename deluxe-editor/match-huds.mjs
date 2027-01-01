@@ -1,6 +1,6 @@
-import {lowerOptions,miniGlyph,positionTiles} from '../src/core/deluxe-lower-hud.mjs';
+import {lowerOptions,miniGlyph,wideGlyph,positionTiles} from '../src/core/deluxe-lower-hud.mjs';
 
-export function installMatchHuds(getProject,redraw,status){
+export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{}){
  const root=document.getElementById('matchHuds');
  if(!root)return ()=>{};
  const names=document.getElementById('internalNames');
@@ -53,7 +53,13 @@ export function installMatchHuds(getProject,redraw,status){
   if(names.checked){
    p.changes.internalNames=true;
    p.changes.lowerHud??={compact:true,limit:12,position:false};
-  }else delete p.changes.internalNames;
+  }else{
+   if(Object.values(p.changes.players??{}).some(item=>item.name?.trim().length>8)){
+    names.checked=true;status('Reduza os nomes com mais de oito letras antes de desativar o editor interno.');return;
+   }
+   delete p.changes.internalNames;
+  }
+  refreshPlayers();
   commit();
  });
  sample.addEventListener('input',redraw);
@@ -79,22 +85,25 @@ export function installMatchHuds(getProject,redraw,status){
    }
   }
   if(v.back){
+   ctx.fillStyle='rgba(110,135,202,.60)';
    ctx.fillRect(8,191,120-(v.radarBack?v.radarWidth/2:0),16);
    ctx.fillRect(128+(v.radarBack?v.radarWidth/2:0),191,121-(v.radarBack?v.radarWidth/2:0),16);
   }
   if(v.visible){
    const labels=[sample.value||'ALBUQUERQUE','FERNANDES'];
    labels.forEach((s,side)=>{
-    const left=side?176:16;
+    const letters=Array.from(s.trim().slice(0,v.limit));
+    const wide=v.font==='wide',step=wide?5:4;
+    const left=(side?176:16)+(v.compact?(wide?2:0)+step*Math.floor(((wide?12:16)-letters.length)/2):0);
     if(!v.compact){
      ctx.fillStyle='#fff';ctx.font='bold 12px monospace';ctx.textBaseline='top';
      ctx.fillText(s.slice(0,8),left,193,64);return;
     }
-    for(const [i,c] of Array.from(s.slice(0,v.limit)).entries()){
-     miniGlyph(c,v).forEach((mask,y)=>{
-      for(let x=0;x<3;x++)if(mask&(8>>x)){
-       ctx.fillStyle='#000';ctx.fillRect(left+4*i+x+1,199+y,1,1);
-       ctx.fillStyle=v.color;ctx.fillRect(left+4*i+x,199+y,1,1);
+    for(const [i,c] of letters.entries()){
+     (wide?wideGlyph:miniGlyph)(c,v).forEach((mask,y)=>{
+      for(let x=0;x<step;x++)if(mask&((wide?128:8)>>x)){
+       ctx.fillStyle=v.shadow;ctx.fillRect(left+step*i+x+1,199+y,1,1);
+       ctx.fillStyle=v.color;ctx.fillRect(left+step*i+x,199+y,1,1);
       }
      });
     }

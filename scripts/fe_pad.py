@@ -8,10 +8,10 @@ rom=next(root.glob('Jikkyou*Fighting*.sfc' if jp else '*Deluxe (USA).sfc')).read
 assert zlib.crc32(rom)==(0xe7559d73 if jp else 0xa20e602)
 # Only the disposable emulation buffer is instrumented. Never write a ROM.
 case=sys.argv[2]
-if case in ('goals','clocktest'):
+if case in ('goals','clocktest','savecall'):
     import fe_goal_test
     assert jp
-    rom=fe_goal_test.fixture(rom,case=="clocktest")
+    rom=fe_goal_test.fixture(rom,case=="clocktest",case=="savecall")
 if case in ('store','verify'):
     assert not jp
     width=int(sys.argv[3])
@@ -97,8 +97,8 @@ if case in ('store','verify'):
     if case=='store':
         subprocess.run([sys.executable,__file__,'usa','verify',*sys.argv[3:]],input=expected+payload,check=True)
     sys.exit()
-if case in ('goals','clocktest'):
-    (fe_goal_test.clock_tests if case=="clocktest" else fe_goal_test.exercise)(dll,c,rom)
+if case in ('goals','clocktest','savecall'):
+    (fe_goal_test.save_tests if case=="savecall" else fe_goal_test.clock_tests if case=="clocktest" else fe_goal_test.exercise)(dll,c,rom)
     sys.exit()
 def snap():
     data,w,h,s=screen
