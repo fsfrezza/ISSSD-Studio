@@ -17,7 +17,7 @@ export function executeHook(memory,entry,initial={},nativeCalls=new Set(),maxSte
   case 0x5A:push16(r.y);break;case 0x7A:r.y=nz(pop16());break;
   case 0x8B:push(r.db);break;case 0xAB:r.db=pop();break;
   case 0xB9:r.a=nz(read16((r.db<<16)+word()+r.y));break;case 0xAD:r.a=nz(read16((r.db<<16)+word()));break;case 0x95:write16(r.dp+byte()+r.x,r.a);break;case 0x89:{const v=word();r.p=(r.p&~2)|((r.a&v)===0?2:0);break;}
-  case 0x8D:write16((r.db<<16)+word(),r.a);break;case 0x64:write16(r.dp+byte(),0);break;case 0xE6:{const a=r.dp+byte();write16(a,nz((read16(a)+1)&65535));break;}case 0x1A:r.a=nz((r.a+1)&65535);break;case 0x3A:r.a=nz((r.a-1)&65535);break;case 0xF8:r.p|=8;break;
+  case 0x8D:write16((r.db<<16)+word(),r.a);break;case 0x64:write16(r.dp+byte(),0);break;case 0xC6:{const a=r.dp+byte();write16(a,nz((read16(a)-1)&65535));break;}case 0xE6:{const a=r.dp+byte();write16(a,nz((read16(a)+1)&65535));break;}case 0x1A:r.a=nz((r.a+1)&65535);break;case 0x3A:r.a=nz((r.a-1)&65535);break;case 0xF8:r.p|=8;break;
   case 0xA6:r.x=nz(read16(r.dp+byte()));break;case 0xA2:r.x=nz(word());break;case 0xA0:r.y=nz(word());break;case 0xA3:r.a=nz(read16(r.s+byte()));break;case 0x9C:write16(word(),0);break;case 0xA9:if(r.p&0x20){const v=byte();r.a=(r.a&0xFF00)|v;r.p=(r.p&~0x82)|(v===0?2:0)|(v&0x80);}else r.a=nz(word());break;case 0xAF:r.a=nz(read16(long()));break;
   case 0xBF:{const a=long()+r.x;if(r.p&0x20){const v=memory[a];r.a=(r.a&0xff00)|v;r.p=(r.p&~0x82)|(v===0?2:0)|(v&0x80);}else r.a=nz(read16(a));break;}case 0xA5:r.a=nz(read16(r.dp+byte()));break;
   case 0x85:write16(r.dp+byte(),r.a);break;case 0x8F:{const a=long();if(r.p&0x20)memory[a]=r.a&255;else write16(a,r.a);break;}
@@ -33,6 +33,8 @@ export function executeHook(memory,entry,initial={},nativeCalls=new Set(),maxSte
   case 0x09:if(r.p&0x20){const v=(r.a|byte())&255;r.a=(r.a&0xff00)|v;r.p=(r.p&~0x82)|(v===0?2:0)|(v&0x80);}else r.a=nz(r.a|word());break;case 0x05:r.a=nz(r.a|read16(r.dp+byte()));break;case 0x0F:r.a=nz(r.a|read16(long()));break;
   case 0x4A:r.p=(r.p&~1)|(r.a&1);r.a=nz(r.a>>1);break;
   case 0x54:{const dest=byte()<<16,source=byte()<<16,n=r.a+1;for(let i=0;i<n;i++)memory[dest+((r.y+i)&65535)]=memory[source+((r.x+i)&65535)];r.x=(r.x+n)&65535;r.y=(r.y+n)&65535;r.a=65535;r.db=dest>>16;break;}
+  case 0x20:{const target=(pc&0xff0000)|word();if(!nativeCalls.has(target))throw Error('Unexpected JSR '+target.toString(16));calls.push({target,...r});break;}
+  case 0x4C:{const target=(pc&0xff0000)|word();if(nativeCalls.has(target)){calls.push({target,...r});return{r,calls,steps};}pc=target;break;}
   case 0x5C:{const target=long();if(nativeCalls.has(target)){calls.push({target,...r});return{r,calls,steps};}pc=target;break;}
   case 0x22:{const target=long();if(nativeCalls.has(target)){calls.push({target,...r});break;}push(pc>>16);push16((pc-1)&65535);depth++;pc=target;break;}
   case 0x60:if(depth===0)return {r,calls,steps};throw Error("Unexpected nested RTS");

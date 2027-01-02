@@ -33,5 +33,5 @@ test('actual ROM export is opt-in, including the 60-team project',{skip:!fixture
  assert.equal(out.length,0x400000+header.length);assert.deepEqual(out.slice(header.length+NUMBER_HOOK,header.length+NUMBER_HOOK+4),Uint8Array.of(0x22,0,0xe2,0xc9));
  assert.deepEqual(out.slice(header.length+0xc65d4,header.length+0xc7034),base.slice(0xc65d4,0xc7034));
  const path=process.env.ISSSD_GG_RECOVERED_PROJECT;
- if(path){const gg=JSON.parse(fs.readFileSync(path));gg.changes.shirtNumberColors={59:{away:31}};gg.changes.improvements.push(SHIRT_NUMBER_COLOR_ID);await buildDeluxeProject(file,gg);}
+ if(path){const gg=JSON.parse(fs.readFileSync(path));gg.changes.shirtNumberColors={59:{away:31}};if(!gg.changes.improvements.includes(SHIRT_NUMBER_COLOR_ID))gg.changes.improvements.push(SHIRT_NUMBER_COLOR_ID);await buildDeluxeProject(file,gg);}
 });
