@@ -82,3 +82,17 @@ Na partida Inglaterra × Brasil com a voz original e comentários japoneses, a s
 O teste de fila com o Snes9x verifica 16 valores do contador de quadros para cada caso. Amarelo sem o bit $0800 em $19D2 recebe 52 e com o bit recebe 540 + 64. Vermelho (42) seleciona 545 ou 103 pelo bit 3 do contador. Esses 48 ensaios verificam a seleção após a chamada do evento, sem provar a ocorrência do cartão no campo.
 
 Para reproduzir o amarelo, defina FE_CARD_SEED=179 e execute `node scripts/fe-match-audio.mjs original` sem FE_TACKLE. Para variar a entrada, use FE_TACKLE=1 e rode com FE_CARD_SEED igual a 0, 60 e 120. Das 180 variações a partir da mesma saída de bola, 23 chegaram à chamada 41. Nenhuma chegou à chamada 42. A contagem descreve estes roteiros, sem estimar a frequência de cartões em partidas comuns.
+
+### Expulsões em partida de dois jogadores
+
+Testado no Deluxe americano com a narração original e os comentários japoneses ligados, em Brasil × Inglaterra. Partindo da mesma saída de bola, os dois controles conduzem jogadas diferentes. Nenhum cartão é injetado nas partidas. O teste observa o byte de disciplina de cada jogador em $7E:3E07 + 10 × índice e os comandos entregues ao reprodutor em $1D08. Os índices abaixo começam em zero e não são números de camisa.
+
+|Lance|Registro|Mudança de cartão|Ordem observada das vozes|
+|---|---|---|---|
+|Vermelho direto na área|23|00 → 80|Falta, pênalti, vermelho, JP 545, expulsão|
+|Primeira advertência|25|00 → 10|Falta, amarelo, JP 540, JP 64|
+|Segunda advertência do mesmo jogador|25|10 → 80|Falta, vermelho, JP 545, expulsão|
+
+Na primeira advertência, a resposta 540 + 64 comenta que a entrada veio claramente por trás. Nas duas expulsões, a gravação 545 expressa desapontamento, algo como “Poxa…”. A segunda falta não repete o anúncio sonoro de amarelo. As duas expulsões usam as chamadas americanas 42 e 43. A variante 103 do vermelho foi verificada na fila em condições controladas e não apareceu nessas duas partidas.
+
+O teste de controle é separado. Depois dos dois lances reais, ele restaura o instante anterior à segunda falta em uma cópia descartável, limpa somente o bit de advertência do registro 25 e repete os mesmos comandos. O resultado é amarelo. Isso distingue a expulsão por acúmulo de outra entrada para vermelho direto. Nenhuma ROM original ou SRAM do usuário é modificada.
