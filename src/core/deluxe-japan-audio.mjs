@@ -242,11 +242,74 @@ export function installJapan(input,pack){
  try{return writeJapan(input,pack,false);}
  catch(error){
   if(!(error instanceof VoiceCapacityError))throw error;
+  if(pack.narration&&input.length===0x400000){
+   const layout=compactVoices(input,pack);
+   if(layout)return writeJapan(input,pack,false,layout);
+  }
   return writeJapan(input,pack,true);
  }
 }
 class VoiceCapacityError extends Error {}
-function writeJapan(input,pack,extended){
+// Fixed windows between expansion tables and in the scene allocator's
+// padding. Never infer space from arbitrary FF sequences inside graphics.
+const voiceWindows=[
+ [0x202600,0x204000],[0x212a00,0x214000],[0x215200,0x216000],
+ [0x21b400,0x21c200],[0x222600,0x224000],[0x22c600,0x22ce00],
+ [0x22d700,0x22e000],[0x233c00,0x234c00],[0x238300,0x23a000],
+ [0x23f500,0x240000],[0x241200,0x242000],[0x242200,0x243000],
+ [0x243b00,0x245000],[0x24b600,0x24c000],[0x24d300,0x24e000],
+ [0x24e400,0x24f200],[0x257700,0x258000],[0x272d00,0x273c00],
+ [0x278900,0x279800],[0x2a4a00,0x2a5800],[0x2c1600,0x2c4000],
+ [0x2ca800,0x2cb000],[0x2ccb00,0x2cd900],[0x2d0000,0x2d2300],
+ [0x2d4600,0x2d5400],[0x2d8400,0x2d9200],[0x300000,0x302300],
+ [0x304600,0x305400],[0x3cde00,0x3cec00],[0x3e0600,0x3e3400],
+ [0x3e3d00,0x3e4b00],[0x3f0000,0x3f2000],[0x3fc600,0x3fe000],
+ [0x3fef00,0x400000]
+];
+function compactVoices(input,pack){
+ const empty=(start,end)=>input.subarray(start,end).every(b=>b===255);
+ // Upper halves of F0-F3 are ROM in Snes9x. Never touch SRAM or cross banks.
+ const bank=0x398000;
+ if(!empty(bank,bank+32768))return null;
+ const spans=[];
+ // Only slots 1-70 are replaced. Keep every effect, including shared
+ // descriptors 71-74. A native clip has a word count in units of 3 bytes.
+ const native=new Map(),effects=[];
+ for(let i=1;i<=74;i++){
+  const ptr=0x11d98+3*i;
+  const start=(input[ptr+2]&127)*32768+(read(input,ptr)&32767);
+  const end=start+2+3*read(input,start);
+  if(start<0x188000||end>0x1fc0b6||(start>>15)!==((end-1)>>15))return null;
+  if(i>70){effects.push({start,end});continue;}
+  native.set(start,end);
+ }
+ for(const [start,end] of [...native].sort((a,b)=>a[0]-b[0])){
+  const prev=spans.at(-1);
+  if(prev&&prev.end>start)return null;
+  if(prev&&prev.end===start&&start%32768)prev.end=end;
+  else spans.push({start,end});
+ }
+ if(native.size!==69||spans.reduce((n,s)=>n+s.end-s.start,0)!==392778)return null;
+ if(effects.some(e=>spans.some(s=>s.start<e.end&&s.end>e.start)))return null;
+ for(const [start,end] of voiceWindows)if(empty(start,end))spans.push({start,end});
+ for(let start=0x380000;start<bank;start+=32768)
+  if(empty(start,start+32768))spans.push({start,end:start+32768});
+ const {code}=commentCode(address(bank+0x2400),address(bank+0x12a2),pack);
+ for(const [a,b] of [[0,0x12a2],[0x2100,0x2400],[0x2400+code.length,0x5000],[0x5300,0x8000]])
+  if(a<b)spans.push({start:bank+a,end:bank+b});
+ const ids=new Set(japanCalls.slice(1).map((id,i)=>pack.choices?.[i+1]??id));
+ for(const id of extras)if(pack.comments||timeIds.includes(id))ids.add(id);
+ const clips=[...ids].map(id=>({id,size:sampleJapan(pack,id).length}));
+ const locations=new Map();
+ for(const {id,size} of clips.sort((a,b)=>b.size-a.size)){
+  let best;
+  for(const s of spans)if(s.end-s.start>=size&&(!best||s.end-s.start<best.end-best.start))best=s;
+  if(!best)return null;
+  locations.set(id,best.start);best.start+=size;
+ }
+ return {bank,locations};
+}
+function writeJapan(input,pack,extended,layout){
  const out=new Uint8Array(extended?0x800000:0x400000).fill(255);
  out.set(input);
  function patch(at,expected,next){
@@ -274,9 +337,11 @@ function writeJapan(input,pack,extended){
  }
  // Mirror the US descriptors in a free, aligned bank. The original
  // pointer operands stay valid for sound effects and other presets.
- let bank=extended?0x778000:0x3f8000;
- while(bank>=floor&&((bank>=0x380000&&bank<0x3a0000)||out.subarray(bank,bank+32768).some(b=>b!==255)))bank-=32768;
- if(bank<floor)throw new VoiceCapacityError('Sem banco livre para a tabela de vozes.');
+ let bank=layout?.bank??(extended?0x778000:0x3f8000);
+ if(!layout){
+  while(bank>=floor&&((bank>=0x380000&&bank<0x3a0000)||out.subarray(bank,bank+32768).some(b=>b!==255)))bank-=32768;
+  if(bank<floor)throw new VoiceCapacityError('Sem banco livre para a tabela de vozes.');
+ }
  cursor=bank;
  const index=bank+0x1d98,table=bank+0x12a2,codePc=bank+0x2400;
  out.set(input.slice(0x11d98,0x11d98+75*3),index);
@@ -284,7 +349,8 @@ function writeJapan(input,pack,extended){
  const data=new Map();
  function install(id,jp){
   if(!data.has(jp)){
-   const clip=sampleJapan(pack,jp),pc=reserve(clip.length);
+   const clip=sampleJapan(pack,jp),pc=layout?layout.locations.get(jp):reserve(clip.length);
+   if(pc===undefined)throw new VoiceCapacityError('Fala fora do plano de áudio.');
    out.set(clip,pc);data.set(jp,address(pc));
   }
   out.set(long(data.get(jp)),index+3*id);

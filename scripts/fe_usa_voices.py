@@ -19,9 +19,11 @@ def fixture(rom):
     code+=bytes.fromhex('9c ba 00 9c bc 00 9c c0 00 9c a8 00 9c 5c 1e af 30 00 70 c9 ff ff f0 06 22 7e d4 86 80 04')
     code+=data[0x35186:0x3518a]
     code+=bytes.fromhex('ad a2 17 8f 32 00 70 a2 2e 00 bd a0 14 9f 40 00 70 ca ca 10 f5 a9 34 12 8f 34 00 70 80 fe')
-    assert data[0x7828:0x7828+len(code)]==b'\xff'*len(code)
-    data[0x7828:0x7828+len(code)]=code
-    data[0x7ffc:0x7ffe]=bytes.fromhex('28 f8')
+    # The full editor uses part of the old reset fixture's scratch area.
+    start=data.find(b'\xff'*len(code),0x7828,0x7fc0)
+    assert start>=0, 'No free reset fixture slot'
+    data[start:start+len(code)]=code
+    struct.pack_into('<H',data,0x7ffc,0x8000+start)
     return bytes(data)
 
 def exercise(dll,c,rom):

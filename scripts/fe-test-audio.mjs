@@ -57,6 +57,26 @@ for(const [n,c] of [[false,false],[true,false],[false,true],[true,true]]){
  }finally{fs.rmSync(file,{force:true});fs.rmdirSync(temp);}
 }
 const pack=project.changes.japaneseAudio;
+if(process.env.FE_PACKED_ROM){
+ const base=new Uint8Array(fs.readFileSync(process.env.FE_PACKED_ROM));
+ assert.equal(base.length,0x400000);
+ const compact=installJapan(base,pack);
+ assert.equal(compact.length,0x400000);
+ const originalVoices=await build();
+ const index=(compact[0x3fe3]&127)*32768+0x1d98;
+ const clip=(rom,i)=>{
+  const pc=rom[i]|(rom[i+1]&127)<<8|(rom[i+2]&127)<<15;
+  const length=2+3*(rom[pc]|rom[pc+1]<<8);
+  assert.ok((pc&32767)+length<=32768);
+  return rom.slice(pc,pc+length);
+ };
+ for(let i=1;i<=74+extras.length;i++){
+  const reference=i>=71&&i<=74?base:originalVoices;
+  const table=reference===base?0x11d98:(reference[0x3fe3]&127)*32768+0x1d98;
+  assert.deepEqual(clip(compact,index+i*3),clip(reference,table+i*3));
+ }
+ console.log('Compact voice slots and effects match the uncompressed build');
+}
 // No free expansion banks, even though a large interior range looks blank.
 const full=new Uint8Array(0x400000);
 full.set(original);
