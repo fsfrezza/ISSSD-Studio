@@ -1,5 +1,5 @@
 import {drawHudFace} from '../src/core/deluxe-hud-faces.mjs';
-import {hudColors,stretch,lowerOptions,miniGlyph,wideGlyph,positionTiles} from '../src/core/deluxe-lower-hud.mjs';
+import {lowerWindowTable,hudColors,stretch,lowerOptions,miniGlyph,wideGlyph,positionTiles} from '../src/core/deluxe-lower-hud.mjs';
 
 export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{}){
  const root=document.getElementById('matchHuds');
@@ -12,6 +12,7 @@ export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{})
   else delete p.changes.conditionFaces;
   commit();
  });
+ const backgrounds={nameOpacity:'back',radarOpacity:'radarBack'};
  const fields=[...root.querySelectorAll('[data-lower]')];
  const sample=root.querySelector('[data-sample]');
  if(!sample||!names)return ()=>{};
@@ -35,7 +36,9 @@ export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{})
   root.querySelector('[data-shadow-label]').textContent=inverted?'Cor da letra':'Cor da sombra';
   mood.disabled=!faces?.checked&&v.shadowMode!=='dynamic';
   for(const el of fields){
-   const value=v[el.dataset.lower];
+   const k=el.dataset.lower;
+   const value=backgrounds[k]&&!v[backgrounds[k]]?0:v[k];
+   if(backgrounds[k])el.nextElementSibling.textContent=value+'%';
    if(el.dataset.lower==='shadow')el.disabled=v.shadowMode!=='fixed';
    if(el.dataset.lower==='invert')el.disabled=v.shadowMode==='none';
    if(el.dataset.lower==='font')el.disabled=v.size===12;
@@ -45,7 +48,7 @@ export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{})
   controls.disabled=!v.compact||!v.visible;
   note.textContent=!v.visible?'Os nomes ficam ocultos. O número continua visível.':
    v.compact&&v.limit>8&&!names.checked?'Os nomes longos são preservados mesmo com o teclado da ROM desativado.':
-   v.compact&&v.size===12?'Estádio automática usa 8 pixels por letra até 8 caracteres e 5 pixels para nomes maiores.':
+   v.compact&&v.size===12?'Estádio automática usa 8 × 12 px até 8 caracteres e 5 × 8 px para nomes maiores.':
    v.compact?'As letras são desenhadas em pixels, em caixa alta.':'A fonte original do jogo exibe até oito caracteres.';
  }
  function commit(){
@@ -65,6 +68,9 @@ export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{})
   }
   const value=el.type==='checkbox'?el.checked:typeof lowerOptions({})[key]==='number'?Number(el.value):el.value;
   p.changes.lowerHud={...p.changes.lowerHud,[key]:value};
+  if(backgrounds[key])p.changes.lowerHud[backgrounds[key]]=value>0;
+  for(const [slider,toggle] of Object.entries(backgrounds))
+   if(key===toggle&&value&&p.changes.lowerHud[slider]===0)p.changes.lowerHud[slider]=100;
   commit();
  });
  names.addEventListener('change',()=>{
@@ -96,7 +102,10 @@ export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{})
   const top=(changes.screenDesigns?.scoreboard?.layout??'original')==='original'?0:34;
   ctx.drawImage(picture,0,top,256,224-top,0,top,256,224-top);
   ctx.fillStyle='rgba(110,135,202,.60)';
-  if(v.radarBack)ctx.fillRect(128-v.radarWidth/2,159,v.radarWidth,56);
+  const rows=lowerWindowTable(v);
+  for(let y=0;y<56;y++)for(const x of [11+4*y,13+4*y]){
+   if(rows[x]<=rows[x+1])ctx.fillRect(rows[x],159+y,rows[x+1]-rows[x]+1,1);
+  }
   if(v.position){
    const tiles=positionTiles(v.position==='native'?'FW':v.fw);
    for(const x of [16,176])for(let y=0;y<8;y++)for(let i=0;i<16;i++){
@@ -107,29 +116,25 @@ export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{})
     }
    }
   }
-  if(v.back){
-   ctx.fillStyle='rgba(110,135,202,.60)';
-   ctx.fillRect(8,191,120-(v.radarBack?v.radarWidth/2:0),16);
-   ctx.fillRect(128+(v.radarBack?v.radarWidth/2:0),191,121-(v.radarBack?v.radarWidth/2:0),16);
-  }
   if(v.visible){
    const labels=[sample.value||'ALBUQUERQUE','FERNANDES'];
    labels.forEach((s,side)=>{
     const letters=Array.from(s.trim().slice(0,v.limit));
     const tall=v.size===12,wide=tall||v.font==='wide',step=tall&&letters.length<=8?8:wide?5:4;
     const [ink,shadow]=hudColors(v,Number(mood.value));
-    const left=(side?176:16)+(v.compact?step===8?4*(8-letters.length):(wide?2:0)+step*Math.floor(((wide?12:16)-letters.length)/2):0);
+    const inset=step===5?2:0;
+    const left=side?240-inset-step*letters.length:16+inset;
     if(!v.compact){
      ctx.fillStyle='#fff';ctx.font='bold 12px monospace';ctx.textBaseline='top';
-     ctx.fillText(s.slice(0,8),left,193,64);return;
+     ctx.textAlign=side?"right":"left";ctx.fillText(s.slice(0,8),side?240:16,193,64);return;
     }
     for(const [i,c] of letters.entries()){
      const glyph=(wide?wideGlyph:miniGlyph)(c,tall?{...v,size:8}:v);
-     for(let y=0;y<(tall?12:8);y++){
-      let mask=glyph[tall?Math.round(y*7/11):y];
+     for(let y=0;y<(step===8?12:8);y++){
+      let mask=glyph[step===8?Math.round(y*7/11):y];
       if(step===8)mask=stretch(mask);
       for(let x=0;x<step;x++)if(mask&((wide?128:8)>>x)){
-       const top=(tall?195:199)+y;
+       const top=(step===8?195:tall?197:199)+y;
        if(v.shadowMode!=='none'){ctx.fillStyle=shadow;ctx.fillRect(left+step*i+x+1,top,1,1);}
        ctx.fillStyle=ink;ctx.fillRect(left+step*i+x,top,1,1);
       }

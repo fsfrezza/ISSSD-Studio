@@ -243,6 +243,9 @@
 .match-hud-controls legend{font-weight:700;padding:0 5px}
 .match-hud-controls label{display:flex;align-items:center;gap:8px}
 .match-hud-controls :is(select,input:not([type=checkbox])){margin-left:auto;max-width:120px}
+.match-hud-controls .hud-opacity{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.match-hud-controls .hud-opacity input[type=range]{grid-row:2;grid-column:1/-1;width:100%;min-width:0;max-width:none;margin:0;cursor:pointer}
+.hud-opacity output{font-variant-numeric:tabular-nums;font-weight:700}
 .match-hud-controls fieldset:disabled{opacity:.6}
 .match-hud-controls p{grid-column:1/-1;margin:0}
 

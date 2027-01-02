@@ -95,15 +95,17 @@ Salve o projeto para continuar depois ou gere uma cópia da ROM com suas altera�
 <section data-panel="match-intro" hidden><div id="designmatch-intro"></div><div id="screenAdjustmentIntro"></div></section>
 <section data-panel="scoreboard" hidden><details open class="card" id="matchHuds"><summary>HUD inferior · jogadores e minimapa</summary>
 <div class="card-body match-hud-controls">
+<p>Em 100% o fundo mantém a transparência original. Valores menores reduzem a cobertura em linhas, sem apagar os nomes ou os pontos do minimapa.</p>
 <fieldset><legend>Jogadores</legend>
 <label><input type="checkbox" data-lower="visible"> Mostrar nomes</label>
 <label><input type="checkbox" data-lower="back"> Fundo translúcido</label>
+<label class="hud-opacity">Opacidade do fundo dos nomes <input type="range" min="0" max="100" step="5" data-lower="nameOpacity"><output></output></label>
 <label><input type="checkbox" data-lower="compact"> Personalizar fonte</label>
 <label>Exemplo na prévia <input data-sample maxlength="12" value="ALBUQUERQUES"></label></fieldset>
 <fieldset data-type><legend>Fonte compacta</legend>
 <label>Limite <select data-lower="limit"><option>8</option><option>10</option><option>12</option></select></label>
 <label>Estilo <select data-lower="font"><option value="wide">Estádio · larga</option><option value="pixel">Pixel</option><option value="round">Arredondada</option><option value="thin">Fina</option></select></label>
-<label>Altura <select data-lower="size"><option value="12">12 px · Estádio automática</option><option value="6">6 px</option><option value="7">7 px</option><option value="8">8 px</option></select></label>
+<label>Altura <select data-lower="size"><option value="12">8–12 px · Estádio automática</option><option value="6">6 px</option><option value="7">7 px</option><option value="8">8 px</option></select></label>
 <label><span data-ink-label>Cor da letra</span> <input type="color" data-lower="color"></label>
 <label>Sombra <select data-lower="shadowMode"><option value="fixed">Fixa</option><option value="dynamic">Dinâmica · condição atual</option><option value="none">Sem sombra</option></select></label>
 <label><input type="checkbox" data-lower="invert"> Inverter preenchimento e sombra</label>
@@ -111,6 +113,7 @@ Salve o projeto para continuar depois ou gere uma cópia da ROM com suas altera�
 <label>Condição na prévia <select data-mood><option value="4">Excelente · rosa</option><option value="3">Boa · laranja</option><option value="2">Normal · amarela</option><option value="1">Ruim · azul</option><option value="0">Muito ruim · roxa</option></select></label>
 <fieldset><legend>Minimapa central</legend>
 <label><input type="checkbox" data-lower="radarBack"> Fundo translúcido</label>
+<label class="hud-opacity">Opacidade do fundo do minimapa <input type="range" min="0" max="100" step="5" data-lower="radarOpacity"><output></output></label>
 <label>Largura do fundo <select data-lower="radarWidth"><option value="82">82 px · original</option><option value="88">88 px</option><option value="96">96 px</option></select></label>
 <button type="button" data-reset>Restaurar HUD inferior</button>
 <button type="button" data-enable>Ir para Melhorias</button></fieldset>

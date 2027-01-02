@@ -3,10 +3,11 @@ import {makeCode,nameLayout} from './deluxe-name-runtime.mjs';
 import {decodeTallMenuChar as decode} from './plus-player-name.mjs';
 import {PLUS_MAIN_MENU_GLYPHS as font} from './plus-main-menu-renderer.mjs';
 
-export const lowerDefaults={position:false,gk:'GOL',df:'ZAG',mf:'MEI',fw:'ATA',compact:false,visible:true,back:true,radarBack:true,radarWidth:82,font:'wide',size:8,shadowMode:'fixed',invert:false,shadow:'#5a08e6',color:'#ffffff',limit:12};
+export const lowerDefaults={position:false,gk:'GOL',df:'ZAG',mf:'MEI',fw:'ATA',compact:false,visible:true,back:true,radarBack:true,radarWidth:82,radarOpacity:100,nameOpacity:100,font:'wide',size:8,shadowMode:'fixed',invert:false,shadow:'#5a08e6',color:'#ffffff',limit:12};
 export function lowerOptions(changes){
  const v={...lowerDefaults,...changes.lowerHud};
  if(![true,false,'native'].includes(v.position)||['gk','df','mf','fw'].some(k=>typeof v[k]!=='string'||!/^[A-Z]{1,3}$/.test(v[k])))throw Error('Use uma a três letras de A a Z por posição.');
+ if(![v.radarOpacity,v.nameOpacity].every(n=>Number.isInteger(n)&&n>=0&&n<=100))throw Error('Opacidade do HUD inválida.');
  if(![82,88,96].includes(v.radarWidth)||!['wide','pixel','round','thin'].includes(v.font)||![6,7,8,12].includes(v.size)||!['fixed','dynamic','none'].includes(v.shadowMode)||typeof v.invert!=='boolean'||![8,10,12].includes(v.limit)||![v.color,v.shadow].every(c=>/^#[0-9a-f]{6}$/i.test(c))||['compact','visible','back','radarBack'].some(k=>typeof v[k]!=='boolean'))throw Error('Configuração inválida do HUD inferior.');
  return v;
 }
@@ -55,15 +56,25 @@ export function miniGlyph(c,v){
  });
 }
 const w=n=>[n&255,n>>8&255],long=n=>[...w(n),n>>16&255];
-// Input $1CC0..CB. Strip existing padding and center inside 16 half-tiles.
+// Input $1CC0..CB. Strip existing padding and anchor the text next to its condition face.
 // Keep the two rows within the same 32 bytes the original renderer used.
-export function emitCenter(e,L,br,limit){
+function emitAligned(e,L,br,limit,tall,wide){
  for(let k=0;k<16;k+=2)e(0x9c,0xd0+k,0x1c);
  e(0xa2,0,0,0xa0,12,0,0xe2,0x20);
  L('trimL');e(0xbd,0xc0,0x1c);br(0xd0,'trimR');e(0xe8,0xe0,12,0);br(0xd0,'trimL');br(0x80,'doneCenter');
  L('trimR');e(0xb9,0xbf,0x1c);br(0xd0,'measure');e(0x88);br(0x80,'trimR');
  L('measure');e(0xc2,0x20,0x86,8,0x98,0x38,0xe5,8,0xc9,limit,0);br(0x90,'fit');
- e(0xa9,limit,0);L('fit');e(0x8d,0xcc,0x1c,0x85,8,0xa9,16,0,0x38,0xe5,8,0x4a,0xa8,0xe2,0x20);
+ e(0xa9,limit,0);L('fit');e(0x8d,0xcc,0x1c,0x85,8);
+ // Slots 4..11 for large text, 2..13 for 5px text, 0..15 for 4px.
+ const align=(first,end,label)=>{
+  e(0xa0,first,0,0xad,0xe0,0x16);br(0xf0,label);
+  e(0xa9,end,0,0x38,0xe5,8,0xa8);L(label);
+ };
+ if(tall){
+  e(0xc9,9,0);br(0xb0,'smallText');
+  align(4,12,'largeAligned');br(0x80,'aligned');L('smallText');
+ }
+ align(tall||wide?2:0,tall||wide?14:16,'aligned');e(0xe2,0x20);
  L('copyCentered');e(0xbd,0xc0,0x1c,0x99,0xd0,0x1c,0xe8,0xc8,0xc6,8);br(0xd0,'copyCentered');
  L('doneCenter');e(0xc2,0x20,0xa9,0xd0,0x1c,0x85,22);
 }
@@ -93,8 +104,8 @@ export function stretch(mask){
 }
 function wideRaster(e,L,r,tall,none){
  if(tall){
-  // Centered slots 4..11 hold a name of at most eight letters.
-  e(0xad,0xd2,0x1c,0x0d,0xdc,0x1c,0x85,28);
+  // Measure before rendering, independent of alignment.
+  e(0xad,0xcc,0x1c,0xc9,9,0,0xa9,0,0,0x2a,0x85,28);
  }
  e(0x64,10);
  L('wideRow');
@@ -106,20 +117,14 @@ function wideRaster(e,L,r,tall,none){
    r(0xbd,'font');e(0x29,0xf0,0,0x4a,0x4a,0x4a,0x4a,0xaa);r(0xbd,'stretch');
    e(0x29,255,0,0x8d,0xc0+i,0x1c);
   }
-  // Odd-length short names need a half-cell offset.
-  e(0xad,0xcc,0x1c,0x4a,0x90,3);r(0x4c,'halfCell');r(0x4c,'scatter');
-  L('halfCell');
-  for(let i=7;i>=0;i--){
-   e(0xad,0xbf+i,0x1c,0xeb);
-   if(!i)e(0x29,255,0);
-   e(0x4a,0x4a,0x4a,0x4a,0x29,255,0,0xe2,0x20,0x8d,0xc0+i,0x1c,0xc2,0x20);
-  }
   r(0x4c,'scatter');L('narrow');
  }
  for(let i=0;i<12;i++){
   const bit=2+5*i,byte=0xc0+(bit>>3);
   e(0xad,0xd2+i,0x1c,0x29,255,0,0x0a,0x0a,0x0a,...(tall?[0x0a]:[]),0x18,0x65,10,0xaa);
-  r(0xbd,'font');e(0x29,0xf8,0,0xeb);
+  r(0xbd,'font');
+  if(tall)e(0x0a,0x0a,0x0a,0x0a);
+  e(0x29,0xf8,0,0xeb);
   for(let j=0;j<(bit&7);j++)e(0x4a);
   e(0xeb,0x0d,byte,0x1c,0x8d,byte,0x1c);
  }
@@ -135,11 +140,41 @@ function wideRaster(e,L,r,tall,none){
  e(0xe6,10,0xa5,10,0xc9,tall?16:8,0,0xb0,3);r(0x4c,'wideRow');
  e(0xa5,0x4a,0x18,0x69,...w(tall?256:128),0x85,0x4a);
 }
+// HDMA mode 4 writes both horizontal windows on each scanline.
+// A static coverage pattern avoids flicker. 100% is the native tint.
+export function lowerWindowTable(v){
+ const table=[112,1,0,1,0,48,1,0,1,0,128+56];
+ const left=128-v.radarWidth/2,right=255-left;
+ const on=(y,percent)=>Math.round((y+1)*percent/100)!==Math.round(y*percent/100);
+ for(let y=0;y<56;y++){
+  const radar=v.radarBack&&on(y,v.radarOpacity);
+  const names=v.back&&y>=32&&y<48&&on(y-32,v.nameOpacity);
+  if(names)table.push(8,radar?248:left-1,radar?1:right+1,radar?0:248);
+  else table.push(...(radar?[left,right]:[1,0]),1,0);
+ }
+ return [...table,8,1,0,1,0,0];
+}
+function installWindows(out,v){
+ const start=0x17fd80,table=0x17fdc0;
+ const original=[0x8d,0x0c,0x42,0xc2,0x20];
+ // Only redirect the match colour window, after the native HDMA setup.
+ const setup=[0xa9,4,0x8d,0x70,0x43,0xa9,table&255,0x8d,0x72,0x43,
+  0xa9,table>>8&255,0x8d,0x73,0x43,0xa9,0xaf,0x8d,0x74,0x43];
+ const code=[0x48,0xad,0xb8,0x1e,0xc9,0xa0,0xd0,setup.length+7,
+  0xad,0x39,0x1e,0xc9,0x26,0xd0,setup.length,...setup,0x68,...original,0x6b];
+ const rows=lowerWindowTable(v);
+ if(!original.every((x,i)=>out[0xefe+i]===x)||out[0x12107e]!==0x20||
+    out.subarray(start,table+rows.length).some(x=>x!==255))throw Error('Janela do HUD ocupada.');
+ out[0x12107e]=0xa0;
+ out.set([0x22,...long(0xaffd80),0xea],0xefe);
+ out.set(code,start);out.set(rows,table);
+}
 export function applyLowerHud(out,changes){
  if(!changes.lowerHud)return;
  const v=lowerOptions(changes);
  if(v.position!=='native')positionPatch(out,v);
- if(!v.back||!v.radarBack||v.radarWidth!==82){
+ if(v.nameOpacity!==100||v.radarOpacity!==100||(v.back&&!v.radarBack))installWindows(out,v);
+ else if(!v.back||!v.radarBack||v.radarWidth!==82){
   if(out[0xe838]!==8||out[0xe835]!==87)throw Error('Janela do HUD incompatível.');
   const middle=v.radarBack?[128-v.radarWidth/2,127+v.radarWidth/2]:[1,0];
   if(!v.back)out.set(middle,0xe838);
@@ -170,7 +205,7 @@ export function applyLowerHud(out,changes){
   for(let i=0;i<8;i+=2)e(0xbf,...long(0x7e0000+i),0x8d,...w(0x1cc0+i));
   e(0x9c,0xc8,0x1c,0x9c,0xca,0x1c,0xa9,0xc0,0x1c,0x85,22);
   L('source');
-  emitCenter(e,L,br,v.limit);
+  emitAligned(e,L,br,v.limit,tall,v.font==='wide');
   if(!dyn){
    hudColors(v,2).forEach((color,i)=>e(0xa9,...w(bgr(color)),0x8f,...long(0x7e2c12+i*2),0x8f,...long(0x7e2e12+i*2)));
    e(0xa5,64,0x09,0,128,0x85,64);
@@ -220,7 +255,9 @@ export function applyLowerHud(out,changes){
   if(!tall)e(...(v.font==='wide'?wideGlyph:miniGlyph)(c,v));
   else{
    const glyph=wideGlyph(c,{...v,size:8});
-   for(let y=0;y<16;y++)e(y<4?0:glyph[Math.round((y-4)*7/11)]);
+   // Two heights per byte. Short names occupy 12 rows, long names
+   // use the original 7-row proportions with a one-pixel gutter.
+   for(let y=0;y<16;y++)e((y<4?0:glyph[Math.round((y-4)*7/11)])|(y>=6&&y<14?glyph[y-6]>>4:0));
   }
  }
  const payload=finish();

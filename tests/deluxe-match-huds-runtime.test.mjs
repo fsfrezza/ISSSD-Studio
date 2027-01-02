@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {applyNameRuntime} from '../src/core/deluxe-name-runtime.mjs';
-import {lowerOptions,miniGlyph,applyLowerHud} from '../src/core/deluxe-lower-hud.mjs';
+import {lowerWindowTable,lowerOptions,miniGlyph,applyLowerHud} from '../src/core/deluxe-lower-hud.mjs';
 import {createDeluxeProject,buildDeluxeProject} from '../src/core/deluxe-project.mjs';
 import {installMatchHuds} from '../deluxe-editor/match-huds.mjs';
 
@@ -21,7 +21,8 @@ test('HUDs altera somente as opções da partida e restaura sem perder o placar'
  const controls={},listeners={};
  const node=k=>controls[k]??=( {addEventListener(type,fn){listeners[k+type]=fn;}} );
  const box=node('compact');box.type='checkbox';box.dataset={lower:'compact'};
- const root=node('matchHuds');root.querySelectorAll=()=>[box];root.querySelector=node;
+ const sliders=['nameOpacity','radarOpacity'].map(lower=>Object.assign(node(lower),{type:'range',dataset:{lower},nextElementSibling:{}}));
+ const root=node('matchHuds');root.querySelectorAll=()=>[box,...sliders];root.querySelector=node;
  globalThis.document={getElementById:node};globalThis.Image=class {};
  try{
   const project={changes:{screenDesigns:{scoreboard:{layout:'original'}}}};
@@ -32,6 +33,15 @@ test('HUDs altera somente as opções da partida e restaura sem perder o placar'
   assert.deepEqual(project.changes.conditionFaces,true);
   node('conditionFaces').checked=false;listeners.conditionFaceschange();
   assert.ok(!('conditionFaces' in project.changes));
+  for(const [i,slider] of sliders.entries()){
+   slider.value=String(i*75);listeners[slider.dataset.lower+'input']();
+   assert.equal(slider.nextElementSibling.textContent,i*75+'%');
+  }
+  assert.equal(project.changes.lowerHud.back,false);
+  assert.equal(project.changes.lowerHud.radarBack,true);
+  sliders[0].value='50';listeners.nameOpacityinput();
+  assert.equal(project.changes.lowerHud.back,true);
+  assert.equal(project.changes.lowerHud.radarOpacity,75);
   box.checked=true;listeners.compactinput();
   assert.equal(project.changes.lowerHud.compact,true);
   node('internalNames').checked=true;listeners.internalNameschange();
@@ -145,4 +155,15 @@ test('60 equipes mantêm nomes na SRAM separada e carinhas fora das tabelas',{sk
  assert.equal(out[0x4f6d],0x71);
  assert.equal(out[0x4aa7],0xb0);
  assert.ok(out.slice(0x228000+1199*12,0x228000+1200*12).some(v=>v&&v!==255));
+});
+
+test('HUD mantém coberturas independentes nos dois lados e no minimapa',()=>{
+ for(const nameOpacity of [0,25,50,75,100])for(const radarOpacity of [0,25,50,75,100]){
+  const rows=lowerWindowTable(lowerOptions({lowerHud:{nameOpacity,radarOpacity}}));
+  const count=x=>Array.from({length:56},(_,y)=>[11+y*4,13+y*4].some(i=>rows[i]<=x&&x<=rows[i+1])).filter(Boolean).length;
+  assert.equal(count(16),16*nameOpacity/100);
+  assert.equal(count(239),count(16));
+  assert.equal(count(128),56*radarOpacity/100);
+ }
+ for(const value of [-1,101,NaN,'50'])assert.throws(()=>lowerOptions({lowerHud:{nameOpacity:value}}));
 });
