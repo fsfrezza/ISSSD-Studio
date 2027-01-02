@@ -2,7 +2,7 @@ import {applyDeluxeStructureNames} from './deluxe-structure-names.mjs';
 import {DELUXE_PROJECT_TO_PLUS,structureGroupRows} from './deluxe-team-identity.mjs';
 import {DELUXE_TEAMS} from './deluxe-team-catalog.mjs';
 import {readDeluxeGroups,DELUXE_GROUP_LABELS} from './deluxe-groups.mjs';
-export const STRUCTURE_LAYOUT={marker:0x1764f0,tables:0x176500,attributes:0x17bd20,names:0x185000,a4:0x126180,groupHelper:0x2ff00};
+export const STRUCTURE_LAYOUT={marker:0x1764f0,tables:0x176500,attributes:0x17bd20,names:0x185000,expandedNames:0x200000,a4:0x126180,groupHelper:0x2ff00};
 const signature=new TextEncoder().encode('ISSD54V1');
 const word=(a,p)=>a[p]|a[p+1]<<8;
 const cpu=pc=>((0x80|(pc>>15))<<16)|0x8000|(pc&32767);
@@ -11,7 +11,7 @@ const bytes24=n=>[n&255,n>>8&255,n>>16&255];
 const u16=n=>[n&255,n>>8&255];
 export function structureActive(base){return signature.every((v,i)=>base[STRUCTURE_LAYOUT.marker+i]===v);}
 export function expandedPlayerOffsets(base,team,player){
- const count=base[STRUCTURE_LAYOUT.marker+8];if(!structureActive(base)||!Number.isInteger(team)||team<0||team>=count||!Number.isInteger(player)||player<0||player>=20)throw Error('Jogador fora da estrutura ampliada');return {record:STRUCTURE_LAYOUT.attributes+(team*20+player)*7,name:(count===60?0x200000:STRUCTURE_LAYOUT.names)+team*160+player*8};
+ const count=base[STRUCTURE_LAYOUT.marker+8];if(!structureActive(base)||!Number.isInteger(team)||team<0||team>=count||!Number.isInteger(player)||player<0||player>=20)throw Error('Jogador fora da estrutura ampliada');return {record:STRUCTURE_LAYOUT.attributes+(team*20+player)*7,name:(word(base,STRUCTURE_LAYOUT.tables)===0x8000?STRUCTURE_LAYOUT.expandedNames:STRUCTURE_LAYOUT.names)+team*160+player*8};
 }
 export function validateDeluxeStructure(s){
  if(!s||s.schema!=='isssd-deluxe-structure-v1'||s.experimental!==true||Object.keys(s).some(k=>!['schema','experimental','teams','groups','labels','secret'].includes(k)))throw Error('Estrutura experimental inválida');
@@ -24,8 +24,10 @@ export function addDeluxeStructureGroup(base,current=null,nativeGroups=null,adde
  const s=current?structuredClone(validateDeluxeStructure(current)):{schema:'isssd-deluxe-structure-v1',experimental:true,labels:DELUXE_GROUP_LABELS.slice(),teams:DELUXE_TEAMS.map((name,sourceTeam)=>({name,sourceTeam})),groups:(nativeGroups??readDeluxeGroups(base)).map(g=>g.slice())};
  const first=s.teams.length;if(first>=54)throw Error('Limite atual: 54 equipes');if(addedTeams!==null&&(!Array.isArray(addedTeams)||addedTeams.length!==6))throw Error('Escolha seis equipes');for(let i=0;i<6;i++)s.teams.push(addedTeams?structuredClone(addedTeams[i]):{name:'Equipe '+(first+i+1),sourceTeam:30});s.groups.push(Array.from({length:6},(_,i)=>first+i));if(s.labels)s.labels.push('GRUPO '+s.groups.length);return validateDeluxeStructure(s);
 }
-export function prepareDeluxeStructure(base,value,selectionNameCenter,useAbbreviations=false,romSpace){
- if(value===undefined)return base.slice();const s=validateDeluxeStructure(value),n=s.teams.length,runtime=n+7,bound=n*2,upper=runtime*2,challenge=(n+6)*2,out=n===60?new Uint8Array(0x400000).fill(255):base.slice(),L={...STRUCTURE_LAYOUT,names:n===60?0x200000:STRUCTURE_LAYOUT.names};if(n===60){out.set(base);out[0x7fd7]=12;}
+export function prepareDeluxeStructure(base,value,selectionNameCenter,useAbbreviations=false,romSpace,longNames=false){
+ // Intermediate short names overlap the long menu renderer at $B0:E600.
+ // Use the same C0 directory as 60 teams only when long names are active.
+ if(value===undefined)return base.slice();const s=validateDeluxeStructure(value),n=s.teams.length,runtime=n+7,bound=n*2,upper=runtime*2,challenge=(n+6)*2,expanded=n===60||longNames,out=expanded?new Uint8Array(0x400000).fill(255):base.slice(),L={...STRUCTURE_LAYOUT,names:expanded?STRUCTURE_LAYOUT.expandedNames:STRUCTURE_LAYOUT.names};if(expanded){out.set(base);out[0x7fd7]=12;}
  const patch=(at,old,next)=>{if(old.length!==next.length||old.some((v,i)=>base[at+i]!==v))throw Error('Estrutura: referência divergente em 0x'+at.toString(16));out.set(next,at);};
  const reserve=(at,data)=>{if(at+data.length>out.length||base.slice(at,at+data.length).some(v=>v!==255)||out.slice(at,at+data.length).some(v=>v!==255))throw Error('Estrutura: reserva ocupada em 0x'+at.toString(16));out.set(data,at);};
  const sources=[...s.teams.map(t=>t.sourceTeam),36,37,38,39,40,41,42];let cursor=L.tables;

@@ -160,8 +160,11 @@ if case in ('edit12','load12','game12','optnames','opt60','reload60','off60'):
     cases['load12']='hold 30'
     cases['reload60']='hold 30'
     cases['off60']='hold 163 S 60 S 60 S 60 S 75 A 60 A 100 d 20 d 20 d 20 r 20 A 130'
-    # Visit every team and edit player 1. Then wrap and edit player 20 of team 60.
-    cases['opt60']=cases['optnames'].split(' A A A ')[0]+' A A R '+('r A R '*59)+'B L u X A '+'A '*12+'S 110 A 130 d 40'
+    # Visit every team and edit player 1. Then wrap and edit player 20 of the final team.
+    teams=int(os.environ.get('FE_TEAMS','60'))
+    assert teams in (42,48,54,60)
+    name_bytes=teams*240
+    cases['opt60']=cases['optnames'].split(' A A A ')[0]+' A A R '+('r A R '*(teams-1))+'B L u X A '+'A '*12+'S 110 A 130 d 40'
     cases['game12']='220 S 60 S 60 S 60 S 75 A 60 A 60 A 60 A 60 A 60 A 60 A 60 A 60 A 60 S 75 A 100 S 80 S 90 S 90 S 150 120 A 60 A 60 A 60 S 90 180'
 if case in cases and case not in ('pad','edit12','load12','game12','optnames','opt60','reload60','off60') and not jp:
     raise SystemExit('Roteiro exclusivo da vers?o japonesa')
@@ -365,23 +368,23 @@ if case in ('reload','nameprobe'):
     assert read_names(rom,save,1)[:2]==('ROM',0x38853)
 if case=='off60':
     assert bytes(ram[0x1538:0x153b])==bytes.fromhex('749b8a'),bytes(ram[0x1538:0x153b]).hex()
-    assert bytes(save[0x8100:0x8100+14400])==rom[0x228000:0x228000+14400]
-    print('Keyboard disabled, SELECT bypassed, native options and 1200 names OK')
+    assert bytes(save[0x8100:0x8100+name_bytes])==rom[0x228000:0x228000+name_bytes]
+    print('Keyboard disabled, SELECT bypassed, native options and',teams*20,'names OK')
     sys.exit()
 if case in ('opt60','reload60'):
     import subprocess
-    assert bytes(save[0x8000:0x8002])==b'N1'
-    expected=bytearray(rom[0x228000:0x228000+14400])
-    for team in range(60):
+    assert bytes(save[0x8000:0x8002])==(b'N1' if teams==60 else bytes([78,teams]))
+    expected=bytearray(rom[0x228000:0x228000+name_bytes])
+    for team in range(teams):
         expected[team*240+min(team,11)]=rom[rom.index(bytes(range(104,130)),0x249000,0x24c000)+team]
-    expected[-12:]=bytes([expected[59*240+11]])*12
-    actual=bytes(save[0x8100:0x8100+14400])
+    expected[-12:]=bytes([expected[(teams-1)*240+11]])*12
+    actual=bytes(save[0x8100:0x8100+name_bytes])
     assert actual==expected,[(i,x,y) for i,(x,y) in enumerate(zip(actual,expected)) if x!=y][:15]
-    assert bytes(save[0xc000:0xc000+9600])==b''.join(expected[i:i+8] for i in range(0,14400,12))
+    assert bytes(save[0xc000:0xc000+teams*160])==b''.join(expected[i:i+8] for i in range(0,name_bytes,12))
     if case=='opt60':
         assert bytes(ram[0x1538:0x153b])==bytes.fromhex('749b8a') and ram[0x1574]==2
         subprocess.run([sys.executable,'-B',__file__,'usa','reload60'],input=bytes(save),check=True)
-    print(case,'60 teams, 1200 names and short copies OK')
+    print(case,teams,'teams,',teams*20,'names and short copies OK')
     sys.exit()
 if case=='optnames':
     assert bytes(ram[0x1538:0x153b])==bytes.fromhex('749b8a')

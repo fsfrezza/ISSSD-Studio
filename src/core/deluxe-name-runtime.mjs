@@ -1,5 +1,6 @@
 import {PLUS_MAIN_MENU_GLYPHS as FONT} from './plus-main-menu-renderer.mjs';
 import {encodeTallMenuChar as enc,decodeTallMenuChar as dec} from './plus-player-name.mjs';
+import {STRUCTURE_LAYOUT} from './deluxe-structure.mjs';
 import {DELUXE_TEAMS} from './deluxe-team-catalog.mjs';
 
 const w=n=>[n&255,n>>8&255],long=n=>[...w(n),n>>16&255];
@@ -53,16 +54,20 @@ export function usesLongNames(changes){
 }
 export function applyNameRuntime(out,changes,romSpace){
  if(!usesLongNames(changes))return false;
- const {count,bank,shadow}=nameLayout(changes),expanded=count===60;
+ const {count,bank,shadow}=nameLayout(changes),expanded=!!changes.structure;
  const pc=expanded?0x249000:0x17c000,origin=expanded?0xc99000:0xafc000;
  // Expanded name data sits between field flags and palettes.
  const seedBytes=count*240,seedPC=romSpace?.take('Nomes',seedBytes,2)??(expanded?0x228000:0x184400);
- const nativeNames=expanded?0x200000:0x3818e;
- if(changes.structure&&!expanded)throw Error('Editor interno requer a estrutura original ou 60 equipes.');
+ const nativeNames=expanded?STRUCTURE_LAYOUT.expandedNames:0x3818e;
+ const nativeBank=0x80+(nativeNames>>>15);
+ const firstName=0x8000|(nativeNames&32767);
+ // Retain legacy saves for 36 and 60 teams. Intermediate layouts must
+ // not load another roster's shorter or longer SRAM table.
+ const marker=count===36||count===60?0x31:count;
  if((bank===0x70&&(out[0x7fd8]||out[0x7fd6]))||out[0x7ffc]!==0x90||out[0x7ffd]!==0xff||seedPC+seedBytes>out.length)
   throw Error('Inicialização incompatível com o editor de nomes.');
- const ptr=expanded?0x176500:0x38138;
- for(let i=0;i<count;i++)if((out[ptr+i*2]|out[ptr+i*2+1]<<8)!==(expanded?0x8000:0x818e)+i*160)throw Error('Tabela de jogadores incompatível.');
+ const ptr=expanded?STRUCTURE_LAYOUT.tables:0x38138;
+ for(let i=0;i<count;i++)if((out[ptr+i*2]|out[ptr+i*2+1]<<8)!==firstName+i*160)throw Error('Tabela de jogadores incompatível.');
  const {bytes,emit:e,label:L,ref:r,finish}=makeCode(origin);
  const branch=(op,s)=>r(op,s,1),go=s=>r(0x4c,s),call=s=>r(0x20,s);
  const store=(addr,v)=>e(0xa9,v,0x8d,...w(addr));
@@ -73,7 +78,7 @@ export function applyNameRuntime(out,changes,romSpace){
  // Set DB to zero for PPU access.
  e(0xf4,0,0,0xab,0xab,0xe2,0x20);
  store(0x2100,0x80);store(0x4200,1);e(0xc2,0x20);
- e(0xaf,0,0,bank,0xc9,0x4e,0x31);branch(0xf0,'ready');
+ e(0xaf,0,0,bank,0xc9,0x4e,marker);branch(0xf0,'ready');
  // The original short table stays intact. Seed the SRAM only on first boot.
 
  if(out.subarray(seedPC,seedPC+seedBytes).some(b=>b!==255))throw Error('Área dos nomes longos ocupada.');
@@ -85,7 +90,7 @@ export function applyNameRuntime(out,changes,romSpace){
   out.fill(0,dst,dst+12);out.set(nameBytes,dst);
  }
  e(0x8b,0xa2,...w(seedPC|0x8000),0xa0,0x00,0x01,0xa9,...w(seedBytes-1),0x54,bank,0x80+(seedPC>>15),0xab);
- e(0xa9,0x4e,0x31,0x8f,0,0,bank);
+ e(0xa9,0x4e,marker,0x8f,0,0,bank);
  L('ready');e(0x64,14);call('wait');call('wait');e(0xad,0x18,0x42,0x89,0,0x20);
  if(changes.internalNames)branch(0xd0,'menu');
  go('exit');
@@ -199,7 +204,7 @@ export function applyNameRuntime(out,changes,romSpace){
  const table=pc+data.length;
  for(let i=0;i<count;i++)out.set(w(shadow+i*160),table+2*i);
  for(const at of [0x4f3c,0x4f5f]){
-  if(out[at]!==0xbf||out[at+14]!== (expanded?0xc0:0x87))throw Error('Cópia de nomes incompatível.');
+  if(out[at]!==0xbf||out[at+14]!==nativeBank)throw Error('Cópia de nomes incompatível.');
   out.set(long(origin+data.length),at+1);out[at+14]=bank;
  }
  return true;

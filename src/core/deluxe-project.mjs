@@ -128,7 +128,7 @@ async function processDeluxeProject(file,project,options,measure){
   const initial=changes.openingHidden?rom.slice():rom,romSpace=prepareOpeningSpace(initial,rom,changes.openingHidden,releases);
   const meter=measure?createSpaceMeter(initial,romSpace,releases):null;
   options={...options,romSpace};
-  const playerBase=prepareDeluxeStructure(initial,changes.structure,usesFlagAboveCrest(changes.selectionLayoutApplied)?28:undefined,screenAdjustmentEnabled(changes,'teamAbbreviations'),romSpace);
+  const playerBase=prepareDeluxeStructure(initial,changes.structure,usesFlagAboveCrest(changes.selectionLayoutApplied)?28:undefined,screenAdjustmentEnabled(changes,'teamAbbreviations'),romSpace,usesLongNames(changes));
   let out=playerBase.slice();
   meter?.record('Estrutura de equipes',out);
   if(changes.structure&&changes.groups!==undefined)throw Error('Use os grupos da estrutura ampliada');
@@ -241,7 +241,7 @@ async function processDeluxeProject(file,project,options,measure){
   meter?.record('Placar digital',out);
   const expandedChampionshipEntryApplied=!championshipApplied&&applyExpandedChampionshipEntry(out,rom,changes.structure);
   meter?.record('Entrada do campeonato',out);
-  if(changes.structure?.teams.length===60)applyNameRuntime(out,changes,romSpace);
+  if(changes.structure)applyNameRuntime(out,changes,romSpace);
   meter?.record('Nomes de jogadores',out);
   if(meter&&options.onSpaceProgress)options.onSpaceProgress(meter.report(out.length));
   if(gradeActive||competitionIntroMask(changes)||activeMenuScenes(changes).length||stadiumSceneActive(changes)||preMatchSceneActive(changes)||announcementSceneActive(changes)||handicapSceneActive(changes))out=await applyDeluxeGradeScene(out,rom,playerBase,project,options,gradeActive);
@@ -253,7 +253,7 @@ async function processDeluxeProject(file,project,options,measure){
   meter?.record('Copa do Mundo',out);
   const competitionPresentationsApplied=applyCompetitionPresentations(out,rom,changes,{championshipApplied,megaCupApplied});
   meter?.record('Apresentações de competições',out);
-  if(changes.structure?.teams.length!==60)applyNameRuntime(out,changes,romSpace);
+  if(!changes.structure)applyNameRuntime(out,changes,romSpace);
   else if(usesLongNames(changes))out[0x7fd8]=6;
   meter?.record('Nomes de jogadores',out);
   applyLongMenu(out,changes);
