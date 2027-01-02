@@ -146,7 +146,7 @@ const LOWER_TAIL_FLOORS=new Map([
  [0x248000,0x24f000], // after shirt numbers
  [0x2d8000,0x2d8000], // relocated crest directory and other dynamic assets
 ]);
-export function gradeFreeSpans(out,tailPadding=0x1000){
+export function gradeFreeSpans(out,tailPadding=0x1000,atlasFallback=false){
  const free=[];
  for(let bank=0x3f0000;bank>=0x200000;bank-=0x8000){
   if(bank>=0x380000&&bank<0x3a0000)continue;
@@ -167,7 +167,31 @@ export function gradeFreeSpans(out,tailPadding=0x1000){
       !free.some(s=>s.start<end&&s.end>start))free.push({start,end});
   }
  }
+ // Only use whole vacant intervals between tables on the final atlas pass.
+ // Keep these out of later allocators, which see already packed graphics.
+ if(atlasFallback){
+  for(const [start,end] of [
+   [0x202600,0x204000],[0x212c00,0x214000],[0x222800,0x224000],
+   [0x238800,0x23a000],[0x241400,0x242000],[0x242400,0x243000],
+   [0x243c00,0x245000],[0x24b400,0x24c000],[0x24d400,0x24e000],
+   [0x2c1800,0x2c4000],[0x2d0000,0x2d2000],[0x300000,0x302000],
+   [0x3e0800,0x3e3400],[0x3f0000,0x3f2000]
+  ]){
+   if(end<=out.length&&!free.some(s=>s.start<end&&s.end>start)&&
+      out.subarray(start,end).every(v=>v===255))free.push({start,end});
+  }
+ }
  return free;
+}
+// Snes9x maps SRAM only below $8000 for 4 MiB LoROM. Use the upper
+// halves only after all ZSNES-compatible layouts fail.
+export function snes9xAtlasSpans(input){
+ const spans=gradeFreeSpans(input,0x400,true);
+ for(let start=0x380000;start<0x3a0000;start+=0x8000){
+  const end=start+0x8000;
+  if(input.subarray(start,end).every(v=>v===255))spans.push({start,end});
+ }
+ return spans;
 }
 export function allocateScene(input,frames,chunk,{extra=[]}={}){
  const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
@@ -249,12 +273,11 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
  let state,chunk,compact=false;
  for(const n of announcement||handicap||menus.some(m=>m.id==='options'||m.id==='rules')?[]:[8,4,2,1]){try{state=allocateScene(input,frames,n,{extra:headers.flat()});chunk=n;break;}catch(e){if(!/espaço de ROM/.test(e.message))throw e;}}
  if(!state){const packing={headerRecords:[...headers.flat(),...annHeaders,...hcHeaders,...hcFaceHeaders],extraRecords:[...annMaps,...hcMaps],runtimeReserve:(handicap?21504:announcement?14336:6144)+(menus.some(m=>['options','rules','scenarios'].includes(m.id))?2048:0)};
-  try{state=allocateCompactScene(input,frames,gradeFreeSpans(input),packing);}catch(e){
-   // The scene writer runs last. Keep every documented fixed-array floor,
-   // mapper-bank boundary and SRAM exclusion; reduce only unused tail padding.
-   if(!/espaço de ROM/.test(e.message))throw e;
-   state=allocateCompactScene(input,frames,gradeFreeSpans(input,0x400),packing);
-  }chunk=1;compact=true;}
+  state=allocateCompactScene(input,frames,gradeFreeSpans(input),{...packing,retries:[
+   ()=>gradeFreeSpans(input,0x400),()=>gradeFreeSpans(input,0x400,true),
+   ()=>snes9xAtlasSpans(input)
+  ]});
+  chunk=1;compact=true;}
  const commonChunks=compact?0:Math.floor(prepared.common/chunk),commonOffset=startRecord+commonChunks*4,commonWords=commonChunks*chunk*16;
  const {out,alloc,tableAt}=state;
  const headerTables=headers.map((row,side)=>alloc(Uint8Array.from(state.extraAddresses.slice(side*row.length,(side+1)*row.length).flatMap(a=>[...l(a),0]))));

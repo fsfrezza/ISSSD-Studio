@@ -9,7 +9,7 @@ export function installJapanAudio(getProject,play,stop){
  root.id='japanAudio';
  panel.prepend(root);
  root.innerHTML=`<details class="card" open><summary>Vozes de Fighting Eleven <span>ROM japonesa</span></summary>
- <div class="card-body"><p class="help">Selecione a ROM japonesa original uma vez. A biblioteca fica nesta sessão. Só as seções ativadas são salvas no projeto. A ROM gerada com vozes japonesas terá 4 MB.</p>
+ <div class="card-body"><p class="help">Selecione a ROM japonesa original uma vez. A biblioteca fica nesta sessão. Só as seções ativadas são salvas no projeto. A ROM gerada com vozes japonesas terá 4 MB ou, se faltar espaço, 8 MB para uso no Snes9x.</p>
  <div class="file-actions"><label>Fonte japonesa <input type="file" accept=".sfc,.smc" data-import></label>
  <button type="button" data-remove>Limpar biblioteca e desativar vozes</button></div><p role="status" data-status></p>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px">

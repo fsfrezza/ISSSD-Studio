@@ -57,6 +57,16 @@ for(const [n,c] of [[false,false],[true,false],[false,true],[true,true]]){
  }finally{fs.rmSync(file,{force:true});fs.rmdirSync(temp);}
 }
 const pack=project.changes.japaneseAudio;
+// No free expansion banks, even though a large interior range looks blank.
+const full=new Uint8Array(0x400000);
+full.set(original);
+full.fill(255,0x280100,0x287fff);
+const extended=installJapan(full,pack);
+assert.equal(extended.length,0x800000);
+assert.equal(extended[0x407fd7],13);
+assert.deepEqual(extended.subarray(0x400000,0x600000),extended.subarray(0,0x200000));
+assert.deepEqual(extended.subarray(0x200000,0x400000),full.subarray(0x200000));
+assert.ok(extended[0x3fe3]>=0x50&&extended[0x3fe3]<0x70);
 get('slot').value='1';
 get('call').value='312';
 get('assign').onclick();

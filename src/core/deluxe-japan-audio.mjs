@@ -68,7 +68,7 @@ const topics=[62,83,86,89,95,97,113,114,559,468];
 export const extras=[...new Set([...routes.flatMap(r=>r[1]),...goals.flat(2),...saves,...Object.values(variations).flat(2),...topics,67,248,260,383,448,449,450,451,452])];
 const word=n=>[n&255,(n>>8)&255],long=n=>[...word(n),(n>>16)&255];
 const read=(b,i)=>b[i]|b[i+1]<<8;
-const address=pc=>0x808000|((pc>>15)<<16)|(pc&32767);
+const address=pc=>((pc>=0x400000?0:0x800000)|((pc>>15&127)<<16)|0x8000|(pc&32767));
 const hash=b=>{
  let v=-1;
  for(const x of b){v^=x;for(let i=0;i<8;i++)v=(v>>>1)^((v&1)?0xedb88320:0);}
@@ -238,30 +238,45 @@ export function installJapan(input,pack){
  if(pack===undefined)return input;
  if(!pack||typeof pack.comments!=='boolean'||typeof pack.narration!=='boolean')throw Error('Opções de áudio japonês inválidas.');
  if(!pack.comments&&!pack.narration)return input;
- const out=new Uint8Array(0x400000).fill(255);
- if(input.length>out.length)throw Error('ROM maior que 4 MB.');
+ if(input.length>0x400000)throw Error('ROM maior que 4 MB.');
+ try{return writeJapan(input,pack,false);}
+ catch(error){
+  if(!(error instanceof VoiceCapacityError))throw error;
+  return writeJapan(input,pack,true);
+ }
+}
+class VoiceCapacityError extends Error {}
+function writeJapan(input,pack,extended){
+ const out=new Uint8Array(extended?0x800000:0x400000).fill(255);
  out.set(input);
  function patch(at,expected,next){
   if(expected.some((b,i)=>out[at+i]!==b)||expected.length!==next.length)throw Error('Conflito na rotina de áudio em '+at.toString(16));
   out.set(next,at);
  }
  // Allocate from the end, never crossing a LoROM bank boundary.
- let cursor=out.length;
+ const floor=extended?0x680000:0x200000;
+ let cursor;
  function reserve(size){
-  while(cursor-size>=0x200000){
+  while(cursor-size>=floor){
+   if(!extended&&cursor>0x380000&&cursor<=0x3a0000){cursor=0x380000;continue;}
+   // A run of FF inside previously packed graphics may be real pixels.
+   const start=(cursor-1)&~32767;
+   if(!extended&&cursor===start+32768&&input.subarray(start,cursor).some(b=>b!==255)){
+    cursor=start;continue;
+   }
    if((cursor-1)>>15!==(cursor-size)>>15){cursor=(cursor-1)&~32767;continue;}
    let i=cursor-1;
    while(i>=cursor-size&&out[i]===255)i--;
    if(i<cursor-size){cursor-=size;return cursor;}
    cursor=i;
   }
-  throw Error('Espaço insuficiente para as vozes japonesas.');
+  throw new VoiceCapacityError('Espaço insuficiente para as vozes japonesas.');
  }
  // Mirror the US descriptors in a free, aligned bank. The original
  // pointer operands stay valid for sound effects and other presets.
- let bank=0x3f8000;
- while(bank>=0x200000&&out.subarray(bank,bank+32768).some(b=>b!==255))bank-=32768;
- if(bank<0x200000)throw Error('Sem banco livre para a tabela de vozes.');
+ let bank=extended?0x778000:0x3f8000;
+ while(bank>=floor&&((bank>=0x380000&&bank<0x3a0000)||out.subarray(bank,bank+32768).some(b=>b!==255)))bank-=32768;
+ if(bank<floor)throw new VoiceCapacityError('Sem banco livre para a tabela de vozes.');
  cursor=bank;
  const index=bank+0x1d98,table=bank+0x12a2,codePc=bank+0x2400;
  out.set(input.slice(0x11d98,0x11d98+75*3),index);
@@ -311,6 +326,12 @@ export function installJapan(input,pack){
  patch(0x4016,[0x0b,0xf4,0,0x1d,0x2b,0x64,0x2e,0xe2,0x20,0x2b],[0x22,...long(address(bank+0x5020)),...Array(6).fill(0xea)]);
  installClock(out,bank+0x5100,pack);
  patch(0x3534d,[0x20,0xc0,0xdb,0x20,0xab,0xd7],[0x22,0x80,0xd1,0x86,0xea,0xea]);
- out[0x7fd7]=12;
+ out[0x7fd7]=extended?13:12;
+ // Snes9x JumboLoROM maps banks 00-3F to the second half. Keep reset,
+ // native code and lower-bank aliases intact outside the voice allocation.
+ if(extended){
+  out.copyWithin(0x400000,0,cursor-0x400000);
+  out.copyWithin(0x780000,0x380000,0x400000);
+ }
  return out;
 }

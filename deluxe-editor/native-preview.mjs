@@ -4,7 +4,7 @@ import {buildDeluxeProject} from '../src/core/deluxe-project.mjs';
 export function nativePreviewBytes(rom){
  if(!(rom instanceof Uint8Array))throw Error('ROM compilada inválida.');
  const offset=rom.length%0x8000===512?512:0;
- if(![0x200000,0x400000].includes(rom.length-offset))throw Error('A captura exige uma ROM de 2 ou 4 MB.');
+ if(![0x200000,0x400000,0x800000].includes(rom.length-offset))throw Error('A captura exige uma ROM de 2, 4 ou 8 MB.');
  return rom.subarray(offset);
 }
 export function mountNativePreview({host,canvas,project,file,getProject=()=>project,getFile=()=>file,scene,phase=()=>0,autoRefresh=true}){

@@ -69,10 +69,20 @@ export const COMPACT_RUNTIME_BLOCK_TILES=32,COMPACT_MAP_CHUNK=64,COMPACT_MAP_ROW
 const word=n=>[n&255,n>>>8&255],long=n=>[...word(n),n>>>16&255,0];
 const cpu=pc=>0x800000|((pc>>15)<<16)|0x8000|(pc&32767);
 const pc=a=>(a>>>16&127)*32768+(a&32767);
-export function allocateCompactScene(input,frames,spans,{headerRecords=[],extraRecords=[],runtimeReserve=6144}={}){
+export function allocateCompactScene(input,frames,spans,{headerRecords=[],extraRecords=[],runtimeReserve=6144,retries=[]}={}){
+ const measured=measureCompactScene(frames,{headerRecords,extra:extraRecords,blockTiles:COMPACT_RUNTIME_BLOCK_TILES,mapChunk:COMPACT_MAP_CHUNK,runtimeReserve});
+ for(const retry of retries){
+  if(measured.required<=spans.reduce((n,s)=>n+s.end-s.start,0)){
+   try{return writeCompactScene(input,frames,spans,extraRecords,runtimeReserve,measured);}
+   catch(e){if(!/espaço de ROM|sem espaço alinhado/.test(e.message))throw e;}
+  }
+  spans=retry();
+ }
+ return writeCompactScene(input,frames,spans,extraRecords,runtimeReserve,measured);
+}
+function writeCompactScene(input,frames,spans,extraRecords,runtimeReserve,{graph,required}){
  const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
  const free=spans.map(s=>({...s})),capacity=free.reduce((n,s)=>n+s.end-s.start,0);
- const {graph,required}=measureCompactScene(frames,{headerRecords,extra:extraRecords,blockTiles:COMPACT_RUNTIME_BLOCK_TILES,mapChunk:COMPACT_MAP_CHUNK,runtimeReserve});
  if(required>capacity)throw Error('Atlas: espaço de ROM insuficiente ('+required+' / '+capacity+' bytes).');
  function alloc(bytes,alignment=2){
   const size=(bytes.length+1)&~1;let selected,at;

@@ -201,8 +201,10 @@ export async function buildDeluxeProject(file,project,options){
     // For the supported 2 MB power-of-two ROM the checksum quartet contributes
     // 0x1FE to the final sum. Keep the original checksum on an untouched export.
     out.set([0xff,0xff,0,0],0x7fdc);
+    if(out.length===0x800000)out.copyWithin(0x407fdc,0x7fdc,0x7fe0);
     const sum=out.reduce((sum,b)=>(sum+b)&0xffff,0),complement=sum^0xffff;
     out.set([complement&255,complement>>>8,sum&255,sum>>>8],0x7fdc);
+    if(out.length===0x800000)out.copyWithin(0x407fdc,0x7fdc,0x7fe0);
   }
   const output=new Uint8Array(header.length+out.length);
   output.set(header);output.set(out,header.length);

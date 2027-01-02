@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const runner=fileURLToPath(new URL('./diagnostics/native_preview.py',import.meta.url));
 const scenes=new Set(['password','defeat','victory','menu','bracket','group','main-menu','open-game','participants','teams','handicap','stadium','prematch','announcement','scenarios','penalty-match','training-menu','training-options','training-start','options']);
-export const NATIVE_PREVIEW_BYTES=0x400000;
+export const NATIVE_PREVIEW_BYTES=0x800000;
 export function previewRequest(url){
  const scene=url.searchParams.get('scene'),phase=url.searchParams.get('phase')??'0';
  if(!scenes.has(scene)||! /^[0-3]$/.test(phase))throw Error('Tela ou fase inválida.');
@@ -27,7 +27,7 @@ export function createNativePreviewHandler({core=process.env.ISSSD_SNES_CORE,pyt
   if(!core||!fs.existsSync(core)){json(res,503,{error:'Configure ISSSD_SNES_CORE com o núcleo Snes9x libretro local.'});return true;}
   if(busy){json(res,409,{error:'Já existe uma captura nativa em andamento.'});return true;}
   let options;
-  try{options=previewRequest(url);if(req.headers['content-type']!=='application/octet-stream'||![NATIVE_PREVIEW_BYTES/2,NATIVE_PREVIEW_BYTES].includes(Number(req.headers['content-length'])))throw Error('Envie somente a ROM compilada de 2 ou 4 MB.');}
+  try{options=previewRequest(url);if(req.headers['content-type']!=='application/octet-stream'||![NATIVE_PREVIEW_BYTES/4,NATIVE_PREVIEW_BYTES/2,NATIVE_PREVIEW_BYTES].includes(Number(req.headers['content-length'])))throw Error('Envie somente a ROM compilada de 2, 4 ou 8 MB.');}
   catch(e){json(res,400,{error:e.message});return true;}
   busy=true;
   let child;

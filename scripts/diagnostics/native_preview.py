@@ -123,10 +123,10 @@ def main():
     p.add_argument('--phase',type=int,choices=range(4),default=0)
     args=p.parse_args()
     rom=sys.stdin.buffer.read()
-    if len(rom) not in (0x200000,0x400000):
-        p.error('Expected 2 or 4 MiB compiled ROM')
-    if args.scene not in MODE_TARGETS and len(rom)!=0x400000:
-        p.error('Competition capture requires 4 MiB')
+    if len(rom) not in (0x200000,0x400000,0x800000):
+        p.error('Expected 2, 4 or 8 MiB compiled ROM')
+    if args.scene not in MODE_TARGETS and len(rom)<0x400000:
+        p.error('Competition capture requires 4 or 8 MiB')
     with contextlib.redirect_stdout(sys.stderr):
         result=preview(args.core,rom,args.scene,args.phase)
     # Native library logging may be buffered on stdout; use a marker for the

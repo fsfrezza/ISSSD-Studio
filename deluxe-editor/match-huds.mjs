@@ -44,7 +44,7 @@ export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{})
   }
   controls.disabled=!v.compact||!v.visible;
   note.textContent=!v.visible?'Os nomes ficam ocultos. O número continua visível.':
-   v.compact&&v.limit>8&&!names.checked?'O exemplo usa nomes longos. Ative o editor interno em Melhorias para gravar mais de 8 caracteres na ROM.':
+   v.compact&&v.limit>8&&!names.checked?'Os nomes longos são preservados mesmo com o teclado da ROM desativado.':
    v.compact&&v.size===12?'Estádio automática usa 8 pixels por letra até 8 caracteres e 5 pixels para nomes maiores.':
    v.compact?'As letras são desenhadas em pixels, em caixa alta.':'A fonte original do jogo exibe até oito caracteres.';
  }

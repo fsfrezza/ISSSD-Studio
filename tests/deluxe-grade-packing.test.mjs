@@ -58,3 +58,31 @@ test('family-local tile ordering preserves the global shared prefix on every pag
  // Every map index still points to a tile in its own complete page.
  for(const f of frames)for(let i=0;i<f.map.length;i+=2)assert.ok(((f.map[i]|f.map[i+1]<<8)&1023)<f.count);
 });
+test('compact atlas retries a 812792-byte scene without overwriting populated ranges',async()=>{
+ const {allocateCompactScene}=await import('../src/core/deluxe-scene-compact-packing.mjs');
+ const input=new Uint8Array(0x400000);
+ input.fill(255,0x310000,0x380000);
+ input.fill(255,0x3a0000,0x3e0000);
+ input.fill(255,0x2f0000,0x2f8000);
+ input.fill(255,0x300000-(768756-23*32768)-0x400,0x300000);
+ input.fill(255,0x380000,0x3a0000);
+ for(const [a,b] of [[0x202600,0x204000],[0x222800,0x224000],[0x238800,0x23a000],
+  [0x2c1800,0x2c4000],[0x2d0000,0x2d2000],[0x300000,0x302000],
+  [0x3e0800,0x3e3400],[0x3f0000,0x3f2000],[0x243c00,0x245000]])input.fill(255,a,b);
+ input[0x2c2000]=71;
+ const spans=gradeFreeSpans(input,0x400,true);
+ assert.ok(spans.every(s=>s.end<=0x380000||s.start>=0x3a0000));
+ const extraRecords=Array.from({length:393},(_,i)=>{const b=new Uint8Array(2048);b.set([i,i>>8]);return b;});
+ extraRecords.push(new Uint8Array(812792-393*2048-6144-512));
+ const limited=gradeFreeSpans(input,0x400);
+ assert.throws(()=>allocateCompactScene(input,[],limited,{extraRecords}),/812792 \/ 768756/);
+ const result=allocateCompactScene(input,[],limited,{extraRecords,retries:[()=>spans]});
+ assert.equal(result.out[0x2c2000],71);
+ assert.equal(result.required,812792);
+ const {snes9xAtlasSpans}=await import('../src/core/deluxe-grade-runtime.mjs');
+ input.fill(0,0x200000,0x2f0000);
+ input[0x380000]=17;
+ const fallback=allocateCompactScene(input,[],limited,{extraRecords,retries:[()=>snes9xAtlasSpans(input)]});
+ assert.equal(fallback.out[0x380000],17);
+ assert.ok(fallback.out.subarray(0x388000,0x3a0000).some(v=>v!==255));
+});
