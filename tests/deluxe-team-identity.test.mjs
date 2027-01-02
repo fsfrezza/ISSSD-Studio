@@ -24,11 +24,14 @@ test('new Deluxe project remains exact; group swaps and names survive generation
  for(let i=0;i<base.length;i++)if(base[i]!==out[i])assert.ok(i>=0xda3f&&i<0xda3f+36||i>=0x3c54f&&i<0x3c55b||i>=0x3fc00&&i<0x3fc60||i>=0x7fdc&&i<0x7fe0,'unexpected write '+i.toString(16));
  delete next.changes.groupLabels;delete next.changes.groups;assert.deepEqual((await buildDeluxeProject(file,next)).rom,file);
 });
-test('existing nine-group project keeps all 1080 player records and prepared title data when groups swap',{skip:!fixture||!saved},async()=>{
+test('saved project with nine normal groups and optional GG keeps all player records and prepared title data when groups swap',{skip:!fixture||!saved},async()=>{
  const file=new Uint8Array(fs.readFileSync(fixture)),base=splitRom(file).rom,p=JSON.parse(fs.readFileSync(saved)),snapshot=structuredClone(p);
  const next=swapDeluxeProjectGroups(base,p,0,8);assert.deepEqual(p,snapshot);
- assert.equal(deluxeGroupView(base,next).length,9);
- assert.deepEqual(next.changes.players,p.changes.players);assert.equal(Object.keys(next.changes.players).length,1080);
+ assert.equal(p.changes.structure.groups.length,9);
+ const groupCount=p.changes.structure.secret?10:9;
+ assert.equal(deluxeGroupView(base,next).length,groupCount);
+ assert.equal(next.changes.structure.teams.length,groupCount*6);
+ assert.deepEqual(next.changes.players,p.changes.players);assert.equal(Object.keys(next.changes.players).length,groupCount*120);
  assert.deepEqual(next.changes.titleScreen,p.changes.titleScreen);assert.deepEqual(next.changes.titleComposer,p.changes.titleComposer);
  const expected=structuredClone(p);expected.changes.structure.groups=next.changes.structure.groups;expected.changes.structure.labels=next.changes.structure.labels;assert.deepEqual(next,expected);
  await buildDeluxeProject(file,JSON.parse(JSON.stringify(next)));
