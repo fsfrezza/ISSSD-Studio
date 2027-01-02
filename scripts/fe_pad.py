@@ -53,7 +53,7 @@ if case=='tracegoals':
     image[0x37f98:0x37f98+len(hook)]=hook
     image[0x36b1e:0x36b21]=bytes.fromhex('2098ff')
     rom=bytes(image)
-if case in ('hudprobe','edit12','load12','game12','optnames'):
+if case in ('hudprobe','edit12','load12','game12','optnames','opt60','reload60','off60'):
     assert not jp
     if os.environ.get('FE_TEST_ROM'):
         rom=Path(os.environ['FE_TEST_ROM']).read_bytes()
@@ -146,10 +146,11 @@ if case in ('nameprobe','reload'):
     old=bytes(save)
 qprev=None
 last_trace=None
-if case in ('edit12','load12','game12','optnames'):
-    assert dll.retro_get_memory_size(0)==16384
-    save=(c.c_ubyte*16384).from_address(dll.retro_get_memory_data(0))
-    if case=='load12':
+if case in ('edit12','load12','game12','optnames','opt60','reload60','off60'):
+    save_size=65536 if case in ('opt60','reload60','off60') else 16384
+    assert dll.retro_get_memory_size(0)==save_size
+    save=(c.c_ubyte*save_size).from_address(dll.retro_get_memory_data(0))
+    if case in ('load12','reload60'):
         save[:]=sys.stdin.buffer.read()
     if case=='game12':
         save[:2]=b'N1'
@@ -157,8 +158,12 @@ if case in ('edit12','load12','game12','optnames'):
     cases['edit12']='hold A '+'A '*12+'S 300'
     cases['optnames']='220 S 60 S 60 S 60 S 75 A 60 A 100 d 20 d 20 d 20 r 20 A 100 d A 30 A '+'A '*12+'B L u '+'X '*1+'A r '+'A '*12+'S 100 A 120 d 30'
     cases['load12']='hold 30'
+    cases['reload60']='hold 30'
+    cases['off60']='hold 163 S 60 S 60 S 60 S 75 A 60 A 100 d 20 d 20 d 20 r 20 A 130'
+    # Visit every team and edit player 1. Then wrap and edit player 20 of team 60.
+    cases['opt60']=cases['optnames'].split(' A A A ')[0]+' A A R '+('r A R '*59)+'B L u X A '+'A '*12+'S 110 A 130 d 40'
     cases['game12']='220 S 60 S 60 S 60 S 75 A 60 A 60 A 60 A 60 A 60 A 60 A 60 A 60 A 60 S 75 A 100 S 80 S 90 S 90 S 150 120 A 60 A 60 A 60 S 90 180'
-if case in cases and case not in ('pad','edit12','load12','game12','optnames') and not jp:
+if case in cases and case not in ('pad','edit12','load12','game12','optnames','opt60','reload60','off60') and not jp:
     raise SystemExit('Roteiro exclusivo da vers?o japonesa')
 def face_color(index):
     rgb=(0x9051cd,0x247bec,0xffaf00,0xff5814,0xff246d)[index]
@@ -169,6 +174,40 @@ def check_face(team,index):
     assert v==face_color(index),(team,side,index,v)
     return side
 for token in cases.get(case,' '.join(sys.argv[3:] if case=='hudprobe' else sys.argv[2:])).split():
+    if case=='hudprobe' and token=='cards':
+        # Replay from a real kickoff. Only gamepad inputs vary.
+        import random
+        ids=list(map(int,os.environ['FE_EXTRAS'].split(',')))
+        size=dll.retro_serialize_size()
+        state=c.create_string_buffer(size)
+        assert dll.retro_serialize(state,size)
+        for seed in range(int(sys.argv[-1]),int(sys.argv[-1])+60):
+            assert dll.retro_unserialize(state,size)
+            rng=random.Random(seed)
+            prev=0
+            schedule={0:'dY',50:'lB',130+(seed%30)-15:['Y','lY','uY','dY','rY','luY'][seed//30] if seed<180 else 'Y',204:'dB',277:'rA'}
+            events=[]
+            end=580
+            for t in range(2500):
+                if t>=end:break
+                if not t or t>=change:
+                    keys=rng.choice(['l','l','u','d','r','lu','ld',''])+rng.choice(['Y','Y','A','A','B'])
+                    key=sum(1<<'BYsSudlrAXLR'.index(k) for k in keys)
+                    change=t+rng.randrange(42,106)
+                    release=t+4
+                if os.getenv('FE_TACKLE'):
+                    key=sum(1<<'BYsSudlrAXLR'.index(k) for at,buttons in schedule.items() if at<=t<at+4 for k in buttons)
+                    release=-1
+                if t==release:key=0
+                dll.retro_run()
+                v=ram[0x1d08]
+                if v and v!=prev:
+                    events.append((t,v if v<75 else 'jp'+str(ids[v-75]) if v-75<len(ids) else '?'))
+                    if v in (41,42,43):end=t+205
+                    if v==7:break
+                prev=v
+            if any(v in (40,41,42,35,5) for _,v in events) or seed%5==0:print(seed,events,flush=True)
+        sys.exit()
     if case=='hudprobe' and token=='recordfaces':
         import subprocess
         with subprocess.Popen(['ffmpeg','-loglevel','error','-f','rawvideo','-pix_fmt','rgb565le',
@@ -324,6 +363,26 @@ if case in ('reload','nameprobe'):
     assert names[0]==bytes.fromhex('0303032a19000000')
     assert b''.join(names[1:])==rom[0x387bb:0x38853]
     assert read_names(rom,save,1)[:2]==('ROM',0x38853)
+if case=='off60':
+    assert bytes(ram[0x1538:0x153b])==bytes.fromhex('749b8a'),bytes(ram[0x1538:0x153b]).hex()
+    assert bytes(save[0x8100:0x8100+14400])==rom[0x228000:0x228000+14400]
+    print('Keyboard disabled, SELECT bypassed, native options and 1200 names OK')
+    sys.exit()
+if case in ('opt60','reload60'):
+    import subprocess
+    assert bytes(save[0x8000:0x8002])==b'N1'
+    expected=bytearray(rom[0x228000:0x228000+14400])
+    for team in range(60):
+        expected[team*240+min(team,11)]=rom[rom.index(bytes(range(104,130)),0x249000,0x24c000)+team]
+    expected[-12:]=bytes([expected[59*240+11]])*12
+    actual=bytes(save[0x8100:0x8100+14400])
+    assert actual==expected,[(i,x,y) for i,(x,y) in enumerate(zip(actual,expected)) if x!=y][:15]
+    assert bytes(save[0xc000:0xc000+9600])==b''.join(expected[i:i+8] for i in range(0,14400,12))
+    if case=='opt60':
+        assert bytes(ram[0x1538:0x153b])==bytes.fromhex('749b8a') and ram[0x1574]==2
+        subprocess.run([sys.executable,'-B',__file__,'usa','reload60'],input=bytes(save),check=True)
+    print(case,'60 teams, 1200 names and short copies OK')
+    sys.exit()
 if case=='optnames':
     assert bytes(ram[0x1538:0x153b])==bytes.fromhex('749b8a')
     assert ram[0x1574]==2

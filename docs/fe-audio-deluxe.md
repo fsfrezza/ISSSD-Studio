@@ -53,7 +53,7 @@ A apresentação usa 468 à noite no lugar de 467. Com narrador americano a apre
 
 ## Evidência e limites
 
-A [lista em português](comentarios-japoneses.md) explica os trechos por contexto. As [chamadas japonesas candidatas](fe-chamadas.csv) incluem referências estáticas. Falta confirmar a ocorrência natural de todas as combinações de flags no Deluxe. As 726 verificações de fila no Snes9x injetam estados controlados. A escuta em partida cobriu a saída de bola nas três combinações ativas antes da inclusão do clima. Execute `node scripts/fe-test-audio.mjs` na raiz com FE_ROMS e FE_CORE configurados.
+A [lista em português](comentarios-japoneses.md) explica os trechos por contexto. As [chamadas japonesas candidatas](fe-chamadas.csv) incluem referências estáticas. Falta confirmar a ocorrência natural de todas as combinações de flags no Deluxe. As 774 verificações de fila no Snes9x injetam estados controlados. A escuta em partida cobriu a saída de bola nas três combinações ativas antes da inclusão do clima. Execute `node scripts/fe-test-audio.mjs` na raiz com FE_ROMS e FE_CORE configurados.
 
 ## Partidas no Snes9x
 
@@ -74,3 +74,11 @@ A matriz verificou a saída de bola e a presença ou ausência da apresentação
 |Dois minutos com as duas vozes japonesas|Relógio|449 → 323 → 565 → 556|
 
 Para repetir o ensaio de gol contra, use `rB 60 rA 55 rY 70 A 80 B 80` repetido 45 vezes com a voz americana e comentários. Os mesmos comandos podem resultar em lances diferentes quando se altera a duração das falas. Uma intervenção pode ser interrompida por um lance prioritário. Observar um ID no reprodutor não comprova que o trecho foi ouvido até o fim. Os testes são trechos de partidas, não partidas completas.
+
+## Cartões
+
+Na partida Inglaterra × Brasil com a voz original e comentários japoneses, a sequência de comandos da semente 179 produziu falta (40) no quadro relativo 283 e amarelo (41) no 495. O reprodutor recebeu 540 no quadro 569 e 64 no 623. A contagem começa depois da abertura. O ID 64 descreve a entrada por trás.
+
+O teste de fila com o Snes9x verifica 16 valores do contador de quadros para cada caso. Amarelo sem o bit $0800 em $19D2 recebe 52 e com o bit recebe 540 + 64. Vermelho (42) seleciona 545 ou 103 pelo bit 3 do contador. Esses 48 ensaios verificam a seleção após a chamada do evento, sem provar a ocorrência do cartão no campo.
+
+Para reproduzir o amarelo, defina FE_CARD_SEED=179 e execute `node scripts/fe-match-audio.mjs original` sem FE_TACKLE. Para variar a entrada, use FE_TACKLE=1 e rode com FE_CARD_SEED igual a 0, 60 e 120. Das 180 variações a partir da mesma saída de bola, 23 chegaram à chamada 41. Nenhuma chegou à chamada 42. A contagem descreve estes roteiros, sem estimar a frequência de cartões em partidas comuns.

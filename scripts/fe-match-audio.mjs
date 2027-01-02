@@ -16,7 +16,8 @@ for(const voice of process.argv.length>2?process.argv.slice(2):['original','japa
  assert.ok(make||['original','japan'].includes(voice));
  const p=await createDeluxeProject(usa);
  if(make)p.changes.sounds=make(usa,JSON.parse(fs.readFileSync('deluxe-editor/'+voice+'-samples.json')));
- for(const c of [false,true]){
+ const seed=process.env.FE_CARD_SEED;
+ for(const c of seed===undefined?[false,true]:[true]){
   const active=selectedJapan(jp.clips,voice==='japan',c);
   if(active)p.changes.japaneseAudio=active;
   const {rom}=await buildDeluxeProject(usa,p);
@@ -24,9 +25,14 @@ for(const voice of process.argv.length>2?process.argv.slice(2):['original','japa
   const file=path.join(temp,'game.sfc');
   try{
    fs.writeFileSync(file,rom);
-   const log=execFileSync('python',['-B','scripts/fe_pad.py','usa','hudprobe',...(start+' '+actions).trim().split(/\s+/)],{
-    encoding:'utf8',env:{...process.env,FE_TEST_ROM:file,FE_MATCH_TRACE:'1'}
+   const log=execFileSync('python',['-B','scripts/fe_pad.py','usa','hudprobe',...(start+' '+(seed===undefined?actions:'cards '+seed)).trim().split(/\s+/)],{
+    encoding:'utf8',env:{...process.env,FE_TEST_ROM:file,FE_MATCH_TRACE:'1',FE_EXTRAS:extras.join(',')}
    });
+   if(seed!==undefined){
+    console.log(log);
+    if(voice==='original'&&seed==='179'&&!process.env.FE_TACKLE)assert.match(log,/^179 .*495, 41.*569, 'jp540'.*623, 'jp64'/m);
+    continue;
+   }
    const events=[...log.matchAll(/^(\d+) \w+ \((\d+),/gm)].map(([,frame,id])=>[+frame,+id]);
    const heard=events.map(([,id])=>id>=75?extras[id-75]:null).filter(Boolean);
    console.log(voice,c,events.map(([frame,id])=>frame+'@'+(id>=75?'JP'+extras[id-75]:id)).join(' '));

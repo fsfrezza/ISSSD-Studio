@@ -1,3 +1,4 @@
+import {usesLongNames} from './deluxe-name-runtime.mjs';
 import {makeCode,nameLayout} from './deluxe-name-runtime.mjs';
 import {decodeTallMenuChar as decode} from './plus-player-name.mjs';
 import {PLUS_MAIN_MENU_GLYPHS as font} from './plus-main-menu-renderer.mjs';
@@ -156,7 +157,7 @@ export function applyLowerHud(out,changes){
  const sideY=(left,right)=>e(0xa0,...w(left),0xad,0xe0,0x16,0xf0,3,0xa0,...w(right));
  const queue=()=>jsl(0x808de8),end=()=>jsl(0x808e22);
  if(v.visible){
-  if(changes.internalNames){
+  if(usesLongNames(changes)){
    e(0xad,0xde,0x16,0xc9,nameLayout(changes).count*2,0);br(0xb0,'native');
    e(0x0a,0x85,8,0x0a,0x0a,0x18,0x65,8,0x0a,0x18,0x6d,0xe4,0x16,0x0a,0x85,8,0x0a,0x18,0x65,8,0x85,22);
    // Convert to a low WRAM pointer by staging twelve bytes in the native scratch.

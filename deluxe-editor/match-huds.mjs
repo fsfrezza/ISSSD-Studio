@@ -73,9 +73,6 @@ export function installMatchHuds(getProject,redraw,status,refreshPlayers=()=>{})
    p.changes.internalNames=true;
    p.changes.lowerHud??={compact:true,limit:12,size:12,position:false};
   }else{
-   if(Object.values(p.changes.players??{}).some(item=>item.name?.trim().length>8)){
-    names.checked=true;status('Reduza os nomes com mais de oito letras antes de desativar o editor interno.');return;
-   }
    delete p.changes.internalNames;
   }
   refreshPlayers();

@@ -51,3 +51,9 @@ Em Correções e Melhorias, marque **Exibir carinhas animadas ao lado dos nomes*
 [Vídeo de sete segundos](fe-carinhas.mp4) com nomes de teste e [capturas das cinco condições](fe-carinhas.png). A ROM usa os 12 quadros do editor por condição convertidos para quatro blocos de 2 bpp, com três cores e transparência. A rotina usa o contador 003A, as paletas 4 e 5 do BG3 e os blocos 1A0 a 1A7. Ela reserva espaço livre no fim de um banco após aplicar as demais melhorias. A ausência de espaço interrompe a exportação.
 
 No Snes9x com FE_TEST_ROM, execute o roteiro hudprobe com a sequência de partida de game12 e o token checkfaces. Ele varia os valores dos dois elencos após a saída de bola e compara os pixels das duas animações. Para verificar trocas de jogador, exporte com fonte de 12 px, sombra dinâmica invertida branca e acrescente moods 12 checkplayers checkfaces após a sequência. O teste verifica o jogador em 16E4 durante uma troca e exige que o índice em 16DA ou 16DC seja atualizado no quadro seguinte. O token recordfaces grava uma demonstração sem áudio via FFmpeg.
+
+## Teclado opcional e elencos expandidos
+
+Desmarcar a melhoria remove o caminho de edição em Opções e o atalho SELECT. Se houver nomes com mais de oito caracteres, a exportação conserva as tabelas longas e a SRAM para exibição. O save já inicializado continua tendo prioridade. Sem nomes longos nem teclado o módulo não é instalado.
+
+Com 60 equipes, a SRAM de 64 KiB usa o banco $71 para os nomes. O teste `node scripts/fe-test-names60.mjs` lê a estrutura e os 1.200 jogadores de Deluxe.issdproj, ativa a opção em uma cópia, edita o primeiro jogador de cada equipe e o último da seleção 60, confere os registros longos e curtos e reabre o save em outro processo. Depois desativa a opção e verifica o acesso às configurações nativas. O teste não modifica o projeto salvo.

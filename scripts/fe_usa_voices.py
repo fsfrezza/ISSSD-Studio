@@ -53,6 +53,11 @@ def exercise(dll,c,rom):
     for weather,lines in enumerate((([540,97],[86]),([559,49],[559,556]),([86],[62]))):
         for frame,line in enumerate(lines):
             assert run(39,weather=weather,frame=frame)==[467,469,570]+line
+    # Card responses depend on the tackle flag (yellow) or the frame (red).
+    for f in range(16):
+        assert run(41,keeper=0,frame=f)==[52]
+        assert run(41,keeper=0x800,frame=f)==[540,64]
+        assert run(42,frame=f)==([545] if f<8 else [103])
     for i in range(8):
         for f in range(4):
             for a in range(4):

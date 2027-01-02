@@ -47,8 +47,12 @@ function assets(){
  for(let i=1;i<map.length;i+=2)map[i]++;
  return {tiles,map};
 }
+// Existing long names need the display tables independently of the keyboard.
+export function usesLongNames(changes){
+ return !!changes.internalNames||Object.values(changes.players??{}).some(p=>typeof p?.name==='string'&&p.name.trim().length>8);
+}
 export function applyNameRuntime(out,changes){
- if(!changes.internalNames)return false;
+ if(!usesLongNames(changes))return false;
  const {count,bank,shadow}=nameLayout(changes),expanded=count===60;
  const pc=expanded?0x249000:0x17c000,origin=expanded?0xc99000:0xafc000;
  // Expanded name data sits between field flags and palettes.
@@ -83,7 +87,8 @@ export function applyNameRuntime(out,changes){
  e(0x8b,0xa2,...w(seedPC|0x8000),0xa0,0x00,0x01,0xa9,...w(seedBytes-1),0x54,bank,0x80+(seedPC>>15),0xab);
  e(0xa9,0x4e,0x31,0x8f,0,0,bank);
  L('ready');e(0x64,14);call('wait');call('wait');e(0xad,0x18,0x42,0x89,0,0x20);
- branch(0xd0,'menu');go('exit');
+ if(changes.internalNames)branch(0xd0,'menu');
+ go('exit');
  L('menu');e(0x64,14);go('init');
  // Entry from the native Options task. Preserve its direct page and stack.
  const entry=origin+bytes.length;
@@ -180,8 +185,8 @@ export function applyNameRuntime(out,changes){
  }
  L('pointers');
  const data=finish();
- if(![0x22,0x44,0xa7,0x85].every((b,i)=>out[0x51b28+i]===b))throw Error('Entrada de Opções ocupada.');
- out.set([0x5c,...long(entry)],0x51b28);
+ if(changes.internalNames&&![0x22,0x44,0xa7,0x85].every((b,i)=>out[0x51b28+i]===b))throw Error('Entrada de Opções ocupada.');
+ if(changes.internalNames)out.set([0x5c,...long(entry)],0x51b28);
 
  if(pc+data.length+count*2>(expanded?0x24c000:0x17e400)||out.subarray(pc,pc+data.length+count*2).some(b=>b!==255))throw Error('Área de nomes ocupada por outro módulo.');
  if(![0xda,0x48,0xbb,0xbf,expanded?0:0x38].every((v,i)=>out[0x121cc4+i]===v))throw Error('Leitor de nomes ocupado.');

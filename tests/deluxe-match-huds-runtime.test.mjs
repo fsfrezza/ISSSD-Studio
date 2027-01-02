@@ -37,6 +37,11 @@ test('HUDs altera somente as opções da partida e restaura sem perder o placar'
   node('internalNames').checked=true;listeners.internalNameschange();
   node('[data-reset]').onclick();
   assert.deepEqual(project.changes,{internalNames:true,screenDesigns:{scoreboard:{layout:'original'}}});
+  project.changes.players={'0:0':{name:'ALBUQUERQUES'}};
+  node('internalNames').checked=false;listeners.internalNameschange();
+  assert.equal(node('internalNames').checked,false);
+  assert.equal(project.changes.internalNames,undefined);
+  assert.equal(project.changes.players['0:0'].name,'ALBUQUERQUES');
  }finally{[globalThis.document,globalThis.Image]=previous;}
 });
 const fixture=process.env.ISSSD_DELUXE_ROM;
@@ -66,13 +71,16 @@ test('12 letras via projeto: registros separados, limites e proteção das área
  const source=new Uint8Array(fs.readFileSync(fixture));
  const project=await createDeluxeProject(source);
  project.changes.players={'0:0':{name:'ALBUQUERQUES'},'35:19':{name:'ROBERTO LIMA'}};
- await assert.rejects(()=>buildDeluxeProject(source,project),/oito/);
+ const off=(await buildDeluxeProject(source,JSON.parse(JSON.stringify(project)))).rom;
+ assert.deepEqual(off.slice(0x51b28,0x51b2c),source.slice(0x51b28,0x51b2c));
+ assert.equal(off[0x29a44],0x22);
  project.changes.internalNames=true;
  project.changes.lowerHud={compact:true};
  const {rom}=await buildDeluxeProject(source,JSON.parse(JSON.stringify(project)));
  const {encodeTallMenuChar}=await import('../src/core/plus-player-name.mjs');
  for(const [i,name] of [[0,'ALBUQUERQUES'],[719,'ROBERTO LIMA']]){
   const at=0x184400+i*12;
+  assert.deepEqual(off.slice(at,at+12),rom.slice(at,at+12));
   assert.deepEqual([...rom.slice(at,at+12)],Array.from(name,encodeTallMenuChar));
   assert.deepEqual([...rom.slice(0x3818e+i*8,0x38196+i*8)],Array.from(name.slice(0,8),encodeTallMenuChar));
  }

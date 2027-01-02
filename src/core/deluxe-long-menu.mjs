@@ -1,3 +1,4 @@
+import {usesLongNames} from './deluxe-name-runtime.mjs';
 import {makeCode,nameLayout} from './deluxe-name-runtime.mjs';
 import {wideGlyph} from './deluxe-lower-hud.mjs';
 import {decodeTallMenuChar} from './plus-player-name.mjs';
@@ -6,15 +7,23 @@ const w=n=>[n&255,n>>8&255],l=n=>[...w(n),n>>16&255];
 // Preserve the two rows of eight map cells. Eight single-height tiles
 // replace the lower row only when a record has an occupied ninth..twelfth byte.
 export function applyLongMenu(out,changes){
- if(!changes.internalNames)return;
+ if(!usesLongNames(changes))return;
  const {bank,count}=nameLayout(changes);
+ // The competition draw occupies $85:FC60 in expanded projects.
+ let stub=0x2fc60;
+ if(out.subarray(stub,stub+4).some(b=>b!==255)){
+  const free=out.subarray(0x2fc60,0x30000);
+  const offset=free.findIndex((v,i)=>v===255&&i+32<=free.length&&free.subarray(i,i+32).every(b=>b===255));
+  if(offset<0)throw Error('Sem espaço no banco de menus.');
+  stub+=offset+12;
+ }
  const start=0x186600,base=0xb0e600;
  const {emit:e,label:L,ref:r,finish}=makeCode(base);
  const br=(op,s)=>r(op,s,1),jsl=n=>e(0x22,...l(n));
  const scratch=[0,2,4,8,10,12,14,16,18,20,22,24,26,28,30];
  e(0xc0,0x78,0xd4);br(0x90,'native');
  e(0xc0,0xb8,0xd5);br(0x90,'check');
- L('native');e(0xa9,8,0,0x5c,0x60,0xfc,0x85);
+ L('native');e(0xa9,8,0,0x5c,...w(stub),0x85);
  L('check');e(0x8b,0x4b,0xab,0xda,0x5a);
  for(const d of scratch)e(0xa5,d,0x48);
  e(0x98,0xc9,0x18,0xd5);br(0xb0,'right');
@@ -63,9 +72,9 @@ export function applyLongMenu(out,changes){
  L('font');for(let i=0;i<256;i++)e(...wideGlyph(decodeTallMenuChar(i)??' ',{size:8,font:'pixel'}));
  const data=finish();
  if(![0xa9,8,0,0x20,0xac,0x9a].every((b,i)=>out[0x29a44+i]===b)||
-   out.subarray(start,start+data.length).some(b=>b!==255)||out.subarray(0x2fc60,0x2fc64).some(b=>b!==255))
+   out.subarray(start,start+data.length).some(b=>b!==255)||out.subarray(stub,stub+4).some(b=>b!==255))
   throw Error('Espaço incompatível com a lista de nomes longos.');
- out.set([0x20,0xac,0x9a,0x6b],0x2fc60);
+ out.set([0x20,0xac,0x9a,0x6b],stub);
  out.set([0x22,...l(base),0xea,0xea],0x29a44);
  out.set(data,start);
 }

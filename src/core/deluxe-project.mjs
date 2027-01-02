@@ -1,3 +1,4 @@
+import {usesLongNames} from './deluxe-name-runtime.mjs';
 import {applyConditionFaces} from './deluxe-hud-faces.mjs';
 import {competitionIntroMask} from './deluxe-competition-intro.mjs';
 import {applyCompetitionPresentations} from './deluxe-competition-presentation.mjs';
@@ -129,7 +130,7 @@ export async function buildDeluxeProject(file,project,options){
       out.set(encodePlusStrategyText(texts[item.id]).bytes,item.pc);
   }
   applyDeluxeGroups(out,rom,changes.groups);
-  applyDeluxePlayers(out,playerBase,changes.players,changes.internalNames);
+  applyDeluxePlayers(out,playerBase,changes.players,usesLongNames(changes));
   applyDeluxeNativeChanges(out,rom,changes);
   applyDeluxeMenuTexts(out,rom,applyDeluxeScenarios(out,rom,changes),changes);
   applyDeluxeMainMenu(out,rom,changes.mainMenu);
@@ -190,7 +191,7 @@ export async function buildDeluxeProject(file,project,options){
   if(championshipApplied)out=applyChampionshipDiagnostic(out,rom,changes,{megaHooks,battery:true}).rom;
   const competitionPresentationsApplied=applyCompetitionPresentations(out,rom,changes,{championshipApplied,megaCupApplied});
   if(changes.structure?.teams.length!==60)applyNameRuntime(out,changes);
-  else if(changes.internalNames)out[0x7fd8]=6;
+  else if(usesLongNames(changes))out[0x7fd8]=6;
   applyLongMenu(out,changes);
   applyLowerHud(out,changes);
   applyConditionFaces(out,changes);
