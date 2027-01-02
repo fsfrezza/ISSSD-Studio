@@ -61,10 +61,18 @@ test('opening replacement preserves the full GG project and its sixty-team visua
  const p=JSON.parse(fs.readFileSync(process.env.ISSSD_GG_RECOVERED_PROJECT)),before=structuredClone(p),file=new Uint8Array(fs.readFileSync(fixture));
  const header=splitRom(file).header.length,original=(await buildDeluxeProject(file,p)).rom.subarray(header);
  const video=n=>{const f=frame();return {...image(),kind:'video',frames:Array.from({length:n},()=>f)};};
+ // Exercise all three replacements even when the saved project skips some screens.
+ delete p.changes.openingHidden;
  p.changes.openingMedia={konami:video(30),international:video(30),'we-love-soccer':video(24)};
  const edited=(await buildDeluxeProject(file,p)).rom.subarray(header);
  assert.deepEqual(edited.slice(0x17b80,0x17bb3),original.slice(0x17b80,0x17bb3));
- assert.equal(edited[0x17bb4+84*13-1],255);
+ for(let i=0;i<84;i++){
+  const at=0x240c00+i*2,ptr=0x8000+(edited[at]|edited[at+1]<<8);
+  assert.equal(ptr,0x17bb4);
+  assert.equal(edited[ptr+12],255);
+ }
+ assert.deepEqual(edited.slice(0x17f50,0x18000),original.slice(0x17f50,0x18000));
+ if(Object.hasOwn(before.changes,'openingHidden'))p.changes.openingHidden=before.changes.openingHidden;
  if(Object.hasOwn(before.changes,'openingMedia'))p.changes.openingMedia=before.changes.openingMedia;else delete p.changes.openingMedia;assert.deepEqual(p,before);
 });
 test('all imported opening routes restore native PPU tile bases before initializing the title',{skip:!fixture},async()=>{
