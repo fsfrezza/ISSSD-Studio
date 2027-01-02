@@ -1,3 +1,4 @@
+import {compactPresentation} from './deluxe-comment-space.mjs';
 import {makeCode} from './deluxe-name-runtime.mjs';
 
 // IDs in the US voice driver. Preserve crowd and sound effects (71–74).
@@ -243,9 +244,9 @@ export function installJapan(input,pack,romSpace){
  try{return romSpace?romSpace.attempt(()=>build(false)):build(false);}
  catch(error){
   if(!(error instanceof VoiceCapacityError))throw error;
-  if(pack.narration&&input.length===0x400000){
+  if(input.length===0x400000){
    const layout=compactVoices(input,pack);
-   if(layout)return writeJapan(input,pack,false,romSpace,layout);
+   if(layout)return writeJapan(layout.image??input,pack,false,romSpace,layout);
   }
   return romSpace?romSpace.attempt(()=>build(true)):build(true);
  }
@@ -273,7 +274,7 @@ function compactVoices(input,pack){
  const bank=0x398000;
  if(!empty(bank,bank+32768))return null;
  const spans=[];
- // Only slots 1-70 are replaced. Keep every effect, including shared
+ // Only slots 1-70 can be relocated. Keep every effect, including shared
  // descriptors 71-74. A native clip has a word count in units of 3 bytes.
  const native=new Map(),effects=[];
  for(let i=1;i<=74;i++){
@@ -298,6 +299,38 @@ function compactVoices(input,pack){
  const {code}=commentCode(address(bank+0x2400),address(bank+0x12a2),pack);
  for(const [a,b] of [[0,0x12a2],[0x2100,0x2400],[0x2400+code.length,0x5000],[0x5300,0x8000]])
   if(a<b)spans.push({start:bank+a,end:bank+b});
+ if(!pack.narration){
+  const image=new Uint8Array(input);
+  if(!compactPresentation(image,spans))return null;
+  // Only relocate complete BRR streams. Keep the first end block and all
+  // predictor samples, and leave original effect records and durations alone.
+  const unique=new Map(),voices=[],items=[];
+  for(let i=1;i<=70;i++){
+   const ptr=0x11d98+3*i,start=(input[ptr+2]&127)*32768+(read(input,ptr)&32767);
+   let end=start+2;
+   while(end+9<=native.get(start)){
+    end+=9;
+    if(input[end-9]&1)break;
+   }
+   if(end===start+2||!(input[end-9]&1))return null;
+   const bytes=input.subarray(start+2,end),key=bytes.join(',');
+   if(!unique.has(key)){
+    const item={bytes,size:bytes.length+2};
+    unique.set(key,item);items.push(item);
+   }
+   voices.push(unique.get(key));
+  }
+  for(const id of commentIds)items.push({id,size:sampleJapan(pack,id).length});
+  if(!fitComments(spans,items))return null;
+  const locations=new Map();
+  for(const item of items){
+   if(item.bytes){
+    image.set(word(item.bytes.length/3),item.pc);
+    image.set(item.bytes,item.pc+2);
+   }else locations.set(item.id,item.pc);
+  }
+  return {bank,locations,image,voices};
+ }
  const ids=new Set(japanCalls.slice(1).map((id,i)=>pack.choices?.[i+1]??id));
  for(const id of extras)if(pack.comments||timeIds.includes(id))ids.add(id);
  const clips=[...ids].map(id=>({id,size:sampleJapan(pack,id).length}));
@@ -349,6 +382,7 @@ function writeJapan(input,pack,extended,romSpace,layout){
  const index=bank+0x1d98,table=bank+0x12a2,codePc=bank+0x2400;
  out.set(input.slice(0x11d98,0x11d98+75*3),index);
  out.set(input.slice(0x92a2,0x92a2+0xe7),table);
+ layout?.voices?.forEach(({pc},i)=>out.set(long(address(pc)),index+3*(i+1)));
  const data=new Map();
  function install(id,jp){
   if(!data.has(jp)){
@@ -405,4 +439,32 @@ function writeJapan(input,pack,extended,romSpace,layout){
   out.copyWithin(0x780000,0x380000,0x400000);
  }
  return out;
+}
+function fitComments(spans,items){
+ const remaining=items.slice().sort((a,b)=>b.size-a.size);
+ if(remaining.reduce((n,v)=>n+v.size,0)>spans.reduce((n,s)=>n+s.end-s.start,0))return false;
+ // Fill the narrowest holes first. For larger ones use 0/1 subset sum
+ // so a near-fit combination wins over a single large clip plus padding.
+ for(const {start,end} of spans.sort((a,b)=>(a.end-a.start)-(b.end-b.start))){
+  let pc=start;
+  const put=i=>{const [item]=remaining.splice(i,1);item.pc=pc;pc+=item.size;};
+  if(end-start<=8192){
+   for(let i=0;i<remaining.length;){
+    if(remaining[i].size<=end-pc)put(i);else i++;
+   }
+  }else{
+   const limit=end-start,used=new Int16Array(limit+1);
+   used[0]=-1;
+   for(let i=0;i<remaining.length&&!used[limit];i++){
+    const size=remaining[i].size;
+    for(let n=limit;n>=size;n--)if(!used[n]&&used[n-size])used[n]=i+1;
+   }
+   let n=limit;
+   while(!used[n])n--;
+   // Predecessors have lower item indices, so splicing preserves them.
+   while(n){const i=used[n]-1;n-=remaining[i].size;put(i);}
+  }
+  if(!remaining.length)return true;
+ }
+ return false;
 }

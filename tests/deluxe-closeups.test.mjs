@@ -9,6 +9,13 @@ test('Plus cinematic helpers accept all sixty Deluxe identities and preserve cal
  const initial={a:0x1234,x:0x2345,y:0x3456,db:0x7e,dp:0x1500,p:1};const r=executeHook(m,cpu(0x2ca000),initial,new Set([0x8b9098,0x808e37]));
  assert.deepEqual(m.slice(0x7e2d00,0x7e2d20),palette);assert.equal(r.calls.filter(c=>c.target===0x808e37).length,4);
  for(const k of ['a','x','y','db','dp','p'])assert.equal(r.r[k],initial[k]);
+ m.set(closeupHelper(true),cpu(0x2ca000));
+ put(cpu(0x2b8000)+index*2,0x9000);m.set(palette,cpu(0x2b9000));
+ m.fill(0,0x7e2d00,0x7e2d20);
+ const shared=executeHook(m,cpu(0x2ca000),initial,new Set([0x8b9098,0x808e37]));
+ assert.deepEqual(m.slice(0x7e2d00,0x7e2d20),palette);
+ for(const k of ['a','x','y','db','dp','p'])assert.equal(shared.r[k],initial[k]);
+ m.set(closeupHelper(),cpu(0x2ca000));
  m.fill(0,0x7e2d00,0x7e2d20);put(0x7e0da0,120);executeHook(m,cpu(0x2ca000),initial,new Set([0x8b9098,0x808e37]));assert.ok(m.slice(0x7e2d00,0x7e2d20).every(v=>v===0));
 });
 test('close-ups map the GG project by stable Deluxe slot and leave untouched native projects unchanged',{skip:!fixture||!projectPath},()=>{

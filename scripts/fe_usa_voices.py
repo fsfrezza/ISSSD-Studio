@@ -30,6 +30,7 @@ def exercise(dll,c,rom):
     save=(c.c_ubyte*8192).from_address(dll.retro_get_memory_data(0))
     ids=list(map(int,os.environ['FE_EXTRAS'].split(',')))
     records={u16(rom,0x92a2+i)&1023:i for i in range(3,0xe7,3)}
+    narration=os.environ.get('FE_COMMENTS_ONLY')!='1'
     count=0
     def run(event,flags=0,kind=0,frame=0,toggle=0,gate=0,mute=0,lock=0,keeper=0,angle=0,length=0,remaining=0x500,elapsed=0,told=0,busy=0,prev=-1,weather=1):
         nonlocal count
@@ -54,7 +55,7 @@ def exercise(dll,c,rom):
         assert not run(event,length=48)
     for weather,lines in enumerate((([540,97],[86]),([559,49],[559,556]),([86],[62]))):
         for frame,line in enumerate(lines):
-            assert run(39,weather=weather,frame=frame)==[467,469,570]+line
+            assert run(39,weather=weather,frame=frame)==([467,469,570] if narration else [570])+line
     # Card responses depend on the tackle flag (yellow) or the frame (red).
     for f in range(16):
         assert run(41,keeper=0,frame=f)==[52]
@@ -78,8 +79,8 @@ def exercise(dll,c,rom):
             actual=run(70,flags,2 if g==2 else 0,0 if g==6 else 1,prev=int(row['indice'])-1)
             assert actual[2:]==list(map(int,row['ids'].split())),(row,actual)
     for i in range(1,6):
-        assert run(0,elapsed=i<<8)==[447+i]+([323,565,556] if i==2 else [])
+        assert run(0,elapsed=i<<8)==([447+i] if narration else [])+([323,565,556] if i==2 else [])
         assert run(0,elapsed=i<<8,told=0xffff)==[]
-    assert run(0,remaining=0x100)==[383]
+    assert run(0,remaining=0x100)==([383] if narration else [])
     assert run(0,remaining=0x100,busy=1)==[]
     print(count,'US event tests passed')
