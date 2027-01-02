@@ -33,7 +33,7 @@ export function encodeFormationTiles(photo){
 
 function originalFormationTiles(base){const data=new Uint8Array(PHOTO_BYTES);for(const [source,dest] of [[0x9b9935,0x7400],[0x9b9faf,0x7900],[0x9b9fe3,0x79e0],[0x9ba3d0,0x78e0],[0x9ba078,0x7b00],[0xa18f86,0x7a80]]){const at=pc(source),decoded=konamiLzDecompress(base,at).data;let bytes=decoded;if(base[at+1]&128){bytes=new Uint8Array(decoded.length);for(let g=0;g<decoded.length;g+=16)for(let i=0;i<8;i++){bytes[g+i*2]=decoded[g+i];bytes[g+i*2+1]=decoded[g+8+i];}}data.set(bytes,(dest-PHOTO_VRAM)*2);}return data;}
 
-export function applyDeluxeFormationPhotos(input,base,project,drafts=project.changes.teamPhotoDrafts){
+export function applyDeluxeFormationPhotos(input,base,project,drafts=project.changes.teamPhotoDrafts,romSpace){
  const ids=validateTeamPhotoDrafts(drafts);if(!ids.length)return input;
  const layout=project.changes.selectionLayoutApplied;
  const splitArtwork=usesFlagAboveCrest(layout);
@@ -59,6 +59,8 @@ export function applyDeluxeFormationPhotos(input,base,project,drafts=project.cha
   }
  }
  function alloc(bytes){
+  const shared=romSpace?.take('Formação',bytes.length,2);
+  if(shared!=null){out.set(bytes,shared);return shared;}
   for(const span of spans){
    const at=(span.end-bytes.length)&~1;
    if(at<span.start)continue;

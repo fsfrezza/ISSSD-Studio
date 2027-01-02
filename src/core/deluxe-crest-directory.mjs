@@ -9,12 +9,18 @@ const cpu=pc=>0x800000|((pc>>>15)<<16)|0x8000|(pc&0x7fff);
 const free=(rom,from,n)=>rom.subarray(from,from+n).every(x=>x===0xff);
 // Encode 60 indexed crests (or transparent placeholders) and relocate by bank.
 // Does not alter source ROM or share the formation-photo allocation.
-export function stageDeluxeCrestDirectory(rom,project,{begin=0x380000,end=0x400000}={}){
+export function stageDeluxeCrestDirectory(rom,project,{begin=0x380000,end=0x400000,romSpace}={}){
  if(!(rom instanceof Uint8Array)||rom.length!==0x400000)throw Error('Escudos exigem ROM expandida de 4MB');
  if(begin%BANK||end%BANK||begin<0x200000||end>rom.length||begin>=end)throw Error('Região de escudos inválida');
  const output=rom.slice(),occupied=[],records=[],slots=project.changes.structure?.teams??[];
  if(slots.length>60)throw Error('O projeto excede 60 equipes');
  function allocate(n){
+  const reused=romSpace?.take('Escudos',n)??null;
+  if(reused!==null){
+   if(!free(output,reused,n))throw Error('Espaço da abertura já ocupado.');
+   occupied.push([reused,reused+n]);
+   return reused;
+  }
   for(let bank=begin;bank<end;bank+=BANK){
    for(let at=bank;at+n<=bank+BANK;at+=2){
     if(occupied.some(([s,e])=>at<e&&at+n>s))continue;

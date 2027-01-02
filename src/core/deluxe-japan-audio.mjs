@@ -234,19 +234,20 @@ export function selectedJapan(clips,narration,comments,choices={}){
  }
  return {narration,comments,clips:selected,choices:narration?choices:{}};
 }
-export function installJapan(input,pack){
+export function installJapan(input,pack,romSpace){
  if(pack===undefined)return input;
  if(!pack||typeof pack.comments!=='boolean'||typeof pack.narration!=='boolean')throw Error('Opções de áudio japonês inválidas.');
  if(!pack.comments&&!pack.narration)return input;
  if(input.length>0x400000)throw Error('ROM maior que 4 MB.');
- try{return writeJapan(input,pack,false);}
+ const build=extended=>writeJapan(input,pack,extended,romSpace);
+ try{return romSpace?romSpace.attempt(()=>build(false)):build(false);}
  catch(error){
   if(!(error instanceof VoiceCapacityError))throw error;
   if(pack.narration&&input.length===0x400000){
    const layout=compactVoices(input,pack);
-   if(layout)return writeJapan(input,pack,false,layout);
+   if(layout)return writeJapan(input,pack,false,romSpace,layout);
   }
-  return writeJapan(input,pack,true);
+  return romSpace?romSpace.attempt(()=>build(true)):build(true);
  }
 }
 class VoiceCapacityError extends Error {}
@@ -309,7 +310,7 @@ function compactVoices(input,pack){
  }
  return {bank,locations};
 }
-function writeJapan(input,pack,extended,layout){
+function writeJapan(input,pack,extended,romSpace,layout){
  const out=new Uint8Array(extended?0x800000:0x400000).fill(255);
  out.set(input);
  function patch(at,expected,next){
@@ -320,6 +321,8 @@ function writeJapan(input,pack,extended,layout){
  const floor=extended?0x680000:0x200000;
  let cursor;
  function reserve(size){
+  const shared=romSpace?.take('Áudio',size);
+  if(shared!=null)return shared;
   while(cursor-size>=floor){
    if(!extended&&cursor>0x380000&&cursor<=0x3a0000){cursor=0x380000;continue;}
    // A run of FF inside previously packed graphics may be real pixels.
@@ -396,6 +399,8 @@ function writeJapan(input,pack,extended,layout){
  // Snes9x JumboLoROM maps banks 00-3F to the second half. Keep reset,
  // native code and lower-bank aliases intact outside the voice allocation.
  if(extended){
+  // The upper voice bank and streams are outside the general-purpose pool.
+  if(romSpace)romSpace.voiceReservation=0x780000-cursor;
   out.copyWithin(0x400000,0,cursor-0x400000);
   out.copyWithin(0x780000,0x380000,0x400000);
  }

@@ -14,7 +14,7 @@ const screenTexts=id=>{
  const config=DELUXE_SCREEN_EDITORS.find(s=>s.id===id);
  return (config?.sections??[config?.section]).filter(Boolean).flatMap(section=>DELUXE_MENU_SECTIONS.find(s=>s.id===section).fields.filter(f=>!config.fieldIds||config.fieldIds.includes(f[0])).map(f=>'menuTexts.'+section+'.'+f[0]));
 };
-const opening=id=>['openingMedia.'+id,'openingStart.'+id];
+const opening=id=>['openingMedia.'+id,'openingStart.'+id,'openingHidden.'+id];
 const def=(label,extension,paths,teams=false,flags=[])=>({label,extension:'.issd'+extension,paths,teams,flags});
 export const DELUXE_MODULES=Object.freeze({
  overview:def('Dados da ROM','romdata',['internalTitle']),

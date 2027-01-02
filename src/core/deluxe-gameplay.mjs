@@ -23,7 +23,7 @@ const DOG_REWARDS_HELPER=Uint8Array.of(0xa9,1,0,0x9d,0,0,0xe0,0x54,0xd8,0xd0,6,0
 // position only. All other comparisons retain the native table.
 export const SECRET_COMPARE_HELPER=Uint8Array.of(0xe0,0x48,0x80,0xd0,0x05,0xc9,0,0x40,0xf0,0x05,0xdf,0,0,0x82,0x6b,0x6b);
 export function validateDeluxeGameplay(ids){if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!DELUXE_GAMEPLAY_IDS.includes(id)))throw Error('Melhorias sem patch Deluxe: '+(Array.isArray(ids)?ids.join(', '):'lista inválida'));}
-export function applyDeluxeGameplay(input,base,ids){
+export function applyDeluxeGameplay(input,base,ids,romSpace,meter){
  validateDeluxeGameplay(ids);if(!ids.length)return input;
  const penalty=ids.includes('backpass')?buildExperimentalBackpassPenalty(base):null;
  const out=new Uint8Array(penalty||ids.includes('golden-ball-code')?0x400000:input.length).fill(255);out.set(input);if(ids.includes('golden-ball-code'))out[0x7fd7]=12;
@@ -39,6 +39,7 @@ export function applyDeluxeGameplay(input,base,ids){
   hook(0x22a16,bytes('c670f0034c41e69cb800af54d87ed009a0150022d3d5808000204885a90c008570a06ed1a932d04c00e6c670d00a22d9ee859cc0199cc41920d1e5d0034c'),bytes('9cd416ae8800bd10000aa8b92000a4728572c670f0034c41e6a56d10189849ffff257229c080d00ba902008dac17e6704c41e69d28009cb8009cb6008025'));
   hook(0x22a6e,bytes('20b0e8b00ca900801cf0009cb6004cf7b94c41e6'),bytes('adb600f0034c41e64c8a87a900801cf0004cf7b9'));
  }
+ meter?.record('Saída de bola moderna',out);
  if(ids.includes('match-hour')){
   hook(0x121f1a,[0xa9,0,0],[0x20,0xc0,0xe7]);
   // Native input dispatcher distinguishes Up (6) and Down (7).
@@ -69,8 +70,11 @@ export function applyDeluxeGameplay(input,base,ids){
   hook(0x3449d,[0xbd,0xe9,0xdc],[0x20,0x9e,0xcb]);
   helper(0x34b9e,Uint8Array.from([0xad,0x48,0x16,0xd0,8,0xa5,0x10,0xa5,0x10,0xf0,2,0x3a,0x60,0xbd,0xe9,0xdc,0x60]));
  }
- if(ids.includes(STADIUM_LAYOUT_ID))applyDeluxeStadiumLayout(out,base,ids.includes('match-hour'));
- if(ids.includes('match-hour'))applyDeluxeHourCursor(out,base,ids.includes(STADIUM_LAYOUT_ID));
+ meter?.record('Horário da partida',out);
+ if(ids.includes(STADIUM_LAYOUT_ID))applyDeluxeStadiumLayout(out,base,ids.includes('match-hour'),romSpace);
+ meter?.record('Layout do estádio',out);
+ if(ids.includes('match-hour'))applyDeluxeHourCursor(out,base,ids.includes(STADIUM_LAYOUT_ID),romSpace);
+ meter?.record('Horário da partida',out);
  if(ids.includes('final-attack')){
   hook(0x35bc0,[173, 208, 22, 208, 61, 173, 188, 0, 208, 56, 173, 48, 4, 201, 4, 0, 240, 48, 201, 5, 0, 240, 43, 201, 6, 0, 240, 38, 201, 24, 0, 240, 33, 201, 22, 0, 240, 28, 169, 6, 0, 141, 186, 0, 34, 3, 220, 134, 169, 6, 0, 141, 170, 23, 169, 60, 0, 141, 172, 23, 169, 1, 0, 141, 230, 20, 96],[0x4c,0,0xcc,...Array(64).fill(0xea)]);
   hook(0x3eb4,[0x8d,0x40,0x21],[0x20,0,0xf9]);hook(0x3215,[0x22,0x81,0x92,0xa4],[0x22,0,0xff,0xa4]);
@@ -78,6 +82,7 @@ export function applyDeluxeGameplay(input,base,ids){
   helper(0x7900,Uint8Array.from([141, 64, 33, 201, 0, 240, 14, 201, 6, 240, 10, 201, 7, 240, 9, 201, 8, 240, 5, 128, 7, 100, 110, 96, 133, 110, 100, 108, 96]));
   helper(0x127f00,Uint8Array.from([34, 129, 146, 164, 165, 108, 208, 3, 100, 106, 107, 248, 165, 106, 170, 24, 105, 1, 0, 41, 255, 0, 201, 96, 0, 176, 8, 138, 105, 1, 0, 133, 106, 216, 107, 138, 24, 105, 65, 0, 128, 245]));
  }
+ meter?.record('Último ataque',out);
  if(ids.includes('one-minute')){
   // The goal log formats BCD time through BG3 tiles $B5-$BE. The statistics
   // screen only reloads its tall score digits, so the small clock can inherit
@@ -99,13 +104,20 @@ export function applyDeluxeGameplay(input,base,ids){
   hook(0x121279,[0xb9,0x93,0xe8],[0x20,0x80,0xff]);hook(0x12127d,[0xb9,0x9b,0xe8],[0x20,0x90,0xff]);
   helper(0x127f80,Uint8Array.from([0xad,0x88,0x1f,0xc9,3,0,0xd0,4,0xa9,0,1,0x60,0xb9,0x93,0xe8,0x60,0xad,0x88,0x1f,0xc9,3,0,0xd0,4,0xa9,0x30,0,0x60,0xb9,0x9b,0xe8,0x60]));
  }
+ meter?.record('Partidas de um minuto',out);
  if(ids.includes('penalty-interference')){hook(0x20073,[0xb5,0x22,0x4a],[0x20,0xc0,0xff]);helper(0x27fc0,PENALTY_INPUT_HELPER);}
+ meter?.record('Interferência nos pênaltis',out);
  const golden=ids.includes('golden-ball-code');
  if(ids.includes('controller-one-codes')||ids.includes('dog-skill-code')||ids.includes('secret-team-skill-codes')||golden)applyIndependentSecretCodes({hook,helper},ids);
+ meter?.record('Códigos secretos',out);
  if(golden)applyGoldenBall({base,hook,helper});
+ meter?.record('Bola de ouro',out);
  if(ids.includes('low-goal-kick')){const original=[0xa5,0x76,0xa2,0x0b,0];if(original.some((v,i)=>base[0x2ef47+i]!==v)||base.slice(0x2fec0,0x2feec).some(v=>v!==255))throw Error('Tiro de meta: rotina Deluxe incompatível');write(0x2ef47,Uint8Array.of(0x20,0xc0,0xfe,0xa5,0x76));write(0x2fec0,LOW_GOAL_KICK_HELPER);}
+ meter?.record('Tiro de meta rasteiro',out);
  if(penalty){for(const[at,bytes]of experimentalBackpassHooks().writes)write(at,bytes);write(0x7fd8,Uint8Array.of(3));out[0x7fd7]=12;}
+ meter?.record('Recuo ao goleiro',out);
  const mask=(ids.includes('goalkeeper-corner')?2:0)|(ids.includes('goalkeeper-free-kick')?1:0);
  const corners=mask?applyDeluxeGoalkeeperCorner(out,base,mask):out;
+ meter?.record('Goleiro no ataque',corners);
  return ids.includes('password-save')?applyDeluxePasswordSave(corners,base):corners;
 }

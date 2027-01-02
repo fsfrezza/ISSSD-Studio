@@ -86,29 +86,32 @@ export function renderMatchAnnouncements(values={}){
   throw originalError;
  }
 }
-export function plusMatchAnnouncementsWriter(rom,state,base=rom,selectedAreas=null){
+export function plusMatchAnnouncementsWriter(rom,state,base=rom,selectedAreas=null,romSpace){
  if(selectedAreas&&!selectedAreas.includes('partida'))return rom;
  const values=state?.additionalScreenTextsV1?.values?.['match-announcements'];
  if(!values||!MATCH_ANNOUNCEMENTS.some(([id,en])=>Object.hasOwn(values,id)&&normalizeAnnouncement(values[id])!==en))return rom;
  const rendered=renderMatchAnnouncements(values),writes=[];
- if(rom.length<MATCH_DESCRIPTOR_SLOT+0x800||rom.slice(MATCH_DESCRIPTOR_SLOT,MATCH_DESCRIPTOR_SLOT+0x800).some(v=>v!==255))throw Error('Avisos: reserva de descritores indisponível.');
+ const directory=romSpace?.take('Avisos',0x800,2)??MATCH_DESCRIPTOR_SLOT;
+ const fontAt=romSpace?.take('Avisos',1536,2)??MATCH_FONT_SLOT;
+ const descriptors=rendered.descriptors.map(([at,bytes])=>[at-MATCH_DESCRIPTOR_SLOT+directory,bytes]);
+ if(rom.length<directory+0x800||rom.slice(directory,directory+0x800).some(v=>v!==255))throw Error('Avisos: reserva de descritores indisponível.');
  const originalReader=[0xF4,0,0x8B,0xAB,0xAB,0xA4,0,0xB9,0xD2,0xE7];
  if(originalReader.some((v,i)=>base[0x5B703+i]!==v))throw Error('Avisos: leitor de descritores divergente.');
  // The expanded descriptor bank FC does not mirror low WRAM. The native
  // scorer routine uses absolute RAM operands, so call it with its original DB.
  if([0x22,0x32,0xC9,0x80].some((v,i)=>base[0x5B72D+i]!==v))throw Error('Avisos: rotina do autor do gol divergente.');
- const scorer=MATCH_DESCRIPTOR_SLOT+0x7E0;
+ const scorer=directory+0x7E0;
  writes.push([scorer,Uint8Array.from([0x8B,0xF4,0,0x8B,0xAB,0xAB,0x22,0x32,0xC9,0x80,0xAB,0x6B])],[0x5B72D,Uint8Array.from([0x22,...long(cpu(scorer))])]);
- const table=new Uint8Array(36);rendered.descriptors.forEach(([pc],i)=>table.set(word(cpu(pc)&65535),i*2));const last=rendered.descriptors.at(-1);table.set(word(cpu(last[0]+last[1].length-2)&65535),34);
- writes.push([MATCH_DESCRIPTOR_SLOT,table],[0x5B703,Uint8Array.from([0xF4,0,cpu(MATCH_DESCRIPTOR_SLOT)>>16,0xAB,0xAB,0xA4,0,0xB9,...word(cpu(MATCH_DESCRIPTOR_SLOT)&65535)])]);
+ const table=new Uint8Array(36);descriptors.forEach(([pc],i)=>table.set(word(cpu(pc)&65535),i*2));const last=descriptors.at(-1);table.set(word(cpu(last[0]+last[1].length-2)&65535),34);
+ writes.push([directory,table],[0x5B703,Uint8Array.from([0xF4,0,cpu(directory)>>16,0xAB,0xAB,0xA4,0,0xB9,...word(cpu(directory)&65535)])]);
  for(let i=0;i<MATCH_ANNOUNCEMENTS.length;i++){const ptr=MATCH_ANNOUNCEMENTS[i][3],table=0x5E7D2+i*2;if((base[table]|base[table+1]<<8)!==ptr)throw Error('Avisos: tabela de descritores divergente.');}
- for(let i=0;i<maps.length;i++){const m=maps[i],d=konamiLzDecompress(base,m.pc);if(d.compressedSize!==m.size||d.data.length!==m.len)throw Error('Avisos: mapas divergem da ROM Plus verificada.');const pointer=0x12038+i*6,expected=cpu(m.pc)^0x400000;if(long(expected).some((v,j)=>base[pointer+j]!==v))throw Error('Avisos: carregador de mapas divergente.');const target=MATCH_MAP_SLOT+mapOffset(i);if(base.slice(target,target+mapCaps[i]).some(v=>v!==255)||rom.slice(target,target+mapCaps[i]).some(v=>v!==255))throw Error('Avisos: reserva de mapas indisponível.');writes.push([target,rendered.packed[i]],[pointer,Uint8Array.from(long(cpu(target)^0x400000))]);}
+ for(let i=0;i<maps.length;i++){const m=maps[i],d=konamiLzDecompress(base,m.pc);if(d.compressedSize!==m.size||d.data.length!==m.len)throw Error('Avisos: mapas divergem da ROM Plus verificada.');const pointer=0x12038+i*6,expected=cpu(m.pc)^0x400000;if(long(expected).some((v,j)=>base[pointer+j]!==v))throw Error('Avisos: carregador de mapas divergente.');const target=romSpace?.take('Avisos',mapCaps[i])??(MATCH_MAP_SLOT+mapOffset(i));if(rom.slice(target,target+mapCaps[i]).some(v=>v!==255))throw Error('Avisos: reserva de mapas indisponível.');writes.push([target,rendered.packed[i]],[pointer,Uint8Array.from(long(cpu(target)^0x400000))]);}
  for(let i=0;i<4;i++){
   const pc=[0x1271F3,0x127200,0x12720D,0x12721A][i],source=0x99FA63+i*256,expected=[128,0,1,24,...word(0x5D00+i*128),...long(source),...word(i===3?192:256),0,0];
   if(expected.some((v,j)=>base[pc+j]!==v))throw Error('Avisos: DMA nativo divergente.');
-  writes.push([pc,Uint8Array.from([128,0,1,24,...word(0x5C80+i*192),...long(cpu(MATCH_FONT_SLOT+i*384)),...word(i===3?288:384),0,0])]);
+  writes.push([pc,Uint8Array.from([128,0,1,24,...word(0x5C80+i*192),...long(cpu(fontAt+i*384)),...word(i===3?288:384),0,0])]);
  }
- if(rom.length<MATCH_FONT_SLOT+1536||rom.slice(MATCH_FONT_SLOT,MATCH_FONT_SLOT+1536).some(v=>v!==255))throw Error('Avisos: reserva do alfabeto indisponível.');
- writes.push([MATCH_FONT_SLOT,rendered.font],[0xCF5C3,rendered.goalFont],...rendered.descriptors);
+ if(rom.length<fontAt+1536||rom.slice(fontAt,fontAt+1536).some(v=>v!==255))throw Error('Avisos: reserva do alfabeto indisponível.');
+ writes.push([fontAt,rendered.font],[0xCF5C3,rendered.goalFont],...descriptors);
  for(const [pc,data]of writes)rom.set(data,pc);return rom;
 }

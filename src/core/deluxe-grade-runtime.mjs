@@ -193,11 +193,13 @@ export function snes9xAtlasSpans(input){
  }
  return spans;
 }
-export function allocateScene(input,frames,chunk,{extra=[]}={}){
+export function allocateScene(input,frames,chunk,{extra=[],romSpace}={}){
  const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
- const free=gradeFreeSpans(out),capacity=free.reduce((n,f)=>n+f.end-f.start,0);
+ const free=gradeFreeSpans(out),capacity=free.reduce((n,f)=>n+f.end-f.start,romSpace?.free??0);
  function alloc(bytes){
   const size=(bytes.length+1)&~1;
+  const shared=romSpace?.take('Telas e menus',size,2);
+  if(shared!=null){out.set(bytes,shared);return cpu(shared);}
   // Best fit avoids wasting the few large spans on small palette/tile data.
   let f=null;for(const span of free)if(span.end-span.start>=size&&(!f||span.end-span.start<f.end-f.start))f=span;
   if(!f)throw Error('Grade: espaço de ROM insuficiente para a composição completa.');
@@ -237,7 +239,7 @@ export function allocateScene(input,frames,chunk,{extra=[]}={}){
  out.set(table,pc(tableAt));
  return {out,alloc:allocRuntime,tableAt,capacity,required,extraAddresses:extraRecords.map(r=>r.address)};
 }
-export async function applyDeluxeGradeScene(input,base,playerBase,project,options,gradeActive=true){
+async function prepareSceneGraphics(base,playerBase,project,options,gradeActive){
  const menus=activeMenuScenes(project.changes),stadium=stadiumSceneActive(project.changes),preMatch=preMatchSceneActive(project.changes),announcement=announcementSceneActive(project.changes),handicap=handicapSceneActive(project.changes),raw=gradeActive?gradeFrames(base,playerBase,project,options):[];
  const gradeCount=raw.length,introMask=competitionIntroMask(project.changes);if(introMask){competitionIntroFrames(project,options).forEach((f,i)=>{raw[i]=f;});menus.push(COMPETITION_INTRO_SCENE);}
  const menu=await menuFrames(project,options,base);menu.forEach((f,i)=>{raw[i]=f;});
@@ -270,10 +272,28 @@ export async function applyDeluxeGradeScene(input,base,playerBase,project,option
   for(const b of hc.faces.phases)for(let i=0;i<6;i++){const h=new Uint8Array(12*32+32);h.set(b.slice(i*12*32,(i+1)*12*32));hcFaceHeaders.push(h);}
   const marker=new Uint8Array(2*32);marker.set(hc.faces.markers);hcFaceHeaders.push(marker);
  }
+ return {menus,stadium,preMatch,announcement,handicap,raw,gradeCount,introMask,prepared,frames,headers,ann,annHeaders,annMaps,hc,hcHeaders,hcMaps,hcFaceHeaders};
+}
+export async function applyDeluxeGradeScene(input,base,playerBase,project,options,gradeActive=true){
+ // Only the live meter keeps the last rasterization. Always repack it against
+ // the current ROM ranges, even when the visible graphics did not change.
+ const cache=options?.spaceGraphics;
+ let key;
+ if(cache){
+  const {openingMedia,openingStart,openingHidden,internalTitle,titleScreen,titleComposer,
+   titlePresentation,japaneseAudio,sounds,shirtNumberColors,...visualInputs}=project.changes;
+  key=JSON.stringify([gradeActive,visualInputs]);
+ }
+ const graphics=cache&&cache.key===key?cache.value:
+  await prepareSceneGraphics(base,playerBase,project,options,gradeActive);
+ if(cache){cache.key=key;cache.value=graphics;}
+ const {menus,stadium,preMatch,announcement,handicap,raw,gradeCount,introMask,prepared,frames,headers,ann,annHeaders,annMaps,hc,hcHeaders,hcMaps,hcFaceHeaders}=graphics;
  let state,chunk,compact=false;
- for(const n of announcement||handicap||menus.some(m=>m.id==='options'||m.id==='rules')?[]:[8,4,2,1]){try{state=allocateScene(input,frames,n,{extra:headers.flat()});chunk=n;break;}catch(e){if(!/espaço de ROM/.test(e.message))throw e;}}
+ const romSpace=options?.romSpace;
+ const pack=n=>allocateScene(input,frames,n,{extra:headers.flat(),romSpace});
+ for(const n of announcement||handicap||menus.some(m=>m.id==='options'||m.id==='rules')?[]:[8,4,2,1]){try{state=romSpace?romSpace.attempt(()=>pack(n)):pack(n);chunk=n;break;}catch(e){if(!/espaço de ROM/.test(e.message))throw e;}}
  if(!state){const packing={headerRecords:[...headers.flat(),...annHeaders,...hcHeaders,...hcFaceHeaders],extraRecords:[...annMaps,...hcMaps],runtimeReserve:(handicap?21504:announcement?14336:6144)+(menus.some(m=>['options','rules','scenarios'].includes(m.id))?2048:0)};
-  state=allocateCompactScene(input,frames,gradeFreeSpans(input),{...packing,retries:[
+  state=allocateCompactScene(input,frames,gradeFreeSpans(input),{...packing,romSpace,retries:[
    ()=>gradeFreeSpans(input,0x400),()=>gradeFreeSpans(input,0x400,true),
    ()=>snes9xAtlasSpans(input)
   ]});

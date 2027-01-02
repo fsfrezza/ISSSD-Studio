@@ -1,3 +1,5 @@
+import {RomSpace} from './deluxe-rom-space.mjs';
+import {reclaimOpeningSpace} from './deluxe-opening-space.mjs';
 import {konamiLzCompress,konamiLzDecompress} from './konami-lz.mjs';
 import {decodePlusMainMenuTile} from './plus-main-menu-renderer.mjs';
 export const OPENING_SCREENS=[{id:'konami',title:'Tela 1 · Konami'},{id:'international',title:'Tela 2 · International'},{id:'we-love-soccer',title:'Tela 3 · We Love Soccer'}];
@@ -33,14 +35,52 @@ export function validateOpeningMedia(values){if(values===undefined)return null;i
 export function validateOpeningProjectMedia(values){const model=validateOpeningMedia(values);if(!model)return model;for(const [id,v]of Object.entries(model)){if(v.sourceFrames===undefined&&v.placement===undefined&&v.rawSources===undefined)continue;validateOpeningPlacement(v.placement);if(v.rawSources!==undefined){if(!Array.isArray(v.rawSources)||v.rawSources.length!==v.frames.length||v.rawSources.some(s=>!s||!Number.isInteger(s.width)||!Number.isInteger(s.height)||s.width<1||s.height<1||s.width>1024||s.height>896||typeof s.rgba!=='string'||s.rgba.length!==4*Math.ceil(s.width*s.height*4/3)||atob(s.rgba).length!==s.width*s.height*4))throw Error('Abertura: quadros de origem inválidos.');}else{if(!Array.isArray(v.sourceFrames)||v.sourceFrames.length!==v.frames.length)throw Error('Abertura: quadros de origem inválidos.');validateOpeningMedia({[id]:{...v,frames:v.sourceFrames}});}}return model;}
 export function validateOpeningStart(values){if(values===undefined)return {};if(!values||typeof values!=='object'||Array.isArray(values)||Object.entries(values).some(([id,value])=>!OPENING_SCREENS.some(s=>s.id===id)||!['next','title'].includes(value)))throw Error('Ação do Start inválida');return values;}
 export function openingStartDefault(id,media){return id==='konami'&&media?'next':'title';}
-export function applyDeluxeOpeningMedia(input,base,values,startValues){const model=validateOpeningProjectMedia(values)??{},start=validateOpeningStart(startValues);if(!Object.keys(model).length&&!Object.keys(start).length)return input;const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
+export function prepareOpeningSpace(input,base,hidden={},releases){
+ if(!hidden||typeof hidden!=='object'||Array.isArray(hidden)||Object.entries(hidden).some(([id,v])=>v!==true||!OPENING_SCREENS.some(s=>s.id===id)))throw Error('Tela de abertura inibida inválida.');
+ return new RomSpace(reclaimOpeningSpace(input,base,hidden,releases));
+}
+export function applyDeluxeOpeningMedia(input,base,values,startValues,hidden={},space){
+ const model={...validateOpeningProjectMedia(values)},start={...validateOpeningStart(startValues)};
+ if(Object.keys(hidden).length){
+  input=new Uint8Array(input);
+  if(!(space instanceof RomSpace)){
+   const pool=prepareOpeningSpace(input,base,hidden);
+   if(space)Object.assign(space,pool.summary());
+   space=pool;
+  }
+  // Reuse the native exits. State 4 already displays We Love Soccer. State 16 starts the stadium sequence.
+  const skip=(id,at,expected,bytes)=>{
+   if(!hidden[id])return;
+   if(expected.some((v,i)=>base[at+i]!==v||input[at+i]!==v))throw Error('Rotina de abertura incompatível: '+id);
+   input.set(bytes,at);
+   delete model[id];
+   delete start[id];
+  };
+  skip('konami',0x480,[0xa6,0x34,0xd0],[0x4c,0xa0,0x84]);
+  const third='we-love-soccer';
+  if(hidden.international){
+   if(hidden[third]||model[third]){
+    skip('international',0x1e11e,[0x22,5,0x83,0x80,0x22,0x33,0x9f],hidden[third]?[0x4c,0xc1,0xea]:[0xa9,16,0,0x8d,0xa0,0x19,0x6b]);
+   }else{
+    // Finish shared VRAM loading under blank, then enter the TV static transition.
+    skip('international',0x1e173,[0xa9,0x50,0xff,0x8d,0xa0,0x13,0xa9,0xb0,0,0x8d,0xb0],[0x64,0x3e,0xa9,3,0,0x8d,0xa0,0x19,0x4c,0x6b,0xe2]);
+    skip('international',0x1e290,[0x77,1],[0x22,1]);
+   }
+  }
+  skip(third,0x1e26b,[0xa9,16,0],[0x4c,0xc1,0xea]);
+  if(hidden[third])delete start.international;
+ }
+ if(!Object.keys(model).length&&!Object.keys(start).length)return input;const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
  // Native descriptors must stay in bank $82, after the goalkeeper corner helpers ($17B80–$17BB2).
  let dataNext=0x250000,scriptNext=0x17bb4,codeNext=0x240000;
  const scriptEnd=out[0x17fb0]!==255?0x17fb0:out[0x17fe0]!==255?0x17fe0:0x18000;
  const occupiedBanks=new Set();for(let at=0x250000;at<0x3f8000;at+=0x8000)if(out.subarray(at,at+0x8000).some(v=>v!==255))occupiedBanks.add(at);
  const reserve=(at,data)=>{if(at+data.length>out.length||out.slice(at,at+data.length).some(v=>v!==255))throw Error('Abertura: reserva ocupada ou sem espaço.');out.set(data,at);};
  const allocate=b=>{const at=codeNext;codeNext=(at+b.length+1)&~1;if(codeNext>0x240800)throw Error('Código de abertura excede reserva');reserve(at,b);return at;};
- const block=bytes=>{if((dataNext&32767)+bytes.length>32768)dataNext=(dataNext+32767)&~32767;while(occupiedBanks.has(dataNext&~32767))dataNext=(dataNext&~32767)+32768;const at=dataNext;dataNext+=bytes.length;if(dataNext>0x3f8000)throw Error('Vídeos excedem o espaço da ROM. Reduza duração ou complexidade.');reserve(at,bytes);return [...word(cpu(at)),(cpu(at)>>16)&127];};
+ const block=bytes=>{
+  const reclaimed=space?.take('Abertura',bytes.length)??null;
+  if(reclaimed!==null){reserve(reclaimed,bytes);return long(cpu(reclaimed));}
+  if((dataNext&32767)+bytes.length>32768)dataNext=(dataNext+32767)&~32767;while(occupiedBanks.has(dataNext&~32767))dataNext=(dataNext&~32767)+32768;const at=dataNext;dataNext+=bytes.length;if(dataNext>0x3f8000)throw Error('Vídeos excedem o espaço da ROM. Reduza duração ou complexidade.');reserve(at,bytes);return [...word(cpu(at)),(cpu(at)>>16)&127];};
  const descriptorPointers=[],palettes=[],configs=[];let total=0;
  for(const [slot,screen]of OPENING_SCREENS.entries()){const value=model[screen.id];if(!value){configs.push(...new Array(16).fill(0));continue;}const first=total;for(const f of value.frames){const desc=[0,0,0,0,...block(Uint8Array.from(f.tiles)),0,0x78,...block(Uint8Array.from(f.map)),255];if(scriptNext+desc.length>scriptEnd)throw Error('Descritores de vídeo excedem reserva');reserve(scriptNext,Uint8Array.from(desc));descriptorPointers.push(cpu(scriptNext)&65535);scriptNext+=desc.length;palettes.push(...f.palette.flatMap(word));total++;}const fi=value.fadeInFrames,fo=value.fadeOutFrames,hold=value.kind==='video'?value.frames.length*10:value.holdFrames;configs.push(...[first,value.frames.length,10,hold,fi,fo,fi+hold+fo,slot+1].flatMap(word));}
  reserve(0x240800,Uint8Array.from(configs));reserve(0x240c00,Uint8Array.from(descriptorPointers.flatMap(word)));reserve(0x241000,Uint8Array.from(palettes));
@@ -69,7 +109,7 @@ export function applyDeluxeOpeningMedia(input,base,values,startValues){const mod
  // the native entry of screen 3; reuse its own initialization and cleanup.
  if(start.international==='next'){const c=new Code().put(0xad,0xa0,0x19,0xc9,16,0).branch(0xb0,'native').put(0x22,...long(cpu(restorePpu)),0x9c,0xc0,0x19,0xa9,16,0,0x8d,0xa0,0x19,0xa5,0x28,0x29,0xff,0xef,0x85,0x28,0x5c,...long(0x83e0cd)).label('native').put(0xa9,24,0,0x8d,0xa0,0x19,0x5c,...long(0x83e0cd));const at=0x1e0c7;if(base[at]!==0xa9||base[at+1]!==24||base[at+2]!==0||base[at+3]!==0x8d)throw Error('Rotina Start incompatível');out.set([0x5c,...long(cpu(allocate(c.finish()))),0xea,0xea],at);}
  for(const[at,target,expected]of[[0x3775,bankFix,[0x29,0xbf,0x85,0x0c]],[0x3783,planeFix,[0x29,0x40,0x04,0x05]]]){if(expected.some((v,i)=>base[at+i]!==v))throw Error('Leitor de abertura incompatível');out.set([0x22,...long(cpu(target))],at);}
- let original2;if(model.international)original2=allocate(Uint8Array.from([0x22,...long(0x808305),0x5c,...long(0x83e122)]));
- for(const [slot,screen]of OPENING_SCREENS.entries()){if(!model[screen.id])continue;const wrapper=new Code();wrapper.put(0xa0,...word(slot*16),0xa9,...word(slot+1),0x22,...long(cpu(run)),0xc9,0,0).branch(0xd0,'end').put(0x6b).label('end');if(slot===0){if(start.konami==='title')wrapper.put(0xa5,0x28,0x89,0,0x10).branch(0xf0,'next').put(0x5c,...long(0x8084a8)).label('next');wrapper.put(0x22,...long(0x80a0df),0xa9,9,0,0x85,0x32,0x64,0x34);}else if(slot===1)wrapper.put(0x22,...long(0x80a0df),0x22,...long(0x83e056),0x22,...long(cpu(original2)),0xa9,16,0,0x8d,0xa0,0x19);else wrapper.put(0x22,...long(0x80a0df),0xa9,1,0,0x85,0x36);wrapper.put(0x6b);hook([0x480,0x1e11e,0x1e817][slot],[[0xa6,0x34,0xd0,0x0f],[0x22,5,0x83,0x80],[0x22,5,0x83,0x80]][slot],allocate(wrapper.finish()));}
+ let original2;if(model.international&&!hidden['we-love-soccer'])original2=allocate(Uint8Array.from([0x22,...long(0x808305),0x5c,...long(0x83e122)]));
+ for(const [slot,screen]of OPENING_SCREENS.entries()){if(!model[screen.id])continue;const wrapper=new Code();wrapper.put(0xa0,...word(slot*16),0xa9,...word(slot+1),0x22,...long(cpu(run)),0xc9,0,0).branch(0xd0,'end').put(0x6b).label('end');if(slot===0){if(start.konami==='title')wrapper.put(0xa5,0x28,0x89,0,0x10).branch(0xf0,'next').put(0x5c,...long(0x8084a8)).label('next');wrapper.put(0x22,...long(0x80a0df),0xa9,9,0,0x85,0x32,0x64,0x34);}else if(slot===1&&!hidden['we-love-soccer'])wrapper.put(0x22,...long(0x80a0df),0x22,...long(0x83e056),0x22,...long(cpu(original2)),0xa9,16,0,0x8d,0xa0,0x19);else wrapper.put(0x22,...long(0x80a0df),0xa9,1,0,0x85,0x36);wrapper.put(0x6b);hook([0x480,0x1e11e,0x1e817][slot],[[0xa6,0x34,0xd0,0x0f],[0x22,5,0x83,0x80],[0x22,5,0x83,0x80]][slot],allocate(wrapper.finish()));}
  return out;
 }

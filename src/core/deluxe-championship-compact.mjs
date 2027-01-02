@@ -69,15 +69,15 @@ export function planChampionshipExpandedIdBounds(changes){
   ...[0x85d5ac,0x85d5bb].map(address=>({address,before:[0xc9,0x56],after:[0xc9,teamBound]}))
  ];
 }
-export function applyChampionshipDiagnostic(input,base,changes,{megaHooks,battery=false}={}){
+export function applyChampionshipDiagnostic(input,base,changes,{megaHooks,battery=false,romSpace}={}){
  const out=new Uint8Array(0x400000).fill(255);out.set(input);
  const {patches,tables}=planChampionshipCompactTables(base);
  const add=(address,before,after)=>{const at=pc(address);if(before.length!==after.length||before.some((v,i)=>base[at+i]!==v))throw Error('Campeonato: assinatura incompatível '+address.toString(16));patches.push({at,before:Uint8Array.from(before),after:Uint8Array.from(after)});};
  // Native routine initialization, then draw into transient statistics
  // area (cleared immediately after copying 32 byte IDs). No new screen.
  const reserveSize=cupBracketVisualActive(changes)?0x2000:0x1c00;
- let free=-1;
- for(let at=0x200000;at+reserveSize<=out.length;at+=16){
+ let free=romSpace?.take('Copa do Mundo',reserveSize,16)??-1;
+ if(free<0)for(let at=0x200000;at+reserveSize<=out.length;at+=16){
   if(at>=0x380000&&at<0x3a0000){at=0x3a0000-16;continue;}
   if((at&32767)+reserveSize>32768){at=(at|32767)-15;continue;}
   if(out.subarray(at,at+reserveSize).every(v=>v===255)){free=at;break;}

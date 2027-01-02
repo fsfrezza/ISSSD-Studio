@@ -28,12 +28,15 @@ export function extractGGTeamPhotos(reference,plusBase,referenceSha256){
  return validateTeamPhotos({schema:'isssd-deluxe-team-photos-v1',version:1,referenceSha256,teams});
 }
 class Code{constructor(){this.b=[];this.labels={};this.refs=[];}put(...b){this.b.push(...b);return this;}label(n){this.labels[n]=this.b.length;return this;}branch(op,n){if(op!==0x80)this.put(({0xd0:0xf0,0xf0:0xd0,0x90:0xb0,0xb0:0x90})[op],3);this.put(0x82);this.refs.push([this.b.length,n]);return this.put(0,0);}finish(){for(const[at,n]of this.refs){const d=this.labels[n]-at-2;this.b[at]=d&255;this.b[at+1]=d>>8&255;}return Uint8Array.from(this.b);}}
-export function applyDeluxeTeamPhotos(input,base,structure,value){
+export function applyDeluxeTeamPhotos(input,base,structure,value,romSpace){
  const model=validateTeamPhotos(value);if(!model)return input;if(!structure)throw Error('Fotos próprias exigem estrutura de equipes');
  const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;const n=structure.teams.length,total=n+7,rows=structure.teams.map((t,i)=>model.teams[t.plusId??DELUXE_PROJECT_TO_PLUS[i]]);
  let next=0x242000,palNext=0x24c000;const cache=new Map();
  const reserve=(at,data)=>{if(at+data.length>out.length||out.slice(at,at+data.length).some(v=>v!==255))throw Error('Foto: reserva ocupada '+at.toString(16));out.set(data,at);};
- const alloc=data=>{const at=next;next=(at+data.length+1)&~1;if(next>0x248000)throw Error('Tabelas de fotos excedem reserva');reserve(at,data);return at;};
+ const alloc=data=>{
+  const shared=romSpace?.take('Fotos',data.length,2);
+  if(shared!=null){out.set(data,shared);return shared;}
+  const at=next;next=(at+data.length+1)&~1;if(next>0x248000)throw Error('Tabelas de fotos excedem reserva');reserve(at,data);return at;};
  const palette=record=>{const key=record.join(',');if(cache.has(key))return cache.get(key);const at=palNext;palNext+=record.length;if(palNext>0x24e000)throw Error('Paletas de fotos excedem reserva');reserve(at,record);const pointer=at-0x248000;cache.set(key,pointer);return pointer;};
  const table=old=>directory(base,out,old);
  for(const[key,,old,stride]of fields){const at=table(old);for(let i=0;i<n;i++)out.set(stride===1?[rows[i][key]]:w(rows[i][key]),at+i*stride);}

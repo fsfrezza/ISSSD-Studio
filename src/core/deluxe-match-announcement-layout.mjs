@@ -53,7 +53,7 @@ export function announcementTallTiles(base,c){
  return [base[0x3be6a+n*2],base[0x3be6b+n*2]];
 }
 const cpu=p=>0x800000|((p>>15)<<16)|0x8000|(p&32767),long=n=>[n&255,n>>8&255,n>>16&255],word=n=>[n&255,n>>8&255];
-export function applyDeluxeAnnouncementLayout(out,base,changes){
+export function applyDeluxeAnnouncementLayout(out,base,changes,romSpace){
  if(!announcementLayoutEnabled(changes))return out;
  const values=Object.assign({},...Object.values(changes.menuTexts??{}));
  const table=(rows)=>Uint8Array.from(rows.flatMap(s=>[...announcementRow(s)].flatMap(c=>announcementTallTiles(base,c))));
@@ -62,8 +62,9 @@ export function applyDeluxeAnnouncementLayout(out,base,changes){
  const ref=table(Array.from({length:4},(_,i)=>announcementLines(values,0,0,0,i,0)[1]));
  const time=table(Array.from({length:4},(_,i)=>announcementLines(values,0,0,0,0,i)[3]));
  const title=table(Array.from({length:3},(_,i)=>announcementLines(values,0,i,0,0,0)[4]));
- // Separate native free areas, outside the main-menu, opening and stadium patches.
- const codePC=0x177600,stadiumPC=0x126900,weatherPC=0x177900,refPC=0x126ae0,timePC=0x177c00,titlePC=0x177d00;
+ // Keep the native reservations as fallbacks for each relocatable record.
+ const address=(data,fallback)=>romSpace?.take('Anúncio',data.length,2)??fallback;
+ const stadiumPC=address(stadium,0x126900),weatherPC=address(weather,0x177900),refPC=address(ref,0x126ae0),timePC=address(time,0x177c00),titlePC=address(title,0x177d00);
  const code=[],emit=(...b)=>code.push(...b),ldy=n=>emit(0xa0,...word(n));
  const multiply60=()=>{emit(0x48,0x0a,0x0a,0x0a,0x0a,0x0a,0x38,0xe3,1,0x38,0xe3,1,0x0a,0xaa,0x68);};
  const row=(pc,y,col=1,width=30)=>{
@@ -79,7 +80,8 @@ export function applyDeluxeAnnouncementLayout(out,base,changes){
  emit(0xad,0x5a,0x1e,0x29,3,0);row(timePC,23);
  emit(0xa5,0x50);row(titlePC,2,7,16);
  emit(0x7a,0xfa,0x28,0x6b);
- const reserve=(pc,data)=>{if(out.subarray(pc,pc+data.length).some(v=>v!==255)||base.subarray(pc,pc+data.length).some(v=>v!==255))throw Error('Anúncio: reserva ocupada em '+pc.toString(16));out.set(data,pc);};
+ const codePC=address(code,0x177600);
+ const reserve=(pc,data)=>{if(out.subarray(pc,pc+data.length).some(v=>v!==255))throw Error('Anúncio: reserva ocupada em '+pc.toString(16));out.set(data,pc);};
  if(code.length>0x300)throw Error('Anúncio: código excede reserva.');
  reserve(codePC,code);reserve(stadiumPC,stadium);reserve(weatherPC,weather);reserve(refPC,ref);reserve(timePC,time);reserve(titlePC,title);
  // Remove the three original tall labels, but preserve the remaining menu script and title variants.

@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {analyzeDeluxeSpace,buildDeluxeProject,createDeluxeProject} from '../src/core/deluxe-project.mjs';
+import {gradeFreeSpans} from '../src/core/deluxe-grade-runtime.mjs';
+import {installSpacePanel} from '../deluxe-editor/space-panel.mjs';
+
+const fixture=process.env.ISSSD_DELUXE_ROM;
+test('live analysis returns measurements only, reconciles with export and restores original balance',{skip:!fixture},async()=>{
+ const file=new Uint8Array(fs.readFileSync(fixture)),before=file.slice(),p=await createDeluxeProject(file);
+ const empty=await analyzeDeluxeSpace(file,structuredClone(p));
+ assert.equal(empty.free,0);
+ assert.deepEqual(empty.rows,[]);
+ const changed=structuredClone(p),c=changed.changes;
+ c.openingHidden={konami:true,international:true,'we-love-soccer':true};
+ c.improvements=['modern-kickoff','one-minute','independent-shirt-number-color'];
+ c.shirtNumberColors={0:{home:1234}};
+ const report=await analyzeDeluxeSpace(file,changed);
+ assert.equal(report.rom,undefined);
+ assert.equal(report.releases.reduce((n,r)=>n+r.bytes,0),35359);
+ assert.equal(report.free,35359-237);
+ assert.equal(report.rows.find(r=>r.label==='Cores dos números').shared,237);
+ assert.ok(report.rows.find(r=>r.label==='Saída de bola moderna').replaced>0);
+ delete c.openingHidden;
+ const expanded=await analyzeDeluxeSpace(file,changed),built=await buildDeluxeProject(file,changed);
+ assert.equal(expanded.size,0x400000);
+ assert.equal(expanded.free,built.openingSpace.free+gradeFreeSpans(built.rom).reduce((n,s)=>n+s.end-s.start,0));
+ assert.equal(expanded.rows.reduce((n,r)=>n+r.shared+r.expansion,0),expanded.capacity-expanded.free);
+ assert.deepEqual(await analyzeDeluxeSpace(file,p),empty);
+ assert.deepEqual(file,before);
+});
+
+test('space panel debounces edits, ignores stale workers, reports errors and resets',async t=>{
+ const old={};
+ for(const key of ['window','document','OffscreenCanvas','Worker','setTimeout','clearTimeout'])old[key]=globalThis[key];
+ t.after(()=>Object.assign(globalThis,old));
+ const nodes={},events={},workers=[];
+ let timer;
+ globalThis.setTimeout=fn=>{timer=fn;return 1;};
+ globalThis.clearTimeout=()=>{};
+ function element(){return {append(){},setAttribute(){},addEventListener(){},contains(){return false;},replaceChildren(...children){this.children=children;}};}
+ globalThis.window={addEventListener:(k,f)=>events[k]=f};
+ globalThis.document={getElementById:id=>nodes[id]??=element(),createElement:element};
+ globalThis.OffscreenCanvas=class{};
+ globalThis.Worker=class{constructor(){workers.push(this);}postMessage(){}terminate(){this.stopped=true;}};
+ const state={file:{},project:{changes:{}}};
+ const refresh=installSpacePanel(()=>state);
+ timer();
+ state.project.changes.openingHidden={konami:true};
+ events.change({target:{}});timer();
+ assert.ok(workers[0].stopped);
+ const report={free:578,sharedFree:578,reclaimed:578,largest:499,expansionFree:100,expansionCapacity:100,rows:[],releases:[],size:2097152};
+ workers[1].onmessage({data:{report}});
+ workers[0].onmessage({data:{error:'obsoleto'}});
+ assert.match(nodes.spaceTotal.textContent,/578 B/);
+ assert.equal(nodes.spaceState.textContent,'Atualizado');
+ state.file={};refresh();timer();
+ workers[2].onmessage({data:{error:'conflito'}});
+ assert.match(nodes.spaceState.textContent,/conflito/);
+ assert.equal(nodes.spaceTotal.textContent,'');
+ state.project=null;refresh();timer();
+ assert.ok(nodes.romSpace.hidden);
+});

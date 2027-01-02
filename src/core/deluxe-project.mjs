@@ -1,3 +1,4 @@
+import {createSpaceMeter} from './deluxe-space-meter.mjs';
 import {usesLongNames} from './deluxe-name-runtime.mjs';
 import {applyConditionFaces} from './deluxe-hud-faces.mjs';
 import {competitionIntroMask} from './deluxe-competition-intro.mjs';
@@ -41,7 +42,7 @@ import {validateTeamPhotoDrafts} from './deluxe-team-photo-drafts.mjs';
 import {stageDeluxeCrestDirectory} from './deluxe-crest-directory.mjs';
 import {applyDeluxeGradeScene} from './deluxe-grade-runtime.mjs';
 import {applyDeluxeFormationPhotos} from './deluxe-team-photo-runtime.mjs';
-import {applyDeluxeOpeningMedia} from './deluxe-opening-media.mjs';
+import {applyDeluxeOpeningMedia,prepareOpeningSpace} from './deluxe-opening-media.mjs';
 import {applyDeluxePrematchLabels,applyDeluxePrematchCursors} from './deluxe-prematch-labels.mjs';
 import {applyDeluxeTeamVisuals} from './deluxe-team-visuals.mjs';
 import {validateTitleComposer} from './deluxe-title-composer.mjs';
@@ -93,11 +94,17 @@ function keys(value,allowed,label){
   object(value,label);
   for(const key of Object.keys(value))if(!allowed.includes(key))throw new Error(label+': campo não suportado '+key);
 }
-export async function buildDeluxeProject(file,project,options){
+export function buildDeluxeProject(file,project,options){
+  return processDeluxeProject(file,project,options,false);
+}
+export function analyzeDeluxeSpace(file,project,options){
+  return processDeluxeProject(file,project,options,true);
+}
+async function processDeluxeProject(file,project,options,measure){
   const base=await identifyDeluxe(file);
   keys(project,['schema','version','base','changes'],'projeto');
   if(project.schema!==DELUXE_SCHEMA||project.version!==1||project.base?.sha256!==base.sha256||project.base?.id!==base.id)throw new Error('Projeto não pertence à base Deluxe original');
-  keys(project.changes,['conditionFaces','lowerHud','internalNames','strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','japaneseAudio','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','hairSpriteEdits','groups','structure','titleComposer','titlePresentation','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns','teamAbbreviations','screenAdjustments','screenOptions','screenOptionsApplied','championshipPots','megaCup','cupGroupVisual','cupBracketVisual','leagueVisual','competitionVisuals','competitionIntro'],'alterações');
+  keys(project.changes,['conditionFaces','lowerHud','internalNames','strategyTexts','internalTitle','improvements','nativeTexts','cursorHelp','stadiums','stadiumUnits','menuTexts','mainMenu','sounds','japaneseAudio','trainingHud','matchAnnouncements','matchStatistics','titleScreen','players','hairSpriteEdits','groups','structure','titleComposer','titlePresentation','groupLabels','teamVisuals','preMatchLabels','handicapLabels','buttonLabels','openingMedia','openingStart','openingHidden','teamPhotos','teamPhotoDrafts','tactics','hiddenGroups','scenarios','shirtNumberColors','identityAssets','selectionLayout','selectionLayoutApplied','screenDesigns','teamAbbreviations','screenAdjustments','screenOptions','screenOptionsApplied','championshipPots','megaCup','cupGroupVisual','cupBracketVisual','leagueVisual','competitionVisuals','competitionIntro'],'alterações');
   project=ensureDeluxeTeamAbbreviations(ensureDeluxeTeamPhotos(structuredClone(project)));
   const changes=project.changes;
   if(changes.internalNames!==undefined&&typeof changes.internalNames!=='boolean')throw Error('Editor de nomes inválido');
@@ -115,11 +122,19 @@ export async function buildDeluxeProject(file,project,options){
   validateDeluxeGameplay(changes.improvements);
   const numberTeamCount=changes.structure?.teams.length??36;
   validateShirtNumberColors(changes.shirtNumberColors,numberTeamCount);
-  const {rom,header}=splitRom(file),playerBase=prepareDeluxeStructure(rom,changes.structure,usesFlagAboveCrest(changes.selectionLayoutApplied)?28:undefined,screenAdjustmentEnabled(changes,'teamAbbreviations'));
+  const {rom,header}=splitRom(file);
+  // Relocate only the working copy. Native signature checks always use rom.
+  const releases=measure?[]:undefined;
+  const initial=changes.openingHidden?rom.slice():rom,romSpace=prepareOpeningSpace(initial,rom,changes.openingHidden,releases);
+  const meter=measure?createSpaceMeter(initial,romSpace,releases):null;
+  options={...options,romSpace};
+  const playerBase=prepareDeluxeStructure(initial,changes.structure,usesFlagAboveCrest(changes.selectionLayoutApplied)?28:undefined,screenAdjustmentEnabled(changes,'teamAbbreviations'),romSpace);
   let out=playerBase.slice();
+  meter?.record('Estrutura de equipes',out);
   if(changes.structure&&changes.groups!==undefined)throw Error('Use os grupos da estrutura ampliada');
   if(changes.structure&&changes.groupLabels!==undefined)throw Error('Use os nomes dos grupos da estrutura ampliada');
   applyDeluxeGroupLabels(out,rom,changes.groupLabels);
+  meter?.record('Nomes de grupos',out);
   const texts=object(changes.strategyTexts,'textos');
   keys(texts,PLUS_STRATEGY_TEXTS.map(x=>x.id),'textos');
   for(const item of PLUS_STRATEGY_TEXTS){
@@ -129,73 +144,127 @@ export async function buildDeluxeProject(file,project,options){
     if(texts[item.id]!==readPlusStrategyText(rom,item.id))
       out.set(encodePlusStrategyText(texts[item.id]).bytes,item.pc);
   }
+  meter?.record('Textos de estratégia',out);
   applyDeluxeGroups(out,rom,changes.groups);
+  meter?.record('Grupos',out);
   applyDeluxePlayers(out,playerBase,changes.players,usesLongNames(changes));
+  meter?.record('Jogadores',out);
   applyDeluxeNativeChanges(out,rom,changes);
-  applyDeluxeMenuTexts(out,rom,applyDeluxeScenarios(out,rom,changes),changes);
+  meter?.record('Textos nativos e estádios',out);
+  const scenarioTexts=applyDeluxeScenarios(out,rom,changes);
+  meter?.record('Cenários',out);
+  applyDeluxeMenuTexts(out,rom,scenarioTexts,changes);
+  meter?.record('Textos de menus',out);
   applyDeluxeMainMenu(out,rom,changes.mainMenu);
-  applyDeluxePrematchLabels(out,rom,changes.preMatchLabels);
+  meter?.record('Menu principal',out);
+  applyDeluxePrematchLabels(out,rom,changes.preMatchLabels,romSpace);
+  meter?.record('Textos da pré-partida',out);
   if(screenAdjustmentEnabled(changes,'prematchCursors'))applyDeluxePrematchCursors(out,rom);
+  meter?.record('Cursores da pré-partida',out);
   applyDeluxeSounds(out,rom,changes.sounds);
+  meter?.record('Sons',out);
   applyDeluxeMatchTexts(out,rom,changes);
-  applyDeluxeTitleScreen(out,rom,nativeTitleCompositionSettings(rom,changes),nativeTitleCreditStyle(rom,changes));
+  meter?.record('Textos de partida',out);
+  applyDeluxeTitleScreen(out,rom,nativeTitleCompositionSettings(rom,changes),nativeTitleCreditStyle(rom,changes),romSpace);
+  meter?.record('Tela de título',out);
   if(Object.hasOwn(changes,'internalTitle')){
     if(typeof changes.internalTitle!=='string')throw new TypeError('Título deve ser string');
     out.set(encodeInternalRomTitle(changes.internalTitle),0x7fc0);
   }
-  out=applyDeluxeTeamVisuals(out,rom,changes.structure,changes.teamVisuals,screenAdjustmentEnabled(changes,'teamAbbreviations'));
-  out=applyDeluxeTeamPhotos(out,rom,changes.structure,changes.teamPhotos);
+  meter?.record('Nome interno da ROM',out);
+  out=applyDeluxeTeamVisuals(out,rom,changes.structure,changes.teamVisuals,screenAdjustmentEnabled(changes,'teamAbbreviations'),romSpace);
+  meter?.record('Identidade visual',out);
+  out=applyDeluxeTeamPhotos(out,rom,changes.structure,changes.teamPhotos,romSpace);
+  meter?.record('Fotos das equipes',out);
   applyDeluxePlayerAppearance(out,playerBase,changes.players);
-  out=applyDeluxeTactics(out,rom,project);
+  meter?.record('Aparência dos jogadores',out);
+  out=applyDeluxeTactics(out,rom,project,romSpace);
+  meter?.record('Táticas e formações',out);
   out=applyDeluxePlayerHair(out,rom,project,playerBase);
-  out=applyDeluxeGoalkeeperColors(out,rom,project);
-  out=applyDeluxePlayerCloseups(out,rom,project);
+  meter?.record('Cabelos',out);
+  out=applyDeluxeGoalkeeperColors(out,rom,project,romSpace);
+  meter?.record('Cores dos goleiros',out);
+  out=applyDeluxePlayerCloseups(out,rom,project,romSpace);
+  meter?.record('Retratos',out);
   const megaCupApplied=changes.megaCup!==undefined&&!options?.skipMegaCupRuntime;
   const championshipApplied=changes.championshipPots!==undefined&&options?.enableChampionshipRuntime!==false;
   const megaCupBatteryAdded=megaCupApplied&&!changes.improvements.includes('password-save');
   const championshipBatteryAdded=championshipApplied&&!changes.improvements.includes('password-save');
-  out=applyDeluxeGameplay(out,rom,(megaCupBatteryAdded||championshipBatteryAdded)?[...changes.improvements,'password-save']:changes.improvements);
-  if(changes.improvements.includes(SHIRT_NUMBER_COLOR_ID))out=applyShirtNumberColors(out,rom,changes.shirtNumberColors,numberTeamCount);
-  applyDeluxeAnnouncementLayout(out,rom,changes);
+  out=applyDeluxeGameplay(out,rom,(megaCupBatteryAdded||championshipBatteryAdded)?[...changes.improvements,'password-save']:changes.improvements,romSpace,meter);
+  meter?.record('Salvar por bateria',out);
+  if(changes.improvements.includes(SHIRT_NUMBER_COLOR_ID))out=applyShirtNumberColors(out,rom,changes.shirtNumberColors,numberTeamCount,romSpace);
+  meter?.record('Cores dos números',out);
+  applyDeluxeAnnouncementLayout(out,rom,changes,romSpace);
+  meter?.record('Anúncio da partida',out);
   applyDeluxeHandicapLabels(out,rom,changes.handicapLabels);
+  meter?.record('Handicap',out);
   applyDeluxeMatchHeaders(out,changes);
+  meter?.record('Cabeçalhos de partida',out);
   applyDeluxeButtonLabels(out,rom,changes.buttonLabels);
+  meter?.record('Legendas de botões',out);
   applyDeluxeStadiumUnits(out,rom,changes.stadiumUnits);
+  meter?.record('Unidades dos estádios',out);
   const gradeActive=changes.selectionLayoutApplied?.gridLabels===true&&(changes.screenDesigns?.['05']?.layout??'grade-destaque')==='grade-destaque';
   const formationDrafts=gradeActive?null:selectionFormationDrafts(rom,changes.selectionLayoutApplied?.gridLabels?{...project,changes:{...changes,selectionLayoutApplied:undefined}}:project);
   applyDeluxeGroupVisibility(out,rom,project);
-  out=applyDeluxeMatchAnnouncements(out,rom,changes.matchAnnouncements);
-  if(!gradeActive)out=applyDeluxeFormationPhotos(out,rom,project,formationDrafts);
+  meter?.record('Visibilidade dos grupos',out);
+  out=applyDeluxeMatchAnnouncements(out,rom,changes.matchAnnouncements,romSpace);
+  meter?.record('Avisos de partida',out);
+  if(!gradeActive)out=applyDeluxeFormationPhotos(out,rom,project,formationDrafts,romSpace);
+  meter?.record('Fotos de formação',out);
   const statisticsHeaderThemed=statisticsCustomHeader(out,changes,rom,options);
+  meter?.record('Cabeçalho de estatísticas',out);
   applyDeluxeStatisticsSides(out,changes,statisticsHeaderThemed,options);
+  meter?.record('Siglas das equipes',out);
   const liveClockApplied=applyDeluxeLiveClock(out,rom,changes,options);
+  meter?.record('Relógio',out);
   applyDeluxeIntroFlags(out,rom,project);
+  meter?.record('Bandeiras de entrada',out);
   // Allocate media after all other expansion assets so their banks remain intact.
-  out=applyDeluxeOpeningMedia(out,rom,changes.openingMedia,changes.openingStart);
+
+  out=applyDeluxeOpeningMedia(out,rom,changes.openingMedia,changes.openingStart,changes.openingHidden,romSpace);
+  meter?.record('Abertura',out);
   // Arquivo dos escudos fonte com as paletas completas, separado das variantes da grade.
   const hasCrests=changes.selectionLayoutApplied?.mode!==undefined&&changes.selectionLayoutApplied.mode!=='classic'&&changes.identityAssets?.enabled!==false&&Object.values(changes.identityAssets?.teams??{}).some(entry=>entry?.useCrest!==false&&entry?.crest);
   let crestDirectory=null;
   if(hasCrests){
     if(out.length!==0x400000)throw Error('Escudos 4bpp exigem ROM expandida de 4 MB.');
-    crestDirectory=stageDeluxeCrestDirectory(out,project,{begin:0x2d8000});
+    crestDirectory=stageDeluxeCrestDirectory(out,project,{begin:0x2d8000,romSpace});
     out=crestDirectory.rom;
+  meter?.record('Escudos',out);
   }
   const statisticsTableApplied=applyDeluxeStatisticsTable(out,changes,rom,options);
+  meter?.record('Tabela de estatísticas',out);
   const verticalScoreboardApplied=applyDeluxeVerticalScoreboard(out,changes,options);
+  meter?.record('Placar vertical',out);
   const digitalHudApplied=applyDeluxeSevenSegmentHud(out,rom,changes,options);
+  meter?.record('Placar digital',out);
   const expandedChampionshipEntryApplied=!championshipApplied&&applyExpandedChampionshipEntry(out,rom,changes.structure);
-  if(changes.structure?.teams.length===60)applyNameRuntime(out,changes);
+  meter?.record('Entrada do campeonato',out);
+  if(changes.structure?.teams.length===60)applyNameRuntime(out,changes,romSpace);
+  meter?.record('Nomes de jogadores',out);
+  if(meter&&options.onSpaceProgress)options.onSpaceProgress(meter.report(out.length));
   if(gradeActive||competitionIntroMask(changes)||activeMenuScenes(changes).length||stadiumSceneActive(changes)||preMatchSceneActive(changes)||announcementSceneActive(changes)||handicapSceneActive(changes))out=await applyDeluxeGradeScene(out,rom,playerBase,project,options,gradeActive);
+  meter?.record('Telas, menus e atlas compartilhado',out);
   let megaHooks;
-  if(megaCupApplied){const stage=stageMegaCupPrototype(out,rom,changes);out=stage.rom;megaHooks=stage.hooks;}
-  if(championshipApplied)out=applyChampionshipDiagnostic(out,rom,changes,{megaHooks,battery:true}).rom;
+  if(megaCupApplied){const stage=stageMegaCupPrototype(out,rom,changes,romSpace);out=stage.rom;megaHooks=stage.hooks;}
+  meter?.record('Liga Mundial',out);
+  if(championshipApplied)out=applyChampionshipDiagnostic(out,rom,changes,{megaHooks,battery:true,romSpace}).rom;
+  meter?.record('Copa do Mundo',out);
   const competitionPresentationsApplied=applyCompetitionPresentations(out,rom,changes,{championshipApplied,megaCupApplied});
-  if(changes.structure?.teams.length!==60)applyNameRuntime(out,changes);
+  meter?.record('Apresentações de competições',out);
+  if(changes.structure?.teams.length!==60)applyNameRuntime(out,changes,romSpace);
   else if(usesLongNames(changes))out[0x7fd8]=6;
+  meter?.record('Nomes de jogadores',out);
   applyLongMenu(out,changes);
+  meter?.record('Nomes nos menus',out);
   applyLowerHud(out,changes);
+  meter?.record('Placar inferior',out);
   applyConditionFaces(out,changes);
-  out=installJapan(out,changes.japaneseAudio);
+  meter?.record('Ícones de condição',out);
+  out=installJapan(out,changes.japaneseAudio,romSpace);
+  meter?.record('Narração e comentários',out);
+  if(meter)return meter.report(out.length);
   const edited=diffRanges(rom,out).changedBytes>0;
   if(edited){
     // For the supported 2 MB power-of-two ROM the checksum quartet contributes
@@ -208,5 +277,6 @@ export async function buildDeluxeProject(file,project,options){
   }
   const output=new Uint8Array(header.length+out.length);
   output.set(header);output.set(out,header.length);
-  return {competitionIntrosApplied:competitionIntroMask(changes),competitionPresentationsApplied,megaCupApplied,megaCupBatteryAdded,championshipApplied,championshipBatteryAdded,expandedChampionshipEntryApplied,pendingCompetitions:pendingCompetitionSettings({...changes,...(megaCupApplied?{megaCup:undefined}:{}),...(championshipApplied?{championshipPots:undefined}:{})}),richHudApplied:verticalScoreboardApplied&&digitalHudApplied&&liveClockApplied&&hudSkinEnabled(changes),statisticsHeaderThemed,digitalHudApplied,verticalScoreboardApplied,statisticsTableApplied,liveClockApplied,appliedMenuScreens:[...new Set([...activeMenuScenes(changes).map(s=>s.id),...(stadiumSceneActive(changes)?['08']:[]),...(preMatchSceneActive(changes)?['07']:[]),...(announcementSceneActive(changes)?['09']:[]),...(handicapSceneActive(changes)?['06']:[])])],rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
+  const openingSpace=romSpace.summary();
+  return {openingSpace,competitionIntrosApplied:competitionIntroMask(changes),competitionPresentationsApplied,megaCupApplied,megaCupBatteryAdded,championshipApplied,championshipBatteryAdded,expandedChampionshipEntryApplied,pendingCompetitions:pendingCompetitionSettings({...changes,...(megaCupApplied?{megaCup:undefined}:{}),...(championshipApplied?{championshipPots:undefined}:{})}),richHudApplied:verticalScoreboardApplied&&digitalHudApplied&&liveClockApplied&&hudSkinEnabled(changes),statisticsHeaderThemed,digitalHudApplied,verticalScoreboardApplied,statisticsTableApplied,liveClockApplied,appliedMenuScreens:[...new Set([...activeMenuScenes(changes).map(s=>s.id),...(stadiumSceneActive(changes)?['08']:[]),...(preMatchSceneActive(changes)?['07']:[]),...(announcementSceneActive(changes)?['09']:[]),...(handicapSceneActive(changes)?['06']:[])])],rom:output,diff:diffRanges(rom,out),expanded:out.length>rom.length,base,appliedTeamPhotos,pendingTeamPhotos:[],crestStorage:crestDirectory?{directoryCpu:crestDirectory.directoryCpu,records:crestDirectory.records.length}:null};
 }

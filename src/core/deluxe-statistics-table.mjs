@@ -160,8 +160,8 @@ export function applyDeluxeStatisticsTable(out,changes,base,options){
  const blocks=[...(assets.glyphs??[]),[CHR+BASE*8,assets.tiles],[MAP+(assets.top??4)*32,assets.map]];
  const headerDigits=assets.custom?.head?.digits?Uint8Array.from(assets.custom.head.digits.flatMap(pair=>pair.flatMap(t=>word(0x2c00|t)))):null;
  const blockBytes=blocks.reduce((n,[,bytes])=>n+bytes.length,0),payload=blockBytes+(headerDigits?.length??0),length=payload+0x400;
- let at=-1;
- for(let n=0x180000;n+length<0x200000;n+=0x10){
+ let at=options?.romSpace?.take('Estatísticas',length,16)??-1;
+ if(at<0)for(let n=0x180000;n+length<0x200000;n+=0x10){
   if((n&0x7fff)+length>0x8000)continue;
   if(out.subarray(n,n+length).every(v=>v===255)){at=n;break;}
  }

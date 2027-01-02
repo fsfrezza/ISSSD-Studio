@@ -56,8 +56,8 @@ export function applyDeluxeVerticalScoreboard(out,changes,options){
   if(expected.some((v,i)=>out[at+i]!==v))throw Error('Placar vertical: rotina incompatível em '+at.toString(16));
   out.set(data,at);
  };
- let slot=-1;
- for(let a=0x180000;a+size<0x200000;a+=16)if((a&0x7fff)+size<=0x8000&&out.subarray(a,a+size).every(v=>v===255)){slot=a;break;}
+ let slot=options?.romSpace?.take('Placar',size,16)??-1;
+ if(slot<0)for(let a=0x180000;a+size<0x200000;a+=16)if((a&0x7fff)+size<=0x8000&&out.subarray(a,a+size).every(v=>v===255)){slot=a;break;}
  if(slot<0)throw Error('Placar vertical: reserva indisponível.');
  const cpu=0x800000+((slot>>>15)<<16)+0x8000+(slot&0x7fff);
  out.set(live,slot);out.set(backup,slot+live.length);
@@ -125,8 +125,8 @@ export function applyDeluxeSevenSegmentHud(out,base,changes,options){
  const payload=skin?Uint8Array.from([...atlas,...skin.atlas,...skin.names,...colon]):atlas;
  const hook=0x121206,expected=[0x22,0x27,0xb5,0x80];
  if(expected.some((v,i)=>out[hook+i]!==v))throw Error('Placar: carregador numérico incompatível.');
- let slot=-1;
- for(let a=skin&&out.length===0x400000?0x2f0000:0x180000;a+payload.length+512<(skin&&out.length===0x400000?0x380000:0x200000);a+=16)if((a&0x7fff)+payload.length+512<=0x8000&&out.subarray(a,a+payload.length+512).every(v=>v===255)){slot=a;break;}
+ let slot=options?.romSpace?.take('Placar digital',payload.length+512,16)??-1;
+ if(slot<0)for(let a=skin&&out.length===0x400000?0x2f0000:0x180000;a+payload.length+512<(skin&&out.length===0x400000?0x380000:0x200000);a+=16)if((a&0x7fff)+payload.length+512<=0x8000&&out.subarray(a,a+payload.length+512).every(v=>v===255)){slot=a;break;}
  if(slot<0)throw Error('Placar: reserva de algarismos indisponível.');
  const cpu=0x800000+((slot>>>15)<<16)+0x8000+(slot&0x7fff);
  const themed=d.layout==='vertical'&&['flag','auto'].includes(hudOptions(d.hud).identity);

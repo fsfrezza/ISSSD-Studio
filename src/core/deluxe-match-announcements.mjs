@@ -2,12 +2,12 @@ import {MATCH_ANNOUNCEMENTS} from './match-announcement-fields.mjs';
 import {normalizeAnnouncement,renderMatchAnnouncements,plusMatchAnnouncementsWriter} from './plus-match-announcements.mjs';
 export {MATCH_ANNOUNCEMENTS,renderMatchAnnouncements};
 
-export function applyDeluxeMatchAnnouncements(input,base,values){
+export function applyDeluxeMatchAnnouncements(input,base,values,romSpace){
  if(values===undefined)return input;
  if(!values||typeof values!=='object'||Array.isArray(values)||Object.entries(values).some(([id,v])=>!MATCH_ANNOUNCEMENTS.some(f=>f[0]===id)||typeof v!=='string'||!v.trim()))throw Error('Avisos: campos inválidos.');
  if(!MATCH_ANNOUNCEMENTS.some(([id,en])=>Object.hasOwn(values,id)&&normalizeAnnouncement(values[id])!==en))return input;
  const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
- plusMatchAnnouncementsWriter(out,{additionalScreenTextsV1:{values:{'match-announcements':values}}},base);
+ plusMatchAnnouncementsWriter(out,{additionalScreenTextsV1:{values:{'match-announcements':values}}},base,null,romSpace);
  return out;
 }
 

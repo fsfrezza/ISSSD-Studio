@@ -33,6 +33,13 @@ test('opening editor updates the visible and saved frame, restores placement on 
  globalThis.requestAnimationFrame=callback=>{tick=callback;return 1;};globalThis.cancelAnimationFrame=()=>{tick=null;};
  const project={changes:{openingMedia:{konami:image()}}};
  try{const editor=installOpeningEditors({getProject:()=>project,getFile:()=>null,onStatus:()=>{}}),get=s=>nodes.get('openingKonami'+s),original=project.changes.openingMedia.konami.frames[0];
+  editor.render();
+  assert.equal(get('Visibility').value,'show');
+  get('Visibility').value='hide';get('Visibility').onchange();
+  project.changes=JSON.parse(JSON.stringify(project.changes));editor.render();
+  assert.equal(get('Visibility').value,'hide');
+  get('Visibility').value='show';get('Visibility').onchange();
+  assert.equal(project.changes.openingHidden,undefined);
   get('Zoom').value='50';get('Zoom').oninput();get('X').value='20';get('X').onchange();assert.equal(project.changes.openingMedia.konami.placement.zoom,50);assert.deepEqual(project.changes.openingMedia.konami.sourceFrames[0],original);assert.deepEqual(get('Preview').pixels,openingFramePixels(project.changes.openingMedia.konami.frames[0]));
   project.changes=JSON.parse(JSON.stringify(project.changes));editor.render();assert.equal(get('Zoom').value,50);assert.equal(get('X').value,20);
   get('FadeIn').value='1';get('FadeIn').onchange();assert.equal(project.changes.openingMedia.konami.fadeInFrames,60);get('Play').onclick();assert.equal(get('Preview').style.opacity,'0');assert.equal(get('Play').textContent,'Parar prévia');assert.equal(typeof tick,'function');get('Play').onclick();assert.equal(get('Preview').style.opacity,'1');
@@ -75,4 +82,46 @@ test('all imported opening routes restore native PPU tile bases before initializ
   assert.deepEqual(rom.slice(entry+4,entry+10),base.slice(at,at+6));
   assert.deepEqual(Array.from(rom.slice(restore+6,restore+18)),[0xe2,0x20,0xa9,0x22,0x8d,0x0b,0x21,0xa9,0x44,0x8d,0x0c,0x21]);
  }
+});
+test('opening visibility skips any subset without packing hidden media',{skip:!fixture},async()=>{
+ const file=new Uint8Array(fs.readFileSync(fixture)),base=splitRom(file).rom;
+ const ids=['konami','international','we-love-soccer'],entries=[0x480,0x1e173,0x1e26b];
+ for(let mask=0;mask<8;mask++){
+  const hidden=Object.fromEntries(ids.filter((_,i)=>mask&(1<<i)).map(id=>[id,true]));
+  const space={ranges:[],reclaimed:0};
+  const out=applyDeluxeOpeningMedia(base,base,undefined,undefined,hidden,space);
+  assert.equal(space.reclaimed,[0,578,406,984,31395,31973,34781,35359][mask]);
+  for(const {start,end} of space.ranges){
+   assert.ok(out.subarray(start,end).every(x=>x===255));
+   assert.ok(base.subarray(start,end).some(x=>x!==255));
+   assert.equal(start>>>15,(end-1)>>>15);
+  }
+  if((mask&6)!==6)assert.deepEqual(out.slice(0x10e527,0x10ed19),base.slice(0x10e527,0x10ed19));
+  assert.equal(out.length,base.length);
+  entries.forEach((at,i)=>{
+   const both=(mask&6)===6;
+   if(i===1&&both)at=0x1e11e;
+   assert.equal(out[at],mask&(1<<i)?(i===1&&!both?0x64:0x4c):base[at]);
+  });
+ }
+ const p=await createDeluxeProject(file);
+ p.changes.openingHidden=Object.fromEntries(ids.map(id=>[id,true]));
+ p.changes.openingMedia={konami:image()};
+ p.changes.openingStart={international:'next'};
+ const result=await buildDeluxeProject(file,JSON.parse(JSON.stringify(p)));
+ assert.equal(result.rom.length,file.length);
+ assert.equal(result.rom[p.base.headerSize+0x480],0x4c);
+ assert.equal(result.openingSpace.free,35359);
+ const conflict=base.slice();conflict[0x10f969]^=1;
+ assert.throws(()=>applyDeluxeOpeningMedia(conflict,base,undefined,undefined,{konami:true}),/conflito/);
+ delete p.changes.openingHidden.konami;
+ const reused=await buildDeluxeProject(file,p),data=reused.rom.subarray(p.base.headerSize);
+ const {tiles,map}=p.changes.openingMedia.konami.frames[0];
+ assert.equal(reused.openingSpace.free,34781-tiles.length-map.length);
+ for(const [ptr,bytes] of [[0x17bb8,tiles],[0x17bbd,map]]){
+  const pc=((data[ptr+2]&127)<<15)|((data[ptr+1]&127)<<8)|data[ptr];
+  assert.ok(pc<base.length);
+  assert.deepEqual([...data.subarray(pc,pc+bytes.length)],bytes);
+ }
+ assert.throws(()=>applyDeluxeOpeningMedia(base,base,undefined,undefined,{bad:true}),/inibida/);
 });

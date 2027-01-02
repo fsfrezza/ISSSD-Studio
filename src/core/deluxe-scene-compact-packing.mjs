@@ -69,23 +69,29 @@ export const COMPACT_RUNTIME_BLOCK_TILES=32,COMPACT_MAP_CHUNK=64,COMPACT_MAP_ROW
 const word=n=>[n&255,n>>>8&255],long=n=>[...word(n),n>>>16&255,0];
 const cpu=pc=>0x800000|((pc>>15)<<16)|0x8000|(pc&32767);
 const pc=a=>(a>>>16&127)*32768+(a&32767);
-export function allocateCompactScene(input,frames,spans,{headerRecords=[],extraRecords=[],runtimeReserve=6144,retries=[]}={}){
+export function allocateCompactScene(input,frames,spans,{headerRecords=[],extraRecords=[],runtimeReserve=6144,retries=[],romSpace}={}){
  const measured=measureCompactScene(frames,{headerRecords,extra:extraRecords,blockTiles:COMPACT_RUNTIME_BLOCK_TILES,mapChunk:COMPACT_MAP_CHUNK,runtimeReserve});
+ const pack=()=>writeCompactScene(input,frames,spans,extraRecords,runtimeReserve,measured,romSpace);
+ const attempt=()=>romSpace?romSpace.attempt(pack):pack();
  for(const retry of retries){
-  if(measured.required<=spans.reduce((n,s)=>n+s.end-s.start,0)){
-   try{return writeCompactScene(input,frames,spans,extraRecords,runtimeReserve,measured);}
+  if(measured.required<=spans.reduce((n,s)=>n+s.end-s.start,romSpace?.free??0)){
+   try{return attempt();}
    catch(e){if(!/espaço de ROM|sem espaço alinhado/.test(e.message))throw e;}
   }
   spans=retry();
  }
- return writeCompactScene(input,frames,spans,extraRecords,runtimeReserve,measured);
+ return attempt();
 }
-function writeCompactScene(input,frames,spans,extraRecords,runtimeReserve,{graph,required}){
+function writeCompactScene(input,frames,spans,extraRecords,runtimeReserve,{graph,required},romSpace){
  const out=new Uint8Array(0x400000).fill(255);out.set(input);out[0x7fd7]=12;
- const free=spans.map(s=>({...s})),capacity=free.reduce((n,s)=>n+s.end-s.start,0);
+ const free=spans.map(s=>({...s})),capacity=free.reduce((n,s)=>n+s.end-s.start,romSpace?.free??0);
  if(required>capacity)throw Error('Atlas: espaço de ROM insuficiente ('+required+' / '+capacity+' bytes).');
  function alloc(bytes,alignment=2){
   const size=(bytes.length+1)&~1;let selected,at;
+  // References encoded in 64-byte units must stay in the expansion.
+  // Full 24-bit pointers can target any LoROM bank.
+  const shared=alignment===2?romSpace?.take('Atlas',size,2):null;
+  if(shared!=null){out.set(bytes,shared);return cpu(shared);}
   for(const span of free){const pos=Math.floor((span.end-size)/alignment)*alignment;if(pos<span.start)continue;if(!selected||span.end-span.start<selected.end-selected.start){selected=span;at=pos;}}
   if(!selected)throw Error('Atlas: espaço de ROM insuficiente após alinhamento.');
   if(at+size<selected.end)free.push({start:at+size,end:selected.end});
@@ -129,5 +135,5 @@ function writeCompactScene(input,frames,spans,extraRecords,runtimeReserve,{graph
  for(const r of rows){table.set(long(uniqueRows.get(r.recordKey).address),r.i*4);table[r.i*4+3]=patchCells.indexOf(r.frame.patchCell??0);}
  for(const h of headerDict.values()){h.bytes.set([...long(h.palette.address),...h.refs.flatMap(word)]);out.set(h.bytes,pc(h.address));}
  out.set(table,pc(tableAt));
- return {out,alloc:allocRuntime,tableAt,patchTableAt,capacity,required,extraAddresses:headers.map(h=>h.address),blobAddresses:extras.map(x=>x.address),remaining:free.reduce((n,s)=>n+s.end-s.start,0)};
+ return {out,alloc:allocRuntime,tableAt,patchTableAt,capacity,required,extraAddresses:headers.map(h=>h.address),blobAddresses:extras.map(x=>x.address),remaining:free.reduce((n,s)=>n+s.end-s.start,romSpace?.free??0)};
 }

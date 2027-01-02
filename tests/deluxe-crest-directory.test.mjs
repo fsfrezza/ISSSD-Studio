@@ -1,3 +1,4 @@
+import {RomSpace} from '../src/core/deluxe-rom-space.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {stageDeluxeCrestDirectory} from '../src/core/deluxe-crest-directory.mjs';
@@ -24,4 +25,15 @@ test('missing crest keeps empty directory slot and does not synthesize graphics'
  const out=stageDeluxeCrestDirectory(base,{changes:{structure:{teams:Array.from({length:60},(_,i)=>({plusId:i}))}}});
  assert.equal(out.records.length,0);
  assert.deepEqual(Array.from(out.rom.slice(out.directoryPc,out.directoryPc+180)),Array(180).fill(255));
+});
+test('crest data and directory reuse released opening ranges without overlap',()=>{
+ const base=new Uint8Array(0x400000).fill(255);
+ const openingRanges=[{start:0x1635d1,end:0x1635d1+544},{start:0x10ed19,end:0x10ed19+180}];
+ const romSpace=new RomSpace(openingRanges);
+ const result=stageDeluxeCrestDirectory(base,project,{romSpace});
+ assert.equal(result.records[0].pc,0x1635d1);
+ assert.equal(result.directoryPc,0x10ed19);
+ assert.deepEqual([...result.rom.slice(0x10ed19,0x10ed1c)],[0xd1,0xb5,0xac]);
+ assert.ok(result.records.slice(1).every(r=>r.pc>=0x380000));
+ assert.equal(romSpace.free,0);
 });

@@ -4,7 +4,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createDeluxeProject,buildDeluxeProject} from '../src/core/deluxe-project.mjs';
-import {installJapan,extras,sampleJapan} from '../src/core/deluxe-japan-audio.mjs';
+import {importJapan,installJapan,extras,sampleJapan} from '../src/core/deluxe-japan-audio.mjs';
 import {installJapanAudio} from '../deluxe-editor/japan-audio.mjs';
 
 const dir=process.env.FE_ROMS??'C:/EMULADORES/Super Nintendo/JOGOS';

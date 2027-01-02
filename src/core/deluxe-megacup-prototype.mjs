@@ -17,11 +17,11 @@ function reserveBank(out,size){
  }
  throw Error('Megacopa: espaço para o protótipo indisponível.');
 }
-export function stageMegaCupPrototype(input,base,changes){
+export function stageMegaCupPrototype(input,base,changes,romSpace){
  const calendar=compileExpandedMegaCupCalendar(changes),n=calendar.teams.length,pages=n/6;
  if(!Number.isInteger(pages))throw Error('Megacopa: a paginação atual exige grupos completos de seis.');
  const out=new Uint8Array(0x400000).fill(255);out.set(input);
- const begin=reserveBank(out,0x2000);let cursor=begin;
+ const begin=romSpace?.take('Megacopa',0x2000,16)??reserveBank(out,0x2000);let cursor=begin;
  const write=data=>{const at=cursor;if(at+data.length>begin+0x2000)throw Error('Megacopa: reserva excedida.');out.set(data,at);cursor+=data.length;return cpu(at);};
  const fixturesCpu=write(Uint8Array.from([...calendar.fixtures,0]));
  const offsetsCpu=cpu(cursor),compiled=compileMegaCupCalendarRuntime(calendar,{fixturesCpu,offsetsCpu});
@@ -80,7 +80,7 @@ export function stageMegaCupPrototype(input,base,changes){
   add(0x8b9eea,[0xa8,0xa9,0x83,0xd9,0x80,0xf6],[0x22,...le24(threeDigits),0x60,0xea]);
  }
  { // The text and name colors also apply to the original composition.
-  const visualStart=reserveBank(out,0x1c00);let visualCursor=visualStart;
+  const visualStart=romSpace?.take('Megacopa',0x1c00,16)??reserveBank(out,0x1c00);let visualCursor=visualStart;
   const visualWrite=data=>{const at=visualCursor;if(at+data.length>visualStart+0x1c00)throw Error('Liga Mundial: reserva visual excedida.');out.set(data,at);visualCursor+=data.length;return cpu(at);};
   const roundCpu=visualWrite(leagueRoundTiles(base,compiled.rounds)),paletteCpu=visualWrite(compileLeaguePalette(changes));
   for(const [scene,{call}] of Object.entries(LEAGUE_TABLE_SCREENS)){

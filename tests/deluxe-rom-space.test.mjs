@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {RomSpace} from '../src/core/deluxe-rom-space.mjs';
+import {buildDeluxeProject,createDeluxeProject,splitRom} from '../src/core/deluxe-project.mjs';
+import {deluxeFormationPreset,deluxeTacticalRecord,setDeluxeTeamTactics} from '../src/core/deluxe-tactics.mjs';
+import {SHIRT_NUMBER_COLOR_ID,NUMBER_HOOK} from '../src/core/deluxe-shirt-number-color.mjs';
+import {addDeluxeStructureGroup} from '../src/core/deluxe-structure.mjs';
+import {readTitleLogo} from '../src/core/deluxe-title-logo.mjs';
+import {allocateScene} from '../src/core/deluxe-grade-runtime.mjs';
+
+const fixture=process.env.ISSSD_DELUXE_ROM;
+const hidden={konami:true,international:true,'we-love-soccer':true};
+const pc=(b,i)=>((b[i+2]&127)<<15)|((b[i+1]&127)<<8)|b[i];
+test('ledger preserves padding, disallows overlaps and resets failed attempts',()=>{
+ assert.throws(()=>new RomSpace([{start:32766,end:32769}]));
+ assert.throws(()=>new RomSpace([{start:2,end:8},{start:6,end:10}]));
+ const pool=new RomSpace([{start:1,end:100}]);
+ assert.equal(pool.take('A',40,16),16);
+ assert.throws(()=>pool.attempt(()=>{pool.take('B',44);throw Error('retry');}));
+ assert.equal(pool.take('C',15),1);
+ assert.equal(pool.take('D',44),56);
+ assert.equal(pool.take('E',1),null);
+ assert.equal(pool.free,0);
+ assert.deepEqual(pool.allocations.map(r=>r.owner),['A','C','D']);
+});
+test('menu scenes use full pointers into the shared pool when expansion is full',()=>{
+ const input=new Uint8Array(0x400000),romSpace=new RomSpace([{start:0x160000,end:0x164000}]);
+ input.fill(255,0x160000,0x164000);
+ const frame={bytes:new Uint8Array(32),count:1,map:new Uint8Array(1792),palette:new Uint8Array(256)};
+ const result=allocateScene(input,[frame],1,{romSpace});
+ assert.ok(result.tableAt>>>16===0xac);
+ assert.ok(romSpace.free<romSpace.reclaimed);
+});
+test('tactics and shirt colors use native space together without expanding',{skip:!fixture},async()=>{
+ const file=new Uint8Array(fs.readFileSync(fixture)),base=splitRom(file).rom;
+ const project=await createDeluxeProject(file);
+ const p=setDeluxeTeamTactics(base,project,0,deluxeFormationPreset(deluxeTacticalRecord(base,project,0),2));
+ p.changes.openingHidden=hidden;
+ p.changes.improvements.push(SHIRT_NUMBER_COLOR_ID);
+ p.changes.shirtNumberColors={0:{home:1234}};
+ const result=await buildDeluxeProject(file,p),out=result.rom.subarray(result.base.headerSize);
+ assert.equal(out.length,base.length);
+ assert.equal(out[0x7fd7],base[0x7fd7]);
+ const table=pc(out,0x2aa89),record=((out[0x2aaaf]&127)<<15)|((out[table+1]&127)<<8)|out[table];
+ assert.deepEqual(out.slice(record,record+31),deluxeTacticalRecord(base,p,0));
+ const helper=pc(out,NUMBER_HOOK+1),colors=pc(out,helper+8+28);
+ assert.equal(out[colors]|out[colors+1]<<8,1234);
+ const {allocations,free,reclaimed,ranges}=result.openingSpace;
+ assert.equal(allocations.reduce((n,r)=>n+r.end-r.start,free),reclaimed);
+ const all=[...allocations,...ranges].sort((a,b)=>a.start-b.start);
+ for(let i=1;i<all.length;i++)assert.ok(all[i-1].end<=all[i].start);
+ assert.deepEqual((await buildDeluxeProject(file,p)).rom,result.rom);
+});
+test('oversized title logo relocates alongside team directories',{skip:!fixture},async()=>{
+ const file=new Uint8Array(fs.readFileSync(fixture)),base=splitRom(file).rom;
+ const project=await createDeluxeProject(file);
+ project.changes.structure=addDeluxeStructureGroup(base);
+ project.changes.openingHidden=hidden;
+ let x=1;
+ const logo=Array.from({length:3840},()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return x&255;});
+ project.changes.titleScreen={logoTiles:logo};
+ const result=await buildDeluxeProject(file,project),out=result.rom.subarray(result.base.headerSize);
+ assert.deepEqual([...readTitleLogo(out).tiles],logo);
+ assert.ok(result.openingSpace.allocations.some(a=>a.owner==='Estrutura'));
+ assert.ok(result.openingSpace.allocations.some(a=>a.owner==='Letreiro'));
+});

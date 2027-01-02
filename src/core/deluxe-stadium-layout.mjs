@@ -4,7 +4,7 @@ import {announcementTallTiles} from './deluxe-match-announcement-layout.mjs';
 export const STADIUM_LAYOUT_ID='stadium-layout';
 // Extend the native rectangle table without changing its existing entries.
 // The additional rectangle spans both rows of the tall hour label.
-export function applyDeluxeHourCursor(out,base,optimized){
+export function applyDeluxeHourCursor(out,base,optimized,romSpace){
  // Keep the HORARIO: caption outside the active box. The value starts at tile column 16.
  const row=optimized?24:25,col=15,width=11,at=0x3fca0,table=new Uint8Array(244);
  table.set(out.slice(0x3ac80,0x3ad6f));
@@ -24,12 +24,12 @@ export function applyDeluxeHourCursor(out,base,optimized){
   tiles[(row+(optimized?3:2))*32+x]=x===col?0x9c0a:x===col+width?0xdc0a:0x9c0c;
  }
  for(let y=row+1;y<row+(optimized?3:2);y++){tiles[y*32+col]=0x5c09;tiles[y*32+col+width]=0x1c09;}
- const packed=konamiLzCompress(new Uint8Array(tiles.buffer)),dest=0x177400;
- if(packed.length>0x200)throw Error('Cursor de horário: mapa excede reserva.');
- reserve(dest,packed);out.set([0x00,0xf4,0xae],0x112d7);
+ const packed=konamiLzCompress(new Uint8Array(tiles.buffer)),dest=romSpace?.take('Estádio',packed.length)??0x177400;
+ if(dest===0x177400&&packed.length>0x200)throw Error('Cursor de horário: mapa excede reserva.');
+ reserve(dest,packed);out.set([dest&255,128|(dest>>8&127),128|(dest>>15)],0x112d7);
 }
 // Only the selection screen's own maps, text positions and weather indicators.
-export function applyDeluxeStadiumLayout(out,base,withHour){
+export function applyDeluxeStadiumLayout(out,base,withHour,romSpace){
  const write=(at,expected,replacement)=>{
   if(expected.some((v,i)=>base[at+i]!==v||out[at+i]!==v))throw Error('Layout de estádio incompatível em '+at.toString(16));
   out.set(replacement,at);
@@ -37,7 +37,9 @@ export function applyDeluxeStadiumLayout(out,base,withHour){
  const move=(at,src,oldSize,ref,reserve)=>{
   const packed=konamiLzCompress(new Uint8Array(src.buffer));
   if(packed.length<=oldSize){write(at,base.slice(at,at+oldSize),packed);return;}
-  if(!reserve||packed.length>0x200||out.slice(reserve,reserve+packed.length).some(v=>v!==255))throw Error('Reserva do layout de estádio ocupada.');
+  const shared=romSpace?.take('Estádio',packed.length);
+  reserve=shared??reserve;
+  if(!reserve||(shared==null&&packed.length>0x200)||out.slice(reserve,reserve+packed.length).some(v=>v!==255))throw Error('Reserva do layout de estádio ocupada.');
   const cpu=0x800000|((reserve>>15)<<16)|0x8000|(reserve&32767);
   write(ref,base.slice(ref,ref+3),[cpu&255,(cpu>>8)&255,cpu>>16]);out.set(packed,reserve);
  };

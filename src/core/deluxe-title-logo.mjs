@@ -43,11 +43,13 @@ export function importTitleLogo(base,changes,rgba,width,height){
  const tiles=current.tiles.map(t=>t.slice());for(const [key,value]of assignments)tiles[Math.floor(key/64)][key%64]=value;
  const out=new Uint8Array(3840);tiles.forEach((t,i)=>out.set(encodePlusMainMenuTile(Array.from({length:8},(_,y)=>Array.from(t.slice(y*8,y*8+8)))),i*32));return out;
 }
-export function applyTitleLogo(out,base,tiles){
+export function applyTitleLogo(out,base,tiles,romSpace){
  if(tiles===undefined)return out;
  if(!Array.isArray(tiles)||tiles.length!==3840||tiles.some(b=>!Number.isInteger(b)||b<0||b>255))throw Error('Letreiro: tiles inválidos');
  const native=readTitleLogo(base);if(native.tiles.every((b,i)=>b===tiles[i]))return out;
- const compressed=konamiLzCompress(Uint8Array.from(tiles));if(compressed.length>native.capacity)throw Error('Letreiro: gráficos excedem o bloco original ('+compressed.length+'/'+native.capacity+' bytes)');
+ const compressed=konamiLzCompress(Uint8Array.from(tiles));const dest=compressed.length<=native.capacity?native.pc:romSpace?.take('Letreiro',compressed.length);
+ if(dest==null)throw Error('Letreiro: gráficos excedem o bloco original ('+compressed.length+'/'+native.capacity+' bytes)');
  const verify=konamiLzDecompress(compressed).data;if(!verify.every((b,i)=>b===tiles[i])||verify.length!==3840)throw Error('Letreiro: falha na conversão');
- out.set(compressed,native.pc);return out;
+ if(dest!==native.pc)out.set([dest&255,128|((dest>>8)&127),128|(dest>>>15)],0x1198b);
+ out.set(compressed,dest);return out;
 }

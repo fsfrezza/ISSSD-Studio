@@ -67,13 +67,16 @@ export function renderDeluxeTeamAbbreviation(text){
  }
  return raw;
 }
-export function applyDeluxeTeamVisuals(input,base,structure,value,useAbbreviations=false){
+export function applyDeluxeTeamVisuals(input,base,structure,value,useAbbreviations=false,romSpace){
  const model=validateTeamVisuals(value);if(!model)return input;if(!structure)throw Error('Identidade visual exige a estrutura de equipes do projeto.');
  const out=input.length===0x400000?input.slice():new Uint8Array(0x400000).fill(255);if(input.length!==out.length)out.set(input);out[0x7fd7]=12;
  const n=structure.teams.length,total=n+7,sources=[...structure.teams.map(t=>t.sourceTeam),36,37,38,39,40,41,42],entries=structure.teams.map((t,i)=>{const id=t.plusId??DELUXE_PROJECT_TO_PLUS[i];return normalizeDeluxeFlag(id,model.teams[id]);});
  let codeNext=0x238000,paletteNext=0x22e000,flagNext=0x220000;
  const reserve=(at,bytes)=>{if(at<0||at+bytes.length>out.length||out.slice(at,at+bytes.length).some(v=>v!==255))throw Error('Identidade visual: reserva ocupada em '+at.toString(16));out.set(bytes,at);return at;};
- const allocate=bytes=>{const at=codeNext;codeNext=(at+bytes.length+1)&~1;if(codeNext>0x240000)throw Error('Código visual excedeu reserva');reserve(at,bytes);return at;};
+ const allocate=bytes=>{
+  const shared=romSpace?.take('Identidade visual',bytes.length,2);
+  if(shared!=null){out.set(bytes,shared);return shared;}
+  const at=codeNext;codeNext=(at+bytes.length+1)&~1;if(codeNext>0x240000)throw Error('Código visual excedeu reserva');reserve(at,bytes);return at;};
  const hook=(at,expected,bytes)=>{if(expected.some((v,i)=>base[at+i]!==v))throw Error('Identidade visual: rotina divergente em '+at.toString(16));out.set(bytes,at);};
  // Prepared Deluxe directories already have the final project-slot order.
  const table=old=>{if(old===0x81e6c1)return pc(long(out,0x37701));const hits=[];for(let at=0;at<base.length-4;at++)if(base[at]===0xbf&&long(base,at+1)===old&&out[at]===0xbf)hits.push(pc(long(out,at+1)));const unique=[...new Set(hits)];if(unique.length!==1)throw Error('Diretório Deluxe divergente: '+old.toString(16));return unique[0];};

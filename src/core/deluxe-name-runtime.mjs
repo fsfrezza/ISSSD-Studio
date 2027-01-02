@@ -51,12 +51,12 @@ function assets(){
 export function usesLongNames(changes){
  return !!changes.internalNames||Object.values(changes.players??{}).some(p=>typeof p?.name==='string'&&p.name.trim().length>8);
 }
-export function applyNameRuntime(out,changes){
+export function applyNameRuntime(out,changes,romSpace){
  if(!usesLongNames(changes))return false;
  const {count,bank,shadow}=nameLayout(changes),expanded=count===60;
  const pc=expanded?0x249000:0x17c000,origin=expanded?0xc99000:0xafc000;
  // Expanded name data sits between field flags and palettes.
- const seedPC=expanded?0x228000:0x184400,seedBytes=count*240;
+ const seedBytes=count*240,seedPC=romSpace?.take('Nomes',seedBytes,2)??(expanded?0x228000:0x184400);
  const nativeNames=expanded?0x200000:0x3818e;
  if(changes.structure&&!expanded)throw Error('Editor interno requer a estrutura original ou 60 equipes.');
  if((bank===0x70&&(out[0x7fd8]||out[0x7fd6]))||out[0x7ffc]!==0x90||out[0x7ffd]!==0xff||seedPC+seedBytes>out.length)

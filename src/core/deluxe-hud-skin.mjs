@@ -64,8 +64,8 @@ export function compileHudClockStrip(changes,{canvasFactory}={}){
 }
 export function applyHudClockStrip(out,changes,options){
  const {data}=compileHudClockStrip(changes,options),w=n=>[n&255,n>>8&255],l=n=>[...w(n),n>>16&255];
- const size=data.length+512;let at=-1;
- for(let n=0x2f0000;n+size<0x380000;n+=16)if((n&0x7fff)+size<=0x8000&&out.subarray(n,n+size).length===size&&out.subarray(n,n+size).every(v=>v===255)){at=n;break;}
+ const size=data.length+512;let at=options?.romSpace?.take('Relógio',size,16)??-1;
+ if(at<0)for(let n=0x2f0000;n+size<0x380000;n+=16)if((n&0x7fff)+size<=0x8000&&out.subarray(n,n+size).length===size&&out.subarray(n,n+size).every(v=>v===255)){at=n;break;}
  if(at<0)throw Error('Placar: reserva para fase e marcador indisponível.');
  const cpu=0x800000+((at>>>15)<<16)+0x8000+(at&0x7fff),r=[0x08,0xc2,0x30,0x48,0xda,0x5a,0xa5,0,0x48,0xa5,0x18,0x48,0xa9,cpu>>16,0,0x85,0];
  const dma=(count,dest)=>r.push(0xa2,...w(count),0xa0,...w(dest),0x22,...l(0x808e37));

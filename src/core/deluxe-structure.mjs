@@ -24,17 +24,21 @@ export function addDeluxeStructureGroup(base,current=null,nativeGroups=null,adde
  const s=current?structuredClone(validateDeluxeStructure(current)):{schema:'isssd-deluxe-structure-v1',experimental:true,labels:DELUXE_GROUP_LABELS.slice(),teams:DELUXE_TEAMS.map((name,sourceTeam)=>({name,sourceTeam})),groups:(nativeGroups??readDeluxeGroups(base)).map(g=>g.slice())};
  const first=s.teams.length;if(first>=54)throw Error('Limite atual: 54 equipes');if(addedTeams!==null&&(!Array.isArray(addedTeams)||addedTeams.length!==6))throw Error('Escolha seis equipes');for(let i=0;i<6;i++)s.teams.push(addedTeams?structuredClone(addedTeams[i]):{name:'Equipe '+(first+i+1),sourceTeam:30});s.groups.push(Array.from({length:6},(_,i)=>first+i));if(s.labels)s.labels.push('GRUPO '+s.groups.length);return validateDeluxeStructure(s);
 }
-export function prepareDeluxeStructure(base,value,selectionNameCenter,useAbbreviations=false){
+export function prepareDeluxeStructure(base,value,selectionNameCenter,useAbbreviations=false,romSpace){
  if(value===undefined)return base.slice();const s=validateDeluxeStructure(value),n=s.teams.length,runtime=n+7,bound=n*2,upper=runtime*2,challenge=(n+6)*2,out=n===60?new Uint8Array(0x400000).fill(255):base.slice(),L={...STRUCTURE_LAYOUT,names:n===60?0x200000:STRUCTURE_LAYOUT.names};if(n===60){out.set(base);out[0x7fd7]=12;}
  const patch=(at,old,next)=>{if(old.length!==next.length||old.some((v,i)=>base[at+i]!==v))throw Error('Estrutura: referência divergente em 0x'+at.toString(16));out.set(next,at);};
  const reserve=(at,data)=>{if(at+data.length>out.length||base.slice(at,at+data.length).some(v=>v!==255)||out.slice(at,at+data.length).some(v=>v!==255))throw Error('Estrutura: reserva ocupada em 0x'+at.toString(16));out.set(data,at);};
  const sources=[...s.teams.map(t=>t.sourceTeam),36,37,38,39,40,41,42];let cursor=L.tables;
- const allocate=data=>{const at=cursor;cursor+=data.length;if(cursor>0x177800)throw Error('Estrutura: tabelas excedem a reserva');reserve(at,data);return at;};
+ // The name directory is addressed directly by the long-name runtime.
+ const allocate=(data,fixed=false)=>{
+  const shared=fixed?null:romSpace?.take('Estrutura',data.length,2);
+  if(shared!=null){reserve(shared,data);return shared;}
+  const at=cursor;cursor+=data.length;if(cursor>0x177800)throw Error('Estrutura: tabelas excedem a reserva');reserve(at,data);return at;};
  const longRefs=(oldCpu,newCpu,stride=1)=>{let count=0;for(let at=0;at<base.length-4;at++)if(base[at]===0xbf){const a=base[at+1]|base[at+2]<<8|base[at+3]<<16;if(a>=oldCpu&&a<oldCpu+stride){out.set([0xbf,...bytes24(newCpu+a-oldCpu)],at);count++;}}if(!count)throw Error('Estrutura: consumidor não encontrado '+oldCpu.toString(16));return count;};
  const table=(oldCpu,stride)=>{const start=pcOf(oldCpu),data=new Uint8Array(runtime*stride);sources.forEach((src,i)=>data.set(base.slice(start+src*stride,start+(src+1)*stride),i*stride));const at=allocate(data);longRefs(oldCpu,cpu(at),stride);return at;};
  const attrs=new Uint8Array(runtime*140);sources.forEach((src,i)=>attrs.set(base.slice(0x50000+src*140,0x50000+(src+1)*140),i*140));reserve(L.attributes,attrs);
  patch(0x1c6bd,[0x69,0x74,0x7f],[0x69,...u16((cpu(L.attributes)&65535)-140)]);patch(0x1c6ce,[0x54,0x7e,0x8a],[0x54,0x7e,cpu(L.attributes)>>>16]);
- const names=new Uint8Array(n*160),ptrs=new Uint8Array(n*2);s.teams.forEach((t,i)=>{const old=0x30000+word(base,0x38138+t.sourceTeam*2);names.set(base.slice(old,old+160),i*160);ptrs.set(u16((cpu(L.names)&65535)+i*160),i*2);});reserve(L.names,names);const np=allocate(ptrs);longRefs(0x878138,cpu(np),1);
+ const names=new Uint8Array(n*160),ptrs=new Uint8Array(n*2);s.teams.forEach((t,i)=>{const old=0x30000+word(base,0x38138+t.sourceTeam*2);names.set(base.slice(old,old+160),i*160);ptrs.set(u16((cpu(L.names)&65535)+i*160),i*2);});reserve(L.names,names);const np=allocate(ptrs,true);longRefs(0x878138,cpu(np),1);
  for(const at of [0x4f48,0x4f6b])patch(at,[0x54,0x7e,0x87],[0x54,0x7e,cpu(L.names)>>>16]);
  for(const [at,lo]of [[0x121cd9,0],[0x121ce0,2],[0x121ce7,4],[0x121cee,6]])patch(at,[0xbf,lo,0,0x87],[0xbf,lo,0,cpu(L.names)>>>16]);
  table(0x8bef48,2);table(0x81e7d8,2);table(0x82f829,2);table(0x81e6c1,2);table(0x82f59a,2);table(0x81e730,4);

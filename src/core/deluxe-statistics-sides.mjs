@@ -55,7 +55,8 @@ export function applyDeluxeStatisticsSides(out,changes,themedHeader=false,option
  if(!changes.structure)return;
  if(screenAdjustmentEnabled(changes,'extraTimeLabels'))applyExtraTime(out);
  if(!screenAdjustmentEnabled(changes,'statisticsLayout'))return;
- const bank=0xd4,table=0x2a0800;
+ const table=options?.romSpace?.take('Siglas',128*128,2)??0x2a0800;
+ const bank=128|(table>>>15);
  // Each team has three 8-pixel cells per row. Repeat scanlines to match
  // the two rows occupied by its flag. The fourth cell is padding.
  const records=new Uint8Array(128*128),d=effectiveDesign(changes,'match-statistics'),p=d.palette;
@@ -84,7 +85,7 @@ export function applyDeluxeStatisticsSides(out,changes,themedHeader=false,option
   const first=side===0?0x0d:0x0e,other=side===0?0x0e:0x0d;
   code.push(0xad,0xa4,0x0d,0x30,5,0xad,0xa0,first,0x80,3,0xad,0xa0,other);
   // Team number is stored doubled; shift by six to address 128-byte records.
-  code.push(0x29,0xfe,0,...Array(6).fill(0x0a),0x18,0x69,0,0x88,
+  code.push(0x29,0xfe,0,...Array(6).fill(0x0a),0x18,0x69,...word(0x8000|(table&32767)),
    0xa2,96,0,0xa0,...word(vram+side*48),0x22,0x37,0x8e,0x80);
   for(let y=0;y<2;y++){
    code.push(0xa0,...word(0x5840+x+y*32),0x22,0xe8,0x8d,0x80);
@@ -93,10 +94,11 @@ export function applyDeluxeStatisticsSides(out,changes,themedHeader=false,option
   }
  }
  code.push(...restoreBank,0xa9,0x63,0,0x6b);
- guard(out,0x2a4800,code);
+ const codeAt=options?.romSpace?.take('Siglas',code.length,2)??0x2a4800;
+ guard(out,codeAt,code);
  if([0x20,0xa8,0xa5,0xa9,0x63,0].some((v,i)=>out[0x5a385+i]!==v))
   throw Error('Estatísticas: cabeçalho incompatível.');
- out.set([0x22,0,0xc8,bank,0xea,0xea],0x5a385);
+ out.set([0x22,...word(0x8000|(codeAt&32767)),128|(codeAt>>>15),0xea,0xea],0x5a385);
  out.set([0x18,0xe8],0x5a8ed);
  // Keep all three digits available and move the units under the team abbreviation.
  for(const [at,original,column] of [[0x5a62a,0xa7,0xa4],[0x5a64f,0xb5,0xb8]]){

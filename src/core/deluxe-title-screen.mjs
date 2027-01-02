@@ -19,14 +19,14 @@ export function validateTitleText(value,f){
  if(text.length>32)throw Error(f.label+': texto largo demais');return text;
 }
 export function readTitlePalettes(base){return TITLE_PALETTES.map(p=>({...p,colors:Array.from({length:16},(_,i)=>base[p.pc+i*2]|base[p.pc+i*2+1]<<8)}));}
-export function applyDeluxeTitleScreen(out,base,value,style){
+export function applyDeluxeTitleScreen(out,base,value,style,romSpace){
  if(value===undefined)return out;
  const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
  if(!object(value)||Object.keys(value).some(k=>!['texts','palettes','logoTiles','backgroundTiles','photoTiles','fontGlyphs','map0','map1','photoBorder'].includes(k))||value.photoBorder!==undefined&&typeof value.photoBorder!=='boolean')throw Error('Tela inicial: seção inválida');
  const texts=value.texts??{},palettes=value.palettes??{},writes=[];
  if(!object(texts)||!object(palettes))throw Error('Tela inicial: dados inválidos');
  const custom=value.fontGlyphs??{};if(!object(custom)||Object.keys(custom).length>64)throw Error('Fonte: dados inválidos');for(const [c,rows]of Object.entries(custom))if([...c].length!==1||!Array.isArray(rows)||rows.length!==8||rows.some(v=>!Number.isInteger(v)||v<0||v>255))throw Error('Fonte: glifo inválido');
- const active=TITLE_TEXT_FIELDS.map(f=>validateTitleText(texts[f.id]??readTitleText(base,f),f));const fontMap=applyTitleFont(out,base,active,inverse,custom,style);
+ const active=TITLE_TEXT_FIELDS.map(f=>validateTitleText(texts[f.id]??readTitleText(base,f),f));const fontMap=applyTitleFont(out,base,active,inverse,custom,style,romSpace);
  for(const [id,v]of Object.entries(texts)){
   const f=TITLE_TEXT_FIELDS.find(f=>f.id===id);if(!f)throw Error('Texto inicial desconhecido');const text=validateTitleText(v,f);if(text===readTitleText(base,f)&&!active.some(t=>[...t].some(c=>c!==' '&&!Object.hasOwn(inverse,c))))continue;
   const rows=order(base,f),visible=rows.find(i=>base[f.pc-2+i*4]!==127&&base[f.pc-2+i*4]<224),y=base[f.pc-2+(visible??rows[0])*4],width=Math.max(0,(text.length-1)*8),left=-Math.floor(width/2);let used=0;
@@ -38,8 +38,8 @@ export function applyDeluxeTitleScreen(out,base,value,style){
   if(!Array.isArray(colors)||colors.length!==16||colors.some(c=>!Number.isInteger(c)||c<0||c>32767))throw Error('Paleta inicial inválida');
   colors.forEach((c,i)=>writes.push([p.pc+i*2,c&255],[p.pc+i*2+1,c>>8]));
  }
- applyTitleBackground(out,base,value);
- applyTitleLogo(out,base,value.logoTiles);
+ applyTitleBackground(out,base,value,romSpace);
+ applyTitleLogo(out,base,value.logoTiles,romSpace);
  for(const [at,v]of writes)out[at]=v;return out;
 }
 

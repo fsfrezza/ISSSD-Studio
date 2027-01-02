@@ -21,7 +21,7 @@ export function renderLabel(text){
  return {raw,tiles,pixels:shaded,width:w,height:16};
 }
 function signature(map,y){const row=Array.from({length:32},(_,x)=>read(map,y*32+x)&1023),xs=row.flatMap((v,x)=>v>512&&v<710?[x]:[]);if(!xs.length)return '';return row.slice(xs[0],xs.at(-1)+1).join(',');}
-export function plusPrematchGraphicsWriter(rom,state={},base=rom,selectedAreas=null){
+export function plusPrematchGraphicsWriter(rom,state={},base=rom,selectedAreas=null,romSpace){
  if(selectedAreas&&!selectedAreas.includes('pre-partida'))return rom;
  const screen=state.screenTextsV1?.values?.['match-options']||{},extra=state.additionalScreenTextsV1?.values?.['pre-match-labels']||{};
  const requested=PREMATCH_GRAPHIC_LABELS.map(([id,en,legacy,section])=>section?state.additionalScreenTextsV1?.values?.[section]?.[id]:extra[id]??(legacy?screen[legacy]:undefined));
@@ -59,8 +59,9 @@ export function plusPrematchGraphicsWriter(rom,state={},base=rom,selectedAreas=n
  const refs=[0x11246,0x11201,0x1120b,0x11215,0x1121f,0x11229],cpu=p=>0x800000|((p>>15)<<16)|0x8000|(p&32767);let next=0x17e800;
  const plans=writes.map(([pc,capacity,data],i)=>{
   if(data.length<=capacity)return {pc,capacity,data};
-  const target=next;next=(target+data.length+1)&~1;
-  if(next>0x17fc00||base.slice(target,next).some(v=>v!==255)||rom.slice(target,next).some(v=>v!==255))throw Error('Pré-partida: recursos excedem a reserva disponível.');
+  const shared=romSpace?.take('Pré-partida',data.length);
+  const target=shared??next;if(shared==null)next=(target+data.length+1)&~1;
+  if(shared==null&&(next>0x17fc00||base.slice(target,next).some(v=>v!==255)||rom.slice(target,next).some(v=>v!==255)))throw Error('Pré-partida: recursos excedem a reserva disponível.');
   const ref=refs[i],old=cpu(pc);if([0,1,2].some(k=>base[ref+k]!==((old>>(k*8))&255)))throw Error('Pré-partida: ponteiro de recurso incompatível.');
   return {pc:target,capacity:data.length,data,ref};
  });
@@ -68,13 +69,13 @@ export function plusPrematchGraphicsWriter(rom,state={},base=rom,selectedAreas=n
 }
 
 export const DELUXE_PREMATCH_PORTUGUESE={gameStart:'INICIAR JOGO',selectSquad:'SUBSTITUICOES',formationChange:'FORMACAO',adjustStrategy:'TATICA DO TIME',manToMan:'MARCACAO',keyConfiguration:'CONFIG CONTROLES',changeController:'TROCAR CONTROLES',numberPlayers:'NUMERO JOGADORES',editPlayers:'EDITAR ATRIBUTOS',teamColors:'CORES DO TIME',trainingStart:'INICIAR TREINO',challengeStart:'INICIAR DESAFIO'};
-export function applyDeluxePrematchLabels(out,base,values){
+export function applyDeluxePrematchLabels(out,base,values,romSpace){
  if(values===undefined)return out;
  const ids=PREMATCH_GRAPHIC_LABELS.map(f=>f[0]);
  if(!values||typeof values!=='object'||Array.isArray(values)||Object.keys(values).some(id=>!ids.includes(id)))throw Error('Rótulos de pré-partida inválidos');
  for(const [id,text]of Object.entries(values))if(typeof text!=='string'||!text.trim())throw Error('Pré-partida: texto vazio '+id);
  const main=Object.fromEntries(Object.entries(values).filter(([id])=>!['trainingStart','challengeStart'].includes(id)));
- return plusPrematchGraphicsWriter(out,{additionalScreenTextsV1:{values:{'pre-match-labels':main,'training-graphics':{trainingStart:values.trainingStart},'challenge-graphics':{challengeStart:values.challengeStart}}}},base);
+ return plusPrematchGraphicsWriter(out,{additionalScreenTextsV1:{values:{'pre-match-labels':main,'training-graphics':{trainingStart:values.trainingStart},'challenge-graphics':{challengeStart:values.challengeStart}}}},base,null,romSpace);
 }
 
 // The pre-match confirmation freezes the arrow at the first frame, which
